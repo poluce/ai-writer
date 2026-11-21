@@ -56,7 +56,9 @@ export default defineConfig({
     port: 5180,
     strictPort: true,
     watch: {
-      ignored: ['**/docs/**']
+      // 编辑工具与冒烟脚本的临时目录在 Windows 上会被短暂锁定；watcher 一旦
+      // 扫到会以 EBUSY 直接终止 dev server，因此整目录忽略。
+      ignored: ['**/docs/**', '**/.runtime/**', '**/*.tmpdir/**']
     }
   },
   define: {
