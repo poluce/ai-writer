@@ -545,10 +545,10 @@
     --writer-surface-left-rail: var(--color-activity-bar);
     --writer-left-rail-border: var(--color-border);
     --writer-left-rail-text: var(--color-text-secondary);
-    --writer-left-rail-hover: var(--color-hover);
-    --writer-left-rail-active-surface: var(--color-active);
+    --writer-left-rail-hover: color-mix(in srgb, var(--color-activity-indicator) 6%, transparent);
+    --writer-left-rail-active-surface: color-mix(in srgb, var(--color-activity-indicator) 6%, transparent);
     --writer-left-rail-active-text: var(--color-activity-icon-active);
-    --writer-left-rail-active-shadow: inset 3px 0 0 var(--color-activity-indicator);
+    --writer-left-rail-active-shadow: none;
     --writer-nav-divider: var(--color-border);
   }
 
@@ -887,6 +887,7 @@
   }
 
   .writer-left-rail .left-nav-button {
+    position: relative;
     flex-direction: column;
     justify-content: center;
     gap: 4px;
@@ -920,6 +921,19 @@
     background: var(--writer-left-rail-active-surface);
     color: var(--writer-left-rail-active-text);
     box-shadow: var(--writer-left-rail-active-shadow);
+  }
+
+  /* 选中态指示：胶囊底部居中的圆角短条，替代原先左侧 inset 竖条。 */
+  .writer-left-rail .left-nav-button.is-active::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    width: 22px;
+    height: 3px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: var(--color-activity-indicator);
   }
 
   .writer-left-rail .left-nav-label {
