@@ -177,7 +177,9 @@ ai-writer-setup-<版本号>.exe
 
 ## 开发与架构文档
 
-文档权威层级、ADR、调研与 Agent 协作规范见 [`docs/README.md`](docs/README.md)。
+本地开发使用 Windows x64、Node.js 22.19+ 与 pnpm 11.21.0；在仓库根目录运行 `corepack enable`、`pnpm install` 与 `pnpm dev`。
+
+文档权威层级、ADR 与 Agent 协作规范见 [`docs/README.md`](docs/README.md)。
 
 ## 许可证
 

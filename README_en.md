@@ -191,7 +191,9 @@ The installer is not code-signed at present. Windows may show publisher or reput
 
 ## Development and architecture documentation
 
-See [`docs/README.md`](docs/README.md) for documentation authority, ADRs, research, and agent collaboration guidelines.
+Local development uses Windows x64, Node.js 22.19+ and pnpm 11.21.0; run `corepack enable`, `pnpm install` and `pnpm dev` from the repository root.
+
+See [`docs/README.md`](docs/README.md) for documentation authority, ADRs, and agent collaboration guidelines.
 
 ## License
 

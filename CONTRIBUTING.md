@@ -15,7 +15,7 @@
 
 1. **Issue-first**：PR 必须链接一个已有 Issue。非琐碎功能、架构调整或大范围重构应先在 Issue 中说明问题、使用场景和验收方式。
 2. **保持单一**：一个 PR 只解决一个问题。不要混入无关重构、依赖升级、格式化或生成文件。
-3. **核验改动**：使用 Node.js 20+ 和仓库指定的 pnpm 版本。至少运行与改动相关的检查，并保留实际命令、人工步骤和结果。常用命令见 `package.json`，包括 `pnpm run typecheck`、`pnpm test`、`pnpm run lint` 和 `pnpm run check:i18n`。
+3. **核验改动**：使用 Windows x64、Node.js 22.19+（当前 24.x）和仓库指定的 pnpm 11.21.0（`packageManager` 锁定）。首次在仓库根目录执行 `corepack enable` 与 `pnpm install`；之后所有 `pnpm` 命令都在 Windows 终端运行。至少运行与改动相关的检查，并保留实际命令、人工步骤和结果。常用命令见 `package.json`，包括 `pnpm run typecheck`、`pnpm test`、`pnpm run lint` 和 `pnpm run check:i18n`。
    - `better-sqlite3` 为 Electron 和 Node 准备了两份原生二进制，互不覆盖。`pnpm test` / `pnpm test:node` 会准备 Node 旁路并直接跑套件，不必关掉应用，也不必再切回 Electron。应用仍走包内 `build/Release`（`pnpm dev` 的 `predev` 负责）。
 4. **如实填写 PR**：说明用户可见变化、实现范围、测试证据和未运行检查的原因。只有在 PR 确实会关闭 Issue 时才使用 `Closes #123`。
 

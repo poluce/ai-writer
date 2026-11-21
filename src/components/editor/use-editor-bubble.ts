@@ -6,7 +6,7 @@
  *
  * 两层接缝：换了选区要丢掉半路输入的批注草稿（草稿属于上一个选区）。
  * 这里不直接调批注层，而是通过 `onSelectionChange` 回调把这件事交回调用方——
- * 接缝留在组件里，比藏进 hook 里更容易看懂。（见 `2026-09-18-editor-layering-plan.md` §3.3）
+ * 接缝留在组件里，比藏进 hook 里更容易看懂。
  */
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror'

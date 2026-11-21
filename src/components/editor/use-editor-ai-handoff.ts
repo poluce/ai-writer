@@ -6,8 +6,7 @@
  * （`onDispatchPrompt` / `onAddCitation`）——store 接线留在组件里当组合点，
  * 这一层因此可以脱离 store 单独测试。
  *
- * 背景：编辑器的 AI 动作已统一为"带选区引用的 Agent Quick Task"（见
- * `docs/plans/2026-09-18-legacy-communication-layer-artifacts.md` §6.4），
+ * 背景：编辑器的 AI 动作已统一为"带选区引用的 Agent Quick Task"，
  * 编辑器不再自己申领模型租约、也不再自己拼生成链路。
  */
 import { useCallback, type RefObject } from 'react'

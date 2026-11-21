@@ -2,6 +2,20 @@
 
 本目录保存可随代码审查、发布和长期维护的项目文档。不同 Worktree 是独立的代码与文档快照；只有当前分支中已跟踪的文件能作为该分支的文档证据，不能把其他 Worktree 的未提交材料当成当前事实。代码审查与功能验证必须以当前分支代码和测试为准。
 
+## 目录结构
+
+```
+docs/
+├── README.md                  # 本文件：权威层级、放置规则与 Worktree 边界
+├── product-domain.md          # 稳定领域词汇、事实源与边界
+├── agent-collaboration.md     # Agent 协作、领域文档、Issue 与 triage 约定
+├── agent-tools-inventory.md   # 主进程 Agent 可用工具与设计规则
+├── logging.md                 # 诊断日志策略
+├── adr/                       # 架构（architecture）与功能（features）决策记录
+├── ui-redesign/               # 界面设计判断、令牌、落地状态与实现截图
+└── assets/                    # README 图片资源
+```
+
 ## 文档权威层级
 
 | 文档 | 用途 | 权威与生命周期 |
@@ -9,8 +23,11 @@
 | [`README.md`](../README.md)、[`README_en.md`](../README_en.md) | 面向用户的产品定位、安装、隐私和能力概览 | 当前公开产品说明；中英文需要同步 |
 | [`docs/product-domain.md`](product-domain.md) | 稳定产品术语、事实源和边界 | 可发布的领域词汇表；实现和规格应使用这里的名称 |
 | [`docs/adr/`](adr/) | 难以从代码恢复的架构决定、边界和取舍 | 现行生效决定；分 architecture 与 features 双层管理 |
-| [`docs/agents/`](agents/) | Issue、领域文档和 Agent 协作规则 | 当前贡献流程；不得承载临时任务状态 |
-| [`docs/research/`](research/) | 有来源和时间边界的调研与底座选择 | 历史证据；不自动代表当前产品承诺 |
+| [`docs/agent-collaboration.md`](agent-collaboration.md) | Agent 协作、领域文档、Issue 与 triage 约定 | 当前贡献流程；不得承载临时任务状态 |
+| [`docs/agent-tools-inventory.md`](agent-tools-inventory.md) | 主进程 Agent 可用工具、数据来源与确认规则 | 现行工具清单；工具增删时同步更新 |
+| [`docs/logging.md`](logging.md) | 诊断日志的文件组织、切分与保留策略 | 现行运维约定 |
+| [`docs/ui-redesign/`](ui-redesign/) | 界面设计判断、设计令牌、落地状态与实现截图 | 设计记录；不参与生产构建，不保留已落地设计稿 |
+| [`docs/assets/`](assets/) | 根 README 使用的图片资源 | 仅用于文档展示 |
 
 根目录 `AGENTS.md` 是仓库级 AI Agent 架构与工程规范指南，统一规范所有开发分支与并行环境下的 Agent 协作行为；`CONTEXT.md` 是可选的本机本地上下文，按仓库卫生规则保持忽略。公开用户行为同步到中英文 README。
 
@@ -19,8 +36,10 @@
 - 当前用户行为写入 README；不要复制发布资产清单，精确资产合同由 [`.release/release-profile.json`](../.release/release-profile.json) 维护。
 - 稳定领域术语先更新 [`docs/product-domain.md`](product-domain.md)；本机 `CONTEXT.md` 只能补充当前 checkout 的 Agent 说明。
 - 难以逆转的架构决定新增连续编号 ADR。实现进度、测试记录和待办不写入 ADR。
-- 带日期的调研保留来源、采集时间和适用边界；实现完成不会自动把调研升级为产品合同。
-- 临时计划和交接使用日期化文件。交接文档必须注明分支、基准 SHA、脏状态和未验证事项。
+- 调研结论若影响现行规则，合并进 ADR 或 `product-domain.md`；调研原文不长期保留，完成后删除或用 git 历史追溯。
+- Agent 工具增删、数据来源或确认规则变化时，同步更新 [`docs/agent-tools-inventory.md`](agent-tools-inventory.md)。
+- 界面设计只保留设计判断、令牌、落地状态与当前实现截图，写入 [`docs/ui-redesign/README.md`](ui-redesign/README.md)；设计稿（HTML/CSS/PNG）在落地后不长期保留。
+- 临时计划和交接完成后删除，不长期保留；需要追溯时使用 git 历史。交接文档必须注明分支、基准 SHA、脏状态和未验证事项。
 - 不在文档中复制 API Key、模型凭据、小说测试内容、用户目录或可再生构建输出。
 
 ## Worktree 边界

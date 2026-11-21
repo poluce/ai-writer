@@ -44,17 +44,17 @@
 
 ## 4. 排查方式
 
-```bash
+```powershell
 # 按日期看当天日志
-ls ~/.vela/logs/
-cat ~/.vela/logs/vela-2026-10-26.log
+Get-ChildItem "$env:USERPROFILE\.vela\logs"
+Get-Content "$env:USERPROFILE\.vela\logs\vela-2026-10-26.log"
 
 # 只找错误，按模块聚合
-grep '"level":"error"' ~/.vela/logs/vela-2026-10-26*.log
+Select-String -Path "$env:USERPROFILE\.vela\logs\vela-2026-10-26*.log" -Pattern '"level":"error"'
 
 # 定位某个会话/服务
-grep 'conversationId":"<id>"' ~/.vela/logs/vela-2026-10-26*.log
-grep '"scope":"MCP"' ~/.vela/logs/vela-2026-10-26*.log
+Select-String -Path "$env:USERPROFILE\.vela\logs\vela-2026-10-26*.log" -Pattern '"conversationId":"<id>"'
+Select-String -Path "$env:USERPROFILE\.vela\logs\vela-2026-10-26*.log" -Pattern '"scope":"MCP"'
 ```
 
 ## 5. 与 `llm_calls` 的区别

@@ -31,7 +31,7 @@
 ai-writer（代号 Vela）是一个面向长篇小说严肃创作的**本地优先（Local-first）桌面 IDE**。
 
 ### 1. 技术栈构成
-* **宿主环境**：Electron + Node.js (v20+)
+* **宿主环境**：Electron + Node.js 22.19+（Windows x64）
 * **前端框架**：React 19 + TypeScript + Tailwind CSS
 * **状态管理**：Zustand（按领域拆分的专用 Store）
 * **核心编辑器**：CodeMirror 6（深度定制的小说排版、段落沉浸、行号计算、双语对齐、差异 Diff 比对）
@@ -158,30 +158,29 @@ flowchart TD
 
 ## 工程开发与验证命令（Developer Cheat Sheet）
 
-### 1. 运行环境与 WSL 规则
-* WSL 环境中运行 Node.js 必须调用 Windows 端路径：
-  ```bash
-  "/mnt/c/Program Files/nodejs/node.exe"
+### 1. 运行环境（Windows-only）
+* 本项目按 Windows x64 单一工具链维护：Node.js 22.19+（当前 24.x）、pnpm 11.21.0（`packageManager` 锁定）。
+* 所有 `pnpm` / `node` / Electron 命令都在 Windows 终端（PowerShell 或 CMD）中执行；仓库的 `node_modules` 按 Windows ABI 落盘。
+* 首次配置在仓库根目录执行：
+  ```powershell
+  corepack enable
+  pnpm install
   ```
-* 严禁直接使用 WSL 环境可能缺失或版本不匹配的裸 `node` 命令。
 
 ### 2. 核心验证命令
 * **全局 TypeScript 类型检查**：
-  ```bash
-  "/mnt/c/Program Files/nodejs/node.exe" ./node_modules/typescript/bin/tsc --noEmit
+  ```powershell
+  pnpm run typecheck
   ```
 * **运行单元测试 (Unit Tests)**：
-  ```bash
-  "/mnt/c/Program Files/nodejs/node.exe" ./node_modules/vitest/vitest.mjs run <test-file-path>
+  ```powershell
+  pnpm test -- <test-file-path>
   ```
 * **运行真实浏览器 DOM 测试 (Browser Tests)**：
-  ```bash
-  "/mnt/c/Program Files/nodejs/node.exe" ./node_modules/vitest/vitest.mjs run --config vitest.browser.config.ts <test-file-path>
+  ```powershell
+  pnpm test:browser -- <test-file-path>
   ```
-* **触发 Electron 进程热重载**：
-  ```bash
-  touch electron/main.ts
-  ```
+* **触发 Electron 进程热重载**：修改 `electron/` 下的主进程文件并保存，`pnpm dev` 会自动重启 Electron。
 
 ---
 
@@ -189,8 +188,8 @@ flowchart TD
 
 在提交任何更改前，请对照以下清单逐项自检：
 1. [ ] **无 Emoji**：UI、文案、下拉框、标题中没有任何 Emoji 表情符号。
-2. [ ] **类型无误**：运行 `tsc --noEmit` 退出码为 0，无任何 TypeScript 类型错误或未使用的变量警告。
-3. [ ] **测试通过**：相关的 `.test.ts` 和 `.browser.tsx` 测试全部绿灯通过。
+2. [ ] **类型无误**：运行 `pnpm run typecheck` 退出码为 0，无任何 TypeScript 类型错误或未使用的变量警告。
+3. [ ] **测试通过**：相关的 `pnpm test -- <file>` 和 `pnpm test:browser -- <file>` 全部通过。
 4. [ ] **渠道与模型解耦**：没有把通道层字段写进模型层，也没有把业务预设塞进模型基础设施层。
 5. [ ] **即时生效**：所有的设置项保存均通过 IPC 自动持久化，无冗余的手动保存阻断。
 6. [ ] **原生复用**：优先复用 Pi Agent 与现有领域 Seam，严禁私自编写自研循环或绕过 Seam 直写文件。
