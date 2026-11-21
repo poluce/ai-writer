@@ -28,7 +28,7 @@
     "check:i18n": "node scripts/check-i18n-coverage.mjs",
     "check:prompts": "node scripts/generate-prompt-modules.mjs --check",
     "clean:build": "node scripts/clean-build-output.mjs",
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
     "generate:prompts": "node scripts/generate-prompt-modules.mjs",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "prebuild": "node scripts/generate-prompt-modules.mjs",
