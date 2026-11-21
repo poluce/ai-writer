@@ -88,7 +88,7 @@ function isSkinCommand(value: unknown): value is SkinCommand {
   const command = value as Record<string, unknown>
   if (command.type === 'activate') {
     return hasExactKeys(command, ['type', 'skinId'])
-      && (command.skinId === 'classic' || command.skinId === 'anime' || command.skinId === 'custom')
+      && (command.skinId === 'classic' || command.skinId === 'custom')
   }
   return (command.type === 'import-custom' || command.type === 'remove-custom')
     && hasExactKeys(command, ['type'])

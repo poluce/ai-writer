@@ -1,6 +1,4 @@
 export const enUS = {
-  'appearance.anime': 'Hand-painted fantasy',
-  'appearance.animeDescription': 'An original anime-inspired skin balanced for scenery and readable text.',
   'appearance.change': 'Change image',
   'appearance.choose': 'Choose image',
   'appearance.classic': 'Classic',

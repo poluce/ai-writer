@@ -135,8 +135,8 @@ describe('renderer skin store public seam', () => {
       if (channel === 'skin:execute' && (command as { skinId?: string }).skinId === 'custom') {
         return Promise.resolve({ success: true, state: customSkinState() })
       }
-      if (channel === 'skin:execute' && (command as { skinId?: string }).skinId === 'anime') {
-        return Promise.resolve({ success: true, state: { activeSkin: 'anime' as const, customSkin: null } })
+      if (channel === 'skin:execute' && (command as { skinId?: string }).skinId === 'classic') {
+        return Promise.resolve({ success: true, state: { activeSkin: 'classic' as const, customSkin: null } })
       }
       if (channel === 'skin:read-custom-asset') return pendingAsset.promise
       throw new Error(`Unexpected channel: ${channel}`)
@@ -152,9 +152,9 @@ describe('renderer skin store public seam', () => {
     await Promise.resolve()
     expect(invoke).toHaveBeenCalledWith('skin:read-custom-asset')
 
-    const second = store.getState().activateSkin('anime')
+    const second = store.getState().activateSkin('classic')
     await Promise.resolve()
-    expect(invoke).not.toHaveBeenCalledWith('skin:execute', { type: 'activate', skinId: 'anime' })
+    expect(invoke).not.toHaveBeenCalledWith('skin:execute', { type: 'activate', skinId: 'classic' })
 
     pendingAsset.resolve({
       success: true,
@@ -164,7 +164,7 @@ describe('renderer skin store public seam', () => {
     })
     await Promise.all([first, second])
 
-    expect(store.getState().skinState).toEqual({ activeSkin: 'anime', customSkin: null })
+    expect(store.getState().skinState).toEqual({ activeSkin: 'classic', customSkin: null })
     expect(store.getState().backgroundUrl).toBeNull()
   })
 

@@ -144,7 +144,7 @@ describe('skin IPC boundary', () => {
 
     const result = await handler('skin:execute')({
       sender: { id: 17, isDestroyed: () => true },
-    }, { type: 'activate', skinId: 'anime' })
+    }, { type: 'activate', skinId: 'classic' })
 
     expect(result).toEqual({
       success: false,
@@ -268,13 +268,13 @@ describe('skin IPC boundary', () => {
       },
     }
     let state = classicState as typeof classicState | typeof customState | {
-      activeSkin: 'anime'
+      activeSkin: 'classic'
       customSkin: typeof customState.customSkin
     }
     const actions: string[] = []
     const service = {
       getState: vi.fn(() => state),
-      activate: vi.fn((skinId: 'anime') => {
+      activate: vi.fn((skinId: 'classic') => {
         actions.push(`activate:${skinId}`)
         state = { activeSkin: skinId, customSkin: customState.customSkin }
         return { success: true as const, state }
@@ -291,15 +291,15 @@ describe('skin IPC boundary', () => {
 
     const importPromise = handler('skin:execute')(liveEvent(), { type: 'import-custom' })
     await Promise.resolve()
-    const activatePromise = handler('skin:execute')(liveEvent(), { type: 'activate', skinId: 'anime' })
+    const activatePromise = handler('skin:execute')(liveEvent(), { type: 'activate', skinId: 'classic' })
     await Promise.resolve()
 
     expect(service.activate).not.toHaveBeenCalled()
     resolvePicker?.({ canceled: false, filePaths: [selectedPath] })
     await Promise.all([importPromise, activatePromise])
 
-    expect(actions).toEqual(['import', 'activate:anime'])
-    expect(state).toEqual({ activeSkin: 'anime', customSkin: customState.customSkin })
+    expect(actions).toEqual(['import', 'activate:classic'])
+    expect(state).toEqual({ activeSkin: 'classic', customSkin: customState.customSkin })
   })
 
   it('converts an unexpected service exception into a renderer-safe failure response', async () => {
@@ -315,7 +315,7 @@ describe('skin IPC boundary', () => {
     }
     registerSkinController(service)
 
-    const result = await handler('skin:execute')(liveEvent(), { type: 'activate', skinId: 'anime' })
+    const result = await handler('skin:execute')(liveEvent(), { type: 'activate', skinId: 'classic' })
 
     expect(result).toEqual({
       success: false,

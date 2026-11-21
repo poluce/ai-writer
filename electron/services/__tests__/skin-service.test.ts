@@ -43,6 +43,19 @@ describe('SkinService', () => {
     expect(fs.existsSync(path.join(rootDirectory, 'assets'))).toBe(true)
   })
 
+  it('degrades a manifest that still selects the removed built-in image skin to classic', () => {
+    const rootDirectory = temporaryRoot()
+    fs.writeFileSync(path.join(rootDirectory, 'manifest.json'), JSON.stringify({
+      version: 1,
+      activeSkin: 'anime',
+    }))
+
+    expect(new SkinService({ rootDirectory }).initialize()).toEqual({
+      activeSkin: 'classic',
+      customSkin: null,
+    })
+  })
+
   it('restores a verified persisted custom skin without exposing its asset path', () => {
     const rootDirectory = temporaryRoot()
     const assetsDirectory = path.join(rootDirectory, 'assets')
@@ -197,21 +210,21 @@ describe('SkinService', () => {
     })
   })
 
-  it('activates an installed built-in skin and persists that choice', () => {
+  it('activates the classic skin and persists that choice', () => {
     const rootDirectory = temporaryRoot()
     const service = new SkinService({ rootDirectory })
     service.initialize()
 
-    expect(service.activate('anime')).toEqual({
+    expect(service.activate('classic')).toEqual({
       success: true,
       state: {
-        activeSkin: 'anime',
+        activeSkin: 'classic',
         customSkin: null,
       },
     })
     expect(JSON.parse(fs.readFileSync(path.join(rootDirectory, 'manifest.json'), 'utf8'))).toEqual({
       version: 1,
-      activeSkin: 'anime',
+      activeSkin: 'classic',
     })
   })
 

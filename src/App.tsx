@@ -30,7 +30,6 @@ import AuthorManuscriptImportDialog from './components/dialogs/AuthorManuscriptI
 import NovelDeconstructionDialog from './components/dialogs/NovelDeconstructionDialog'
 import ExportDialog from './components/dialogs/ExportDialog'
 import SettingsModal from './components/settings/SettingsModal'
-import { ANIME_SKIN_URL } from './components/settings/AppearanceSettings'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { actionToast } from './components/ui/ActionToast'
 import { UpdateNotifier } from './components/updates/UpdateNotifier'
@@ -45,7 +44,6 @@ import type { SkinId } from './shared/skin-types'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function resolveSkinBackgroundUrl(skinId: SkinId, customUrl: string | null): string | null {
-  if (skinId === 'anime') return ANIME_SKIN_URL
   if (skinId === 'custom') return customUrl
   return null
 }

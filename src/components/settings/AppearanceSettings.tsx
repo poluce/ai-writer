@@ -18,14 +18,8 @@ import { useThemeStore, type Theme } from '../../stores/theme-store'
 import type { SkinId } from '../../shared/skin-types'
 
 /**
- * Vite's base is deliberately relative for BrowserWindow.loadFile().  This
- * keeps the public asset rooted at dist/ both in development and in a
- * packaged file:// renderer.
+ * Native picker validation is authoritative; this copy makes its limits visible first.
  */
-const skinAssetBase = import.meta.env.BASE_URL === '/' ? './' : import.meta.env.BASE_URL
-export const ANIME_SKIN_URL = `${skinAssetBase}skins/anime-night.webp`
-
-/** Native picker validation is authoritative; this copy makes its limits visible first. */
 export const CUSTOM_SKIN_REQUIREMENTS = {
   acceptedMimeTypes: ['image/png', 'image/jpeg'],
   maxBytes: 20 * 1024 * 1024,
@@ -45,7 +39,7 @@ const THEME_OPTIONS: ThemeOption[] = [
   { id: 'dark', labelKey: 'theme.dark', Icon: Moon },
 ]
 
-type WorkingAction = 'classic' | 'anime' | 'choose' | 'change' | 'remove' | null
+type WorkingAction = 'classic' | 'choose' | 'change' | 'remove' | null
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function getCustomSkinActionIds(customAvailable: boolean): Array<'choose' | 'change' | 'remove'> {
@@ -138,16 +132,6 @@ export default function AppearanceSettings() {
             previewClassName="appearance-skin-preview--classic"
             busy={working === 'classic'}
             onSelect={() => selectSkin('classic')}
-          />
-          <SkinCard
-            skinId="anime"
-            active={skinState.activeSkin === 'anime'}
-            title={t('appearance.anime')}
-            description={t('appearance.animeDescription')}
-            previewClassName="appearance-skin-preview--anime"
-            previewUrl={ANIME_SKIN_URL}
-            busy={working === 'anime'}
-            onSelect={() => selectSkin('anime')}
           />
           <SkinCard
             skinId="custom"

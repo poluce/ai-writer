@@ -318,11 +318,11 @@ describe('renderer surface E2E runner contract', () => {
 
     const imageObservation = {
       ...classicObservation,
-      imageSkin: 'anime',
+      imageSkin: 'custom',
       imageDecoded: true,
       workspaceAlpha: 0.6,
     }
-    const expectedImage = { ...expectedClassic, imageSkin: 'anime', imageSurface: 'decoded' }
+    const expectedImage = { ...expectedClassic, imageSkin: 'custom', imageSurface: 'decoded' }
     expect(() => assertVisualEvidenceObservation(imageObservation, expectedImage)).not.toThrow()
     expect(() => assertVisualEvidenceObservation({ ...imageObservation, visibleDialogCount: 1 }, expectedImage)).toThrow()
     expect(() => assertVisualEvidenceObservation({ ...imageObservation, routeTitleVisible: false }, expectedImage)).toThrow()
@@ -357,7 +357,7 @@ describe('renderer surface E2E runner contract', () => {
           panels: ['project-tree', 'ai-panel', 'task-table'],
         },
         themes: ['light', 'galaxy', 'paper', 'dark'],
-        imageSkins: ['classic', 'anime', 'custom'],
+        imageSkins: ['classic', 'custom'],
         sameStateSkinTheme: 'paper',
         persistence: {
           theme: 'dark',

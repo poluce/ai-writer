@@ -358,7 +358,7 @@ describe('RelationshipGraph readable theme text', () => {
 
     await waitForAnimationFrames(125)
     fillTextCalls = []
-    container.dataset.skin = 'anime'
+    container.dataset.skin = 'custom'
     container.dataset.skinReadability = 'high-contrast'
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 

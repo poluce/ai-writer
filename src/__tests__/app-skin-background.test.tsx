@@ -34,7 +34,7 @@ describe('App image-skin background seam', () => {
 
   it('emits stable high-contrast semantics on the App root for every theme and image skin', () => {
     const themes = ['light', 'galaxy', 'paper', 'dark'] as const
-    const imageSkins = ['anime', 'custom'] as const
+    const imageSkins = ['custom'] as const
 
     for (const theme of themes) {
       for (const skinId of imageSkins) {
@@ -58,18 +58,20 @@ describe('App image-skin background seam', () => {
     expect(classicMarkup).toContain('data-skin-readability="theme-default"')
   })
 
-  it('renders one passive background layer and only resolves an image for image skins', () => {
+  it('renders one passive background layer and resolves only the custom image', () => {
     expect(resolveSkinBackgroundUrl('classic', 'blob:custom')).toBeNull()
-    // The packaged app is loaded with BrowserWindow.loadFile().  An absolute
-    // public path would resolve to the filesystem root instead of dist/.
-    expect(resolveSkinBackgroundUrl('anime', null)).toBe('./skins/anime-night.webp')
     expect(resolveSkinBackgroundUrl('custom', 'blob:custom')).toBe('blob:custom')
+    expect(resolveSkinBackgroundUrl('custom', null)).toBeNull()
 
-    const markup = renderToStaticMarkup(<SkinBackgroundLayer skinId="anime" backgroundUrl={null} onImageError={() => {}} />)
+    const markup = renderToStaticMarkup(<SkinBackgroundLayer skinId="custom" backgroundUrl="blob:custom" onImageError={() => {}} />)
     expect((markup.match(/aria-hidden/g) ?? [])).toHaveLength(1)
-    expect(markup).toContain('data-skin-background="anime"')
+    expect(markup).toContain('data-skin-background="custom"')
     expect(markup).toContain('<img')
-    expect(markup).toContain('./skins/anime-night.webp')
+    expect(markup).toContain('blob:custom')
+
+    const classicMarkup = renderToStaticMarkup(<SkinBackgroundLayer skinId="classic" backgroundUrl="blob:custom" onImageError={() => {}} />)
+    expect(classicMarkup).toContain('data-skin-background="classic"')
+    expect(classicMarkup).not.toContain('<img')
   })
 
   it('exposes image-skin workspace roots through transparent panel and page semantics while preserving solid controls', () => {

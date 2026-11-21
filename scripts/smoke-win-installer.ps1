@@ -464,10 +464,6 @@ function Invoke-AiNovelPackagedSkinSmoke {
     $validEvidence = (
       $result.schemaVersion -eq 1 -and
       $result.kind -eq 'packaged-skin-smoke' -and
-      $null -ne $result.builtInAnime -and
-      $result.builtInAnime.asset -eq 'skins/anime-night.webp' -and
-      $result.builtInAnime.present -eq $true -and
-      $result.builtInAnime.format -eq 'webp' -and
       $null -ne $result.customSkin -and
       $result.customSkin.importSucceeded -eq $true -and
       $result.customSkin.readSucceeded -eq $true -and

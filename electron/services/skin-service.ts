@@ -72,7 +72,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isSkinId(value: unknown): value is SkinId {
-  return value === 'classic' || value === 'anime' || value === 'custom'
+  return value === 'classic' || value === 'custom'
 }
 
 function isSkinAssetMime(value: unknown): value is SkinAssetMime {

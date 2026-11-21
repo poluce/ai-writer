@@ -59,7 +59,7 @@ describe('packaged vector qualification wiring', () => {
     expect(installer).toContain('$result.failedOpenExternal.rendererError.enUS -eq \'Unable to open the official homepage. Please try again later.\'')
   })
 
-  it('runs the installed package against an isolated Vela home to prove the anime asset and custom skin persistence', () => {
+  it('runs the installed package against an isolated Vela home to prove custom skin persistence', () => {
     const installer = readFileSync(installerScript, 'utf8')
 
     expect(installer).toContain('Invoke-AiNovelPackagedSkinSmoke')
@@ -69,7 +69,7 @@ describe('packaged vector qualification wiring', () => {
     expect(installer).toContain('--ai-novel-release-skin-smoke=')
     expect(installer).toContain('packaged-skin-smoke.json')
     expect(installer).toContain("$result.kind -eq 'packaged-skin-smoke'")
-    expect(installer).toContain("$result.builtInAnime.asset -eq 'skins/anime-night.webp'")
+    expect(installer).not.toContain('builtInAnime')
     expect(installer).toContain('$result.customSkin.importSucceeded -eq $true')
     expect(installer).toContain('$result.customSkin.readSucceeded -eq $true')
     expect(installer).toContain('$result.customSkin.stateRestored -eq $true')

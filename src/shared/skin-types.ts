@@ -2,7 +2,7 @@
  * 可跨主进程、预加载与渲染进程传递的皮肤契约。
  * 皮肤资源的绝对路径永远不属于此契约。
  */
-export type SkinId = 'classic' | 'anime' | 'custom'
+export type SkinId = 'classic' | 'custom'
 
 export type SkinAssetMime = 'image/png' | 'image/jpeg'
 

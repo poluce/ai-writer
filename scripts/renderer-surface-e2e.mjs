@@ -37,7 +37,7 @@ export const RENDERER_SURFACE_E2E_CONTRACT = Object.freeze({
       panels: Object.freeze(['project-tree', 'ai-panel', 'task-table']),
     }),
     themes: Object.freeze(['light', 'galaxy', 'paper', 'dark']),
-    imageSkins: Object.freeze(['classic', 'anime', 'custom']),
+    imageSkins: Object.freeze(['classic', 'custom']),
     sameStateSkinTheme: 'paper',
     persistence: Object.freeze({
       theme: 'dark',
@@ -755,7 +755,7 @@ async function assertSameStateImageSkinEvidence(page, visualEvidenceDirectory, f
     }
 
     // 四张经典皮肤主题截图已经包含序号 3 的同状态 classic/paper 证据；
-    // 此处只补两张图片皮肤，避免重复证据。
+    // 此处只补一张自定义图片皮肤，避免重复证据。
     if (imageSkin !== 'classic') {
       await assertCurrentVisualEvidenceState(page, fixture, launchStartedAt, {
         theme: contract.sameStateSkinTheme,
@@ -884,7 +884,7 @@ async function assertPersistedAppearanceAcrossRelaunch(page, electronApp, fixtur
   const screenshot = await captureVisualEvidence(relaunched.page, visualEvidenceDirectory, {
     theme: contract.theme,
     imageSkin: contract.imageSkin,
-    ordinal: 7,
+    ordinal: 6,
     phase: 'relaunch',
   })
 
@@ -951,7 +951,7 @@ async function runRendererSurfaceE2e() {
         throw new Error(`${error instanceof Error ? error.message : String(error)}\nRenderer state: ${JSON.stringify(rendererState)}\n${detail}`)
       }
       await openAppearanceSettings(page)
-      await selectImageSkin(page, 'anime')
+      await selectImageSkin(page, 'custom')
       const themes = await assertImageSkinThemes(page)
       await closeSettings(page)
       const routes = await assertReachableRoutes(page)
@@ -1004,7 +1004,7 @@ async function runRendererSurfaceE2e() {
       runEvidence = {
         schemaVersion: 1,
         kind: 'renderer-surface-e2e',
-        imageSkin: 'anime',
+        imageSkin: 'custom',
         themes,
         routes,
         classic: {
