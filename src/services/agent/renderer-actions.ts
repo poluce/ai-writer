@@ -50,10 +50,10 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
         const uiText = useLocaleStore.getState().text
         const builtin = {
           config: null,
-          blueprints: ['chapter-card-editor', uiText('章节蓝图', 'Chapter blueprints'), 'chapter-card'],
+          blueprints: ['chapter-card-editor', uiText('章节细纲', 'Chapter briefs'), 'chapter-card'],
           characters: ['character-editor', uiText('角色管理', 'Characters'), 'character'],
           architecture: ['world-building-editor', uiText('故事架构', 'Story architecture'), 'world-building'],
-          synopsis: ['synopsis-editor', uiText('情节大纲', 'Plot outline'), 'synopsis'],
+          synopsis: ['synopsis-editor', uiText('故事大纲', 'Story outline'), 'synopsis'],
         } as const
         const entry = builtin[action.editor]
         if (entry === null) {

@@ -214,7 +214,7 @@ export const ASSISTANT_UI_COPY: Record<AssistantType, AssistantUiCopy> = {
     ),
     closeTitle: text => text('关闭蓝图助手', 'Close Blueprint panel'),
     historyLinkLabel: text => text('查看全部蓝图推演记录', 'View all blueprint discussions'),
-    historyTitle: text => text('全部章节蓝图推演记录', 'All chapter blueprint discussions'),
+    historyTitle: text => text('全部章节细纲推演记录', 'All chapter brief discussions'),
     starterHeading: text => text('蓝图推演起点', 'Blueprint Kickstarts'),
     starters: BLUEPRINT_STARTERS,
     modelTaskKey: 'planning',

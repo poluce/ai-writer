@@ -1,11 +1,12 @@
 /**
  * ProjectTree — 项目导航树（侧边栏核心视图）
  *
- * 包含：作品设定、故事架构、章节蓝图、草稿箱、正文章节、全局摘要
+ * 包含：设定（作品设定、故事架构、世界地图）、故事规划（故事大纲、章节细纲、
+ * 剧情总览、伏笔与线索）、写作（草稿箱、正文章节）。
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { ChevronRight, ChevronDown, RefreshCw, CheckCircle2, Circle, FolderOpen, Copy, FolderTree, Trash2, FileText, MoreHorizontal } from 'lucide-react'
+import { ChevronRight, ChevronDown, RefreshCw, CheckCircle2, Circle, FolderOpen, Copy, FolderTree, Trash2, MoreHorizontal } from 'lucide-react'
 import { useProjectStore } from '../../../stores/project-store'
 import { useWorkflowStore } from '../../../stores/workflow-store'
 import { useDraftStore } from '../../../stores/draft-store'
@@ -45,9 +46,8 @@ import { shouldRefreshBlueprints } from '../../editor/blueprint-refresh'
 
 const ARCH_FILE_EN: Record<string, { label: string; desc: string }> = {
   premise: { label: 'Premise', desc: 'Core premise and conflict' },
-  characters: { label: 'Characters', desc: 'Character arcs and relationships' },
+  characters: { label: 'Character graph', desc: 'Read-only projection of the roster: arcs, relationships, and tensions' },
   worldbuilding: { label: 'Setting', desc: 'World rules and systems' },
-  synopsis: { label: 'Plot', desc: 'Three-act structure, pacing, and setup/payoff' },
 }
 
 export default function ProjectTree() {
@@ -63,7 +63,7 @@ export default function ProjectTree() {
 
   // 存储各架构文件是否有实际内容（已生成）
   const [archStatus, setArchStatus] = useState<Record<string, boolean>>({})
-  // 章节蓝图数量
+  // 章节细纲数量
   const [blueprintCount, setBlueprintCount] = useState<number>(-1)
   const [refreshing, setRefreshing] = useState(false)
   const [clearDialogOpen, setClearDialogOpen] = useState(false)
@@ -192,7 +192,7 @@ export default function ProjectTree() {
             style={{ color: 'var(--color-text-muted)' }}
           >
             {text(
-              '打开项目后，这里显示作品设定、故事架构、章节蓝图与正文章节。',
+              '打开项目后，这里显示作品设定、故事架构、章节细纲与正文章节。',
               'Once a project is open, its settings, architecture, blueprints, and chapters appear here.',
             )}
           </span>
@@ -228,8 +228,6 @@ export default function ProjectTree() {
   const configTotal = configTracked.length
   const configDone = configFilledCount === configTotal
 
-  // 故事架构进度
-  const archDone = ARCH_FILES.filter(f => archStatus[f.key]).length
   const clearDisabled = activeRuns.length > 0
 
   /** 删除整个项目（含目录） */
@@ -362,8 +360,8 @@ export default function ProjectTree() {
         ], e)}
       />
 
-      {/* 故事架构 — 点击标题行打开编辑器，子文件（前提概要、人物、环境、情节）均在组内 */}
-      <WorldBuildingGroup archStatus={archStatus} archDone={archDone} onCleared={refreshAll} />
+      {/* 故事架构 — 点击标题行打开编辑器，子文件（前提概要、环境、角色图谱）均在组内 */}
+      <WorldBuildingGroup archStatus={archStatus} onCleared={refreshAll} />
 
       <LeafItem
         iconName="map"
@@ -372,19 +370,19 @@ export default function ProjectTree() {
         onClick={() => openBuiltinEditor('world-map-editor', text('世界地图', 'World map'), 'world-map')}
       />
 
-      <LeafItem
-        iconName="git-branch"
-        label={text('伏笔与叙事线索', 'Foreshadowing & narrative threads')}
-        desc={text('规划埋设/回收章节，自动注入写作并提示逾期', 'Plan setup/payoff chapters, inject active threads, and flag overdue ones')}
-        onClick={() => openBuiltinEditor('narrative-thread-editor', text('伏笔与叙事线索', 'Foreshadowing & narrative threads'), 'narrative-thread')}
-      />
+      <SidebarGroupLabel>{text('故事规划', 'Story planning')}</SidebarGroupLabel>
 
-      <SidebarGroupLabel>{text('写作', 'Writing')}</SidebarGroupLabel>
+      <LeafItem
+        iconName="book-open"
+        label={text('故事大纲', 'Story outline')}
+        desc={text('全书三幕结构、拐点节奏与伏笔闭环', 'Three-act structure, turning points, and payoff arcs')}
+        onClick={() => openBuiltinEditor('synopsis-editor', text('故事大纲', 'Story outline'), 'synopsis')}
+      />
 
       <LeafItem
         iconName="layout-list"
-        label={text('章节蓝图', 'Chapter blueprints')}
-        desc={text('AI 生成的章节目录，可编辑', 'Editable AI-generated chapter plans')}
+        label={text('章节细纲', 'Chapter briefs')}
+        desc={text('AI 生成的逐章细纲，可编辑', 'Editable AI-generated per-chapter briefs')}
         badge={blueprintCount > 0 ? text(`${blueprintCount}/${nc.totalChapters} 章`, `${blueprintCount}/${nc.totalChapters} chapters`) : text('待生成', 'Pending')}
         badgeColor={
           blueprintCount >= nc.totalChapters
@@ -394,16 +392,25 @@ export default function ProjectTree() {
               : undefined
         }
         badgeDone={blueprintCount >= nc.totalChapters}
-        onClick={() => openBuiltinEditor('chapter-card-editor', text('章节蓝图', 'Chapter blueprints'), 'chapter-card')}
+        onClick={() => openBuiltinEditor('chapter-card-editor', text('章节细纲', 'Chapter briefs'), 'chapter-card')}
         onContextMenu={e => showSidebarMenu([
           {
             key: 'open',
-            label: text('打开章节蓝图', 'Open chapter blueprints'),
+            label: text('打开章节细纲', 'Open chapter briefs'),
             icon: <FolderOpen size={13} />,
-            onClick: () => openBuiltinEditor('chapter-card-editor', text('章节蓝图', 'Chapter blueprints'), 'chapter-card'),
+            onClick: () => openBuiltinEditor('chapter-card-editor', text('章节细纲', 'Chapter briefs'), 'chapter-card'),
           },
         ], e)}
       />
+
+      <LeafItem
+        iconName="git-branch"
+        label={text('剧情与线索', 'Plot & threads')}
+        desc={text('只读剧情总览与可编辑伏笔线索，集中在同一编辑器', 'Read-only plot overview and editable foreshadowing/threads in one editor')}
+        onClick={() => openBuiltinEditor('narrative-thread-editor', text('剧情与线索', 'Plot & threads'), 'narrative-thread', 'plot-tree')}
+      />
+
+      <SidebarGroupLabel>{text('写作', 'Writing')}</SidebarGroupLabel>
 
       {/* 草稿箱 — 独立分区，按章节分组展示草稿 */}
       <DraftBoxGroup draftsByChapter={draftsByChapter} />
@@ -424,17 +431,16 @@ function SidebarGroupLabel({ children }: { children: React.ReactNode }) {
 
 function WorldBuildingGroup({
   archStatus,
-  archDone,
   onCleared,
 }: {
   archStatus: Record<string, boolean>
-  archDone: number
   onCleared: () => void | Promise<void>
 }) {
   const [open, setOpen] = useState(true)
   const text = useLocaleStore(s => s.text)
 
-  const allDone = archDone === ARCH_FILES.length
+  const doneCount = ARCH_FILES.filter(f => archStatus[f.key]).length
+  const allDone = doneCount === ARCH_FILES.length
 
   return (
     <div>
@@ -462,12 +468,12 @@ function WorldBuildingGroup({
           style={{
             color: allDone
               ? 'var(--color-success-text)'
-              : archDone > 0
+              : doneCount > 0
                 ? 'var(--color-warning-text, #7A5414)'
                 : 'var(--color-text-muted)'
           }}
         >
-          {archDone}/{ARCH_FILES.length}
+          {doneCount}/{ARCH_FILES.length}
         </span>
       </div>
 
@@ -540,11 +546,7 @@ function ArchFileRow({
   }
 
   const openItem = () => {
-    if (f.key === 'synopsis') {
-      openBuiltinEditor('synopsis-editor', text('情节', 'Plot'), 'synopsis')
-    } else {
-      openArchFile(filePath, label)
-    }
+    openArchFile(filePath, label)
   }
 
   return (
@@ -553,27 +555,12 @@ function ArchFileRow({
       style={{ paddingLeft: 24 }}
       onClick={openItem}
       onContextMenu={e => showSidebarMenu([
-        ...(f.key === 'synopsis' ? [
-          {
-            key: 'open-synopsis',
-            label: text('打开情节', 'Open plot'),
-            icon: <FolderOpen size={13} />,
-            onClick: openItem,
-          },
-          {
-            key: 'open-raw',
-            label: text('打开完整文本', 'Open raw text'),
-            icon: <FileText size={13} />,
-            onClick: () => openArchFile(filePath, label),
-          },
-        ] : [
-          {
-            key: 'open',
-            label: text('打开文件', 'Open file'),
-            icon: <FolderOpen size={13} />,
-            onClick: openItem,
-          },
-        ]),
+        {
+          key: 'open',
+          label: text('打开文件', 'Open file'),
+          icon: <FolderOpen size={13} />,
+          onClick: openItem,
+        },
         { key: 'div1', type: 'divider' as const },
         {
           key: 'copy-path',

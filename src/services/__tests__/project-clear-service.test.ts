@@ -247,7 +247,7 @@ describe('clearProjectData', () => {
   it('closes only affected clean tabs after clear', async () => {
     vi.mocked(useEditorStore.getState).mockReturnValue({
       tabs: [
-        { id: 'chapter-card-editor', name: '章节蓝图', type: 'chapter-card', projectKey: projectPath },
+        { id: 'chapter-card-editor', name: '章节细纲', type: 'chapter-card', projectKey: projectPath },
         { id: 'character-a', name: '角色A', type: 'character', projectKey: projectPath, dirty: true },
       ],
       clearTabs,

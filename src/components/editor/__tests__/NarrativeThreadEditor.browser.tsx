@@ -191,7 +191,7 @@ describe('NarrativeThreadEditor', () => {
       modelSelect.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await act(async () => Array.from(container!.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('刷新剧情树'))?.click())
+      .find(button => button.textContent?.includes('刷新剧情总览'))?.click())
 
     await vi.waitFor(() => expect(container?.textContent).toContain('航海日志真相'))
     expect(plotTreeGenerator).toHaveBeenCalledWith(expect.objectContaining({
@@ -213,16 +213,16 @@ describe('NarrativeThreadEditor', () => {
 
     await act(async () => Array.from(container!.querySelectorAll('button'))
       .find(button => button.textContent?.includes('发现第二处刻痕'))?.click())
-    await vi.waitFor(() => expect(container?.textContent).toContain('第 2 章蓝图'))
+    await vi.waitFor(() => expect(container?.textContent).toContain('第 2 章细纲'))
     await act(async () => Array.from(container!.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('第 2 章蓝图'))?.click())
+      .find(button => button.textContent?.includes('第 2 章细纲'))?.click())
     expect(useEditorStore.getState().tabs).toContainEqual(expect.objectContaining({
       type: 'chapter-card',
       chapterNumber: 2,
     }))
 
     await act(async () => Array.from(container!.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('计划清单'))?.click())
+      .find(button => button.textContent?.includes('伏笔与线索'))?.click())
     await vi.waitFor(() => expect(container?.textContent).toContain('新建计划'))
   })
 
@@ -276,10 +276,10 @@ describe('NarrativeThreadEditor', () => {
         plotTreeGenerator={plotTreeGenerator}
       />,
     ))
-    await vi.waitFor(() => expect(container?.textContent).toContain('请先添加章节蓝图、定稿或叙事线索'))
+    await vi.waitFor(() => expect(container?.textContent).toContain('请先添加章节细纲、定稿或伏笔线索'))
 
     const generate = Array.from(container!.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('生成剧情树'))
+      .find(button => button.textContent?.includes('生成剧情总览'))
     expect(generate?.disabled).toBe(true)
     generate?.click()
     expect(plotTreeGenerator).not.toHaveBeenCalled()
@@ -296,8 +296,8 @@ describe('NarrativeThreadEditor', () => {
       <NarrativeThreadEditor projectKey={PROJECT_PATH} initialView="plot-tree" />,
     ))
 
-    await vi.waitFor(() => expect(container?.textContent).toContain('旧剧情树快照无法安全显示'))
-    expect(container?.textContent).toContain('生成剧情树')
+    await vi.waitFor(() => expect(container?.textContent).toContain('旧剧情总览快照无法安全显示'))
+    expect(container?.textContent).toContain('生成剧情总览')
     expect(plotSources.blueprints).toHaveLength(1)
   })
 
@@ -342,9 +342,9 @@ describe('NarrativeThreadEditor', () => {
     ))
     await vi.waitFor(() => expect(container?.textContent).toContain('旧航海日志'))
     await act(async () => Array.from(container!.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('刷新剧情树'))?.click())
+      .find(button => button.textContent?.includes('刷新剧情总览'))?.click())
 
-    await vi.waitFor(() => expect(container?.textContent).toContain('剧情树生成失败。'))
+    await vi.waitFor(() => expect(container?.textContent).toContain('剧情总览生成失败。'))
     expect(container?.textContent).not.toContain('模型连接失败，请稍后重试。')
     expect(container?.textContent).toContain('旧航海日志')
     expect(invoke.mock.calls.some(([channel]) => channel === 'db:plot-tree-save')).toBe(false)
@@ -353,8 +353,8 @@ describe('NarrativeThreadEditor', () => {
   it.each([
     [
       'zh-CN',
-      '刷新剧情树',
-      '剧情树完整来源上限为 200 个章节；本次未调用模型，旧快照保持不变。',
+      '刷新剧情总览',
+      '剧情总览完整来源上限为 200 个章节；本次未调用模型，旧快照保持不变。',
     ],
     [
       'en-US',
@@ -400,7 +400,7 @@ describe('NarrativeThreadEditor', () => {
 
     await vi.waitFor(() => expect(container?.textContent)
       .toContain('Plot-tree output reached the model maximum output length and was not saved.'))
-    expect(container?.textContent).not.toContain('剧情树输出达到模型最大长度')
+    expect(container?.textContent).not.toContain('剧情总览输出达到模型最大长度')
     expect(useWorkflowStore.getState().globalLogs.at(-1)).toMatchObject({
       level: 'error',
       message: expect.stringContaining('length'),
@@ -548,9 +548,9 @@ describe('NarrativeThreadEditor', () => {
     await vi.waitFor(() => expect(container?.textContent).toContain('旧航海日志'))
 
     await act(async () => Array.from(container!.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('清除剧情树'))?.click())
+      .find(button => button.textContent?.includes('清除剧情总览'))?.click())
 
-    await vi.waitFor(() => expect(container?.textContent).toContain('无法清除剧情树。'))
+    await vi.waitFor(() => expect(container?.textContent).toContain('无法清除剧情总览。'))
   })
 
   it('clears the derived plot-tree snapshot through the current project session', async () => {
@@ -560,9 +560,9 @@ describe('NarrativeThreadEditor', () => {
     await vi.waitFor(() => expect(container?.textContent).toContain('旧航海日志'))
 
     await act(async () => Array.from(container!.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('清除剧情树'))?.click())
+      .find(button => button.textContent?.includes('清除剧情总览'))?.click())
 
-    await vi.waitFor(() => expect(container?.textContent).toContain('尚未生成剧情树'))
+    await vi.waitFor(() => expect(container?.textContent).toContain('尚未生成剧情总览'))
     expect(invoke).toHaveBeenCalledWith(
       'db:plot-tree-clear',
       PROJECT_PATH,
@@ -592,7 +592,7 @@ describe('NarrativeThreadEditor', () => {
     ))
     await vi.waitFor(() => expect(container?.textContent).toContain('旧航海日志'))
     await act(async () => Array.from(container!.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('刷新剧情树'))?.click())
+      .find(button => button.textContent?.includes('刷新剧情总览'))?.click())
 
     await vi.waitFor(() => expect(container?.textContent).toContain('生成期间已更新'))
     expect(invoke.mock.calls.filter(([channel]) => channel === 'db:plot-tree-read')).toHaveLength(2)
@@ -617,9 +617,9 @@ describe('NarrativeThreadEditor', () => {
       models: useLLMStore.getState().models.filter(model => model.id !== 'grok'),
     }))
 
-    await vi.waitFor(() => expect(container?.textContent).toContain('所选剧情树模型已不可用'))
+    await vi.waitFor(() => expect(container?.textContent).toContain('所选剧情总览模型已不可用'))
     expect(Array.from(container!.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('刷新剧情树'))?.hasAttribute('disabled'))
+      .find(button => button.textContent?.includes('刷新剧情总览'))?.hasAttribute('disabled'))
       .toBe(true)
   })
 
@@ -671,7 +671,7 @@ describe('NarrativeThreadEditor', () => {
 
   it('creates a plan and confirms an event from a finalized chapter', async () => {
     await act(async () => root?.render(<NarrativeThreadEditor projectKey={PROJECT_PATH} />))
-    await vi.waitFor(() => expect(container?.textContent).toContain('暂无伏笔或叙事线索'))
+    await vi.waitFor(() => expect(container?.textContent).toContain('暂无伏笔或线索'))
 
     const fields = container!.querySelectorAll<HTMLInputElement>('input')
     await act(async () => {
@@ -699,7 +699,7 @@ describe('NarrativeThreadEditor', () => {
     await vi.waitFor(() => expect(container?.textContent).toContain('门上的三道刻痕'))
 
     await act(async () => Array.from(container!.querySelectorAll('button')).find(button => button.textContent?.includes('删除'))?.click())
-    await vi.waitFor(() => expect(container?.textContent).toContain('暂无伏笔或叙事线索'))
+    await vi.waitFor(() => expect(container?.textContent).toContain('暂无伏笔或线索'))
   })
 
   it('renders status history and actions in English after rebuilding the view', async () => {
@@ -714,7 +714,7 @@ describe('NarrativeThreadEditor', () => {
     await act(async () => root?.render(<NarrativeThreadEditor projectKey={PROJECT_PATH} />))
 
     await vi.waitFor(() => {
-      expect(container?.textContent).toContain('Plot tree & narrative threads')
+      expect(container?.textContent).toContain('Plot & threads')
       expect(container?.textContent).toContain('Progressing')
       expect(container?.textContent).toContain('Chapter 1')
       expect(container?.textContent).toContain('Confirm finalized event')

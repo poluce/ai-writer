@@ -170,10 +170,10 @@ function ProseEditorWrapper({
 /** 中间主编辑区 */
 /** 无项目时，各内容工作区的空态标题（项目工作区走启动页，不在表里）。 */
 const EMPTY_WORKSPACE_TITLES: Record<string, readonly [string, string]> = {
-  blueprint: ['章节蓝图', 'Chapter blueprint'],
+  blueprint: ['章节细纲', 'Chapter briefs'],
   characters: ['角色', 'Cast'],
   world: ['故事架构', 'Story architecture'],
-  'plot-tree': ['剧情树', 'Plot tree'],
+  'plot-tree': ['剧情总览', 'Plot overview'],
   knowledge: ['知识库', 'Knowledge base'],
 }
 

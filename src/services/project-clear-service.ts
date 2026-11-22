@@ -31,7 +31,7 @@ const AFFECTED_DRAFT_LEDGERS: Partial<Record<
   { scope: ProjectClearScope; label: string }
 >> = {
   config: { scope: 'creativeFields', label: '作品设定' },
-  'chapter-card-editor': { scope: 'blueprints', label: '章节蓝图' },
+  'chapter-card-editor': { scope: 'blueprints', label: '章节细纲' },
 }
 
 const PROJECT_SESSION_CHANGED_ERROR = '项目会话已变化，本次清除已取消'

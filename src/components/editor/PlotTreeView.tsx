@@ -43,8 +43,8 @@ function plotTreeActionLabel(
   text: (zhCNText: string, enUSText: string) => string,
 ): string {
   if (busy) return text('生成中...', 'Generating...')
-  if (snapshot) return text('刷新剧情树', 'Refresh plot tree')
-  return text('生成剧情树', 'Generate plot tree')
+  if (snapshot) return text('刷新剧情总览', 'Refresh plot tree')
+  return text('生成剧情总览', 'Generate plot tree')
 }
 
 function plotEventStatusLabel(
@@ -61,7 +61,7 @@ function plotEventStatusLabel(
 
 function sourceLabel(source: PlotTreeSourceReference, text: (zh: string, en: string) => string): string {
   if (source.type === 'blueprint') {
-    return text(`第 ${source.chapterNumber} 章蓝图`, `Chapter ${source.chapterNumber} blueprint`)
+    return text(`第 ${source.chapterNumber} 章细纲`, `Chapter ${source.chapterNumber} brief`)
   }
   if (source.type === 'finalized-chapter') {
     return text(`第 ${source.chapterNumber} 章定稿`, `Chapter ${source.chapterNumber} finalized draft`)
@@ -135,20 +135,20 @@ export default function PlotTreeView({
             {plotTreeActionLabel(busy, snapshot, text)}
           </Button>
           {snapshot && <Button variant="outline" onClick={onClear} disabled={busy}>
-            <Trash2 size={14} />{text('清除剧情树', 'Clear plot tree')}
+            <Trash2 size={14} />{text('清除剧情总览', 'Clear plot tree')}
           </Button>}
         </div>
         <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{text(
-          'AI 只读归纳现有大纲、蓝图、定稿与叙事计划；剧情树不会反写项目事实。',
+          'AI 只读归纳现有故事大纲、章节细纲、定稿与伏笔线索；剧情总览不会反写项目事实。',
           'AI summarizes existing outlines, blueprints, finalized chapters, and narrative plans read-only. The plot tree never rewrites project facts.',
         )}</p>
-        {stale && <p role="status" className="text-xs" style={{ color: 'var(--color-warning-text)' }}>{text('剧情资料已有更新，可刷新剧情树。', 'Plot sources have changed. Refresh the plot tree when ready.')}</p>}
+        {stale && <p role="status" className="text-xs" style={{ color: 'var(--color-warning-text)' }}>{text('剧情资料已有更新，可刷新剧情总览。', 'Plot sources have changed. Refresh the plot tree when ready.')}</p>}
         {!sourceReady && <p role="status" className="text-xs" style={{ color: 'var(--color-warning-text)' }}>{text(
-          '请先添加章节蓝图、定稿或叙事线索，再生成剧情树。',
+          '请先添加章节细纲、定稿或伏笔线索，再生成剧情总览。',
           'Add a chapter blueprint, finalized chapter, or narrative thread before generating a plot tree.',
         )}</p>}
         {storedSnapshotInvalid && <p role="alert" className="text-xs" style={{ color: 'var(--color-warning-text)' }}>{text(
-          '旧剧情树快照无法安全显示，已隔离；作者资料未被修改，请重新生成。',
+          '旧剧情总览快照无法安全显示，已隔离；作者资料未被修改，请重新生成。',
           'The stored plot-tree snapshot could not be displayed safely and was isolated. Author sources were not changed; generate it again.',
         )}</p>}
         {error && <p role="alert" className="text-xs" style={{ color: 'var(--color-error-text)' }}>{error}</p>}
@@ -156,7 +156,7 @@ export default function PlotTreeView({
 
       {!snapshot && (
         <div className="rounded-lg border px-4 py-10 text-center text-sm" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-muted)' }}>
-          {text('尚未生成剧情树', 'No plot tree has been generated yet')}
+          {text('尚未生成剧情总览', 'No plot tree has been generated yet')}
         </div>
       )}
 

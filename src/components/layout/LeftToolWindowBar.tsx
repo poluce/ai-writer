@@ -2,15 +2,10 @@ import {
   FolderOpen,
   BookOpen,
   Users,
-  ListTree,
-  Globe2,
-  GitBranch,
-  Settings,
-  Map} from 'lucide-react'
+  Settings} from 'lucide-react'
 import { useLayoutStore, type SidebarView } from '../../stores/layout-store'
 import { useProjectStore } from '../../stores/project-store'
 import { useEditorStore } from '../../stores/editor-store'
-import { openBuiltinEditor } from '../../services/editor-file-openers'
 import { useLocaleStore } from '../../stores/locale-store'
 
 /** 左侧内容导航按钮配置（首页已并入项目，不再单独渲染） */
@@ -90,8 +85,6 @@ export default function LeftToolWindowBar() {
       projectKey: project.path})
   }
 
-  const plotTreeActive = activeRailItem === 'plot-tree'
-
   return (
     <div
       className="writer-left-rail no-select flex flex-col h-full"
@@ -129,59 +122,6 @@ export default function LeftToolWindowBar() {
           <div className="writer-nav-divider w-8 my-1" style={{ height: 1 }} />
 
           <LeftNavButton
-            icon={Globe2}
-            label={text('架构', 'Architecture')}
-            active={activeRailItem === 'world'}
-            disabled={!hasOpenProject}
-            title={text('故事架构', 'Story architecture')}
-            onClick={() => {
-              if (!hasOpenProject) return
-              setSidebarView('project', 'world')
-              openBuiltinEditor('world-building-editor', text('故事架构', 'Story architecture'), 'world-building')
-            }}
-          />
-          <LeftNavButton
-            icon={Map}
-            label={text('情节', 'Plot')}
-            active={activeRailItem === 'synopsis'}
-            disabled={!hasOpenProject}
-            title={text('情节', 'Plot')}
-            onClick={() => {
-              if (!hasOpenProject) return
-              setSidebarView('project', 'synopsis')
-              openBuiltinEditor('synopsis-editor', text('情节', 'Plot'), 'synopsis')
-            }}
-          />
-          <LeftNavButton
-            icon={ListTree}
-            label={text('蓝图', 'Plot')}
-            active={activeRailItem === 'blueprint'}
-            disabled={!hasOpenProject}
-            title={text('章节蓝图', 'Chapter blueprint')}
-            onClick={() => {
-              if (!hasOpenProject) return
-              setSidebarView('project', 'blueprint')
-              openBuiltinEditor('chapter-card-editor', text('章节蓝图', 'Chapter blueprint'), 'chapter-card')
-            }}
-          />
-          <LeftNavButton
-            icon={GitBranch}
-            label={text('剧情', 'Plot tree')}
-            active={plotTreeActive}
-            disabled={!hasOpenProject}
-            title={text('剧情树', 'Plot tree')}
-            onClick={() => {
-              if (!hasOpenProject) return
-              setSidebarView('project', 'plot-tree')
-              openBuiltinEditor(
-                'narrative-thread-editor',
-                text('剧情树与叙事线索', 'Plot tree & narrative threads'),
-                'narrative-thread',
-                'plot-tree',
-              )
-            }}
-          />
-          <LeftNavButton
             icon={Users}
             label={text('人物', 'Cast')}
             active={activeRailItem === 'characters'}
@@ -218,7 +158,10 @@ export default function LeftToolWindowBar() {
           icon={Settings}
           label={text('设置', 'Settings')}
           active={activeRailItem === 'settings'}
-          onClick={() => openSettings()}
+          onClick={() => {
+            // 设置已是当前主视图时不再重复打开，避免重置到默认分类。
+            if (!useLayoutStore.getState().settingsOpen) openSettings()
+          }}
         />
       </div>
     </div>

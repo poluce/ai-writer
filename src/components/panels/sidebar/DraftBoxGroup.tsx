@@ -79,7 +79,7 @@ export default function DraftBoxGroup({
               className="text-xs py-1"
               style={{ paddingLeft: 24, color: 'var(--color-text-muted)' }}
             >
-              {text('暂无草稿（从章节蓝图点击「写作此章」创作）', 'No drafts. Use “Write chapter” from a chapter blueprint.')}
+              {text('暂无草稿（从章节细纲点击「写作此章」创作）', 'No drafts. Use “Write chapter” from a chapter brief.')}
             </div>
           ) : (
             chapterNums.map(chNum => (

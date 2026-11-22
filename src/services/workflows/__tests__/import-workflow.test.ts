@@ -136,7 +136,7 @@ describe('createImportWorkflow', () => {
     expect(workflow).toMatchObject({ runId: 'import-run-1', uiLocale: 'zh-CN', projectSession: session })
     expect(workflow.steps.map(step => step.name)).toEqual([
       '导入参照文本与构建知识库', 'AI 推演全局配置与架构', 'AI 拆解文风与仿写指南',
-      'AI 分批推演章节蓝图', '刷新项目状态',
+      'AI 分批推演章节细纲', '刷新项目状态',
     ])
     expect(workflow.steps[0].description).toContain('不写入草稿或正文')
   })

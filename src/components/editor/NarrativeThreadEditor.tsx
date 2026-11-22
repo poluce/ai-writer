@@ -80,24 +80,24 @@ function plotTreeErrorMessage(
 ): string {
   if (error instanceof PlotTreeGenerationError) {
     return text(
-      '剧情树模型请求失败，旧快照保持不变，请检查模型连接后重试。',
+      '剧情总览模型请求失败，旧快照保持不变，请检查模型连接后重试。',
       'The plot-tree model request failed; the previous snapshot remains unchanged. Check the model connection and try again.',
     )
   }
   if (error instanceof PlotTreeResponseError) {
     return error.code === 'invalid_json'
       ? text(
-          '模型未返回可解析的剧情树 JSON，旧快照保持不变。',
+          '模型未返回可解析的剧情总览 JSON，旧快照保持不变。',
           'The model did not return parseable plot-tree JSON; the previous snapshot remains unchanged.',
         )
       : text(
-          '模型返回的剧情树结构或来源引用无效，旧快照保持不变。',
+          '模型返回的剧情总览结构或来源引用无效，旧快照保持不变。',
           'The model returned an invalid plot-tree structure or source reference; the previous snapshot remains unchanged.',
         )
   }
   if (error instanceof PlotTreeSourceLimitError) {
     return text(
-      `剧情树完整来源上限为 ${error.maximum} 个章节；本次未调用模型，旧快照保持不变。`,
+      `剧情总览完整来源上限为 ${error.maximum} 个章节；本次未调用模型，旧快照保持不变。`,
       `The complete plot-tree source limit is ${error.maximum} chapters; the model was not called and the previous snapshot remains unchanged.`,
     )
   }
@@ -109,7 +109,7 @@ function plotTreeErrorMessage(
   }
   if (error instanceof PlotTreeSourceError) {
     return text(
-      '请先添加章节蓝图、定稿或叙事线索，再生成剧情树。',
+      '请先添加章节细纲、定稿或伏笔线索，再生成剧情总览。',
       'Add a chapter blueprint, finalized chapter, or narrative thread before generating a plot tree.',
     )
   }
@@ -119,13 +119,13 @@ function plotTreeErrorMessage(
   const message = raw.replace(/^Error:\s*/, '')
   if (message.startsWith('剧情树')
     && SNAPSHOT_VALIDATION_ERROR_ENDINGS.some(ending => message.endsWith(ending))) {
-    return text('剧情树快照无效。', 'The plot-tree snapshot is invalid.')
+    return text('剧情总览快照无效。', 'The plot-tree snapshot is invalid.')
   }
   if (message === '剧情树快照保存失败') {
-    return text('无法保存剧情树。', 'Could not save the plot tree.')
+    return text('无法保存剧情总览。', 'Could not save the plot tree.')
   }
   if (message === '剧情树快照清除失败') {
-    return text('无法清除剧情树。', 'Could not clear the plot tree.')
+    return text('无法清除剧情总览。', 'Could not clear the plot tree.')
   }
   if (message === '剧情资料在生成期间已更新，本次结果未保存，请重新生成。'
     || message === 'Plot sources changed during generation. This result was not saved; generate it again.') {
@@ -140,24 +140,24 @@ function plotTreeErrorMessage(
   if (error instanceof PlotTreeIncompleteError) {
     if (error.finishReason === 'length') {
       return text(
-        '剧情树输出达到模型最大长度，结果未保存，请提高最大输出 Tokens 或缩短项目资料。',
+        '剧情总览输出达到模型最大长度，结果未保存，请提高最大输出 Tokens 或缩短项目资料。',
         'Plot-tree output reached the model maximum output length and was not saved. Increase maximum output tokens or shorten the project sources.',
       )
     }
     if (error.finishReason === 'content_filter') {
       return text(
-        '剧情树输出因内容限制未完成，结果未保存。',
+        '剧情总览输出因内容限制未完成，结果未保存。',
         'Plot-tree output was stopped by the content policy and was not saved.',
       )
     }
     if (error.finishReason === 'cancelled') {
       return text(
-        '剧情树生成已取消，结果未保存。',
+        '剧情总览生成已取消，结果未保存。',
         'Plot-tree generation was cancelled and the result was not saved.',
       )
     }
     return text(
-      '剧情树生成未正常完成，结果未保存。',
+      '剧情总览生成未正常完成，结果未保存。',
       'Plot-tree generation did not complete normally and the result was not saved.',
     )
   }
@@ -243,7 +243,7 @@ export default function NarrativeThreadEditor({
     ? modelSelectionError
     : !selectedPlotModel
       ? text(
-          '所选剧情树模型已不可用，请重新选择。',
+          '所选剧情总览模型已不可用，请重新选择。',
           'The selected plot-tree model is unavailable. Select another model.',
         )
       : ''
@@ -265,7 +265,7 @@ export default function NarrativeThreadEditor({
       setEventDraftId(previous => previous || finalized[0]?.id || 0)
       setAiBlueprintChapter(previous => previous || nextBlueprints[0]?.chapterNumber || 0)
     } catch {
-      if (isProjectSessionCurrent(session)) toast.error(text('加载叙事线索失败', 'Could not load narrative threads'))
+      if (isProjectSessionCurrent(session)) toast.error(text('加载伏笔与线索失败', 'Could not load narrative threads'))
     }
   }, [projectKey, text])
 
@@ -286,7 +286,7 @@ export default function NarrativeThreadEditor({
         setPlotError(plotTreeErrorMessage(
           error,
           text,
-          ['无法读取剧情树资料。', 'Could not read plot tree sources.'],
+          ['无法读取剧情总览资料。', 'Could not read plot tree sources.'],
         ))
       }
     }
@@ -393,7 +393,7 @@ export default function NarrativeThreadEditor({
           useWorkflowStore.getState().addLog(
             'error',
             uiText(
-              `剧情树生成失败（错误码：${failureCode}）。`,
+              `剧情总览生成失败（错误码：${failureCode}）。`,
               `Plot-tree generation failed (error code: ${failureCode}).`,
             ),
           )
@@ -401,7 +401,7 @@ export default function NarrativeThreadEditor({
         setPlotError(plotTreeErrorMessage(
           error,
           uiText,
-          ['剧情树生成失败。', 'Could not generate the plot tree.'],
+          ['剧情总览生成失败。', 'Could not generate the plot tree.'],
         ))
       }
     } finally {
@@ -422,7 +422,7 @@ export default function NarrativeThreadEditor({
       )
       if (!isProjectSessionCurrent(session)) return
       if (!result.success) throw new Error(result.error ?? text(
-        '无法清除剧情树。',
+        '无法清除剧情总览。',
         'Could not clear the plot tree.',
       ))
       setPlotSources(previous => previous ? { ...previous, snapshot: null } : previous)
@@ -431,7 +431,7 @@ export default function NarrativeThreadEditor({
         setPlotError(plotTreeErrorMessage(
           error,
           text,
-          ['无法清除剧情树。', 'Could not clear the plot tree.'],
+          ['无法清除剧情总览。', 'Could not clear the plot tree.'],
         ))
       }
     }
@@ -441,7 +441,7 @@ export default function NarrativeThreadEditor({
     if (source.type === 'blueprint') {
       openBuiltinEditor(
         'chapter-card-editor',
-        text('章节蓝图', 'Chapter blueprint'),
+        text('章节细纲', 'Chapter brief'),
         'chapter-card',
         undefined,
         source.chapterNumber,
@@ -562,7 +562,7 @@ export default function NarrativeThreadEditor({
       setPlanCandidates(previous => previous.filter(item => item !== candidate))
       await reload()
     } catch {
-      if (isProjectSessionCurrent(session)) toast.error(text('保存叙事线索失败', 'Could not save narrative thread'))
+      if (isProjectSessionCurrent(session)) toast.error(text('保存伏笔与线索失败', 'Could not save narrative thread'))
     } finally {
       if (isProjectSessionCurrent(session)) setBusy(false)
     }
@@ -604,7 +604,7 @@ export default function NarrativeThreadEditor({
       setEditingId(null)
       await reload()
     } catch {
-      if (isProjectSessionCurrent(session)) toast.error(text('保存叙事线索失败', 'Could not save narrative thread'))
+      if (isProjectSessionCurrent(session)) toast.error(text('保存伏笔与线索失败', 'Could not save narrative thread'))
     } finally {
       if (isProjectSessionCurrent(session)) setBusy(false)
     }
@@ -619,7 +619,7 @@ export default function NarrativeThreadEditor({
       if (!result.success) throw new Error(result.error)
       if (isProjectSessionCurrent(session)) await reload()
     } catch {
-      if (isProjectSessionCurrent(session)) toast.error(text('删除叙事线索失败', 'Could not delete narrative thread'))
+      if (isProjectSessionCurrent(session)) toast.error(text('删除伏笔与线索失败', 'Could not delete narrative thread'))
     } finally {
       if (isProjectSessionCurrent(session)) setBusy(false)
     }
@@ -660,8 +660,8 @@ export default function NarrativeThreadEditor({
     <div className="h-full overflow-y-auto p-5" style={{ color: 'var(--color-text)' }}>
       <div className="mx-auto max-w-5xl space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{text('剧情树与叙事线索', 'Plot tree & narrative threads')}</h2>
-          <div className="flex gap-2" role="tablist" aria-label={text('剧情编辑器视图', 'Plot editor views')}>
+          <h2 className="text-lg font-semibold">{text('剧情与线索', 'Plot & threads')}</h2>
+          <div className="flex gap-2" role="tablist" aria-label={text('剧情与线索视图', 'Plot and thread views')}>
             <Button
               size="sm"
               variant={view === 'plot-tree' ? 'default' : 'outline'}
@@ -669,7 +669,7 @@ export default function NarrativeThreadEditor({
               aria-selected={view === 'plot-tree'}
               onClick={() => setView('plot-tree')}
             >
-              {text('剧情树', 'Plot tree')}
+              {text('剧情总览', 'Plot overview')}
             </Button>
             <Button
               size="sm"
@@ -678,7 +678,7 @@ export default function NarrativeThreadEditor({
               aria-selected={view === 'plans'}
               onClick={() => setView('plans')}
             >
-              {text('计划清单', 'Plan list')}
+              {text('伏笔与线索', 'Foreshadowing & threads')}
             </Button>
           </div>
         </header>
@@ -722,7 +722,7 @@ export default function NarrativeThreadEditor({
           <Button onClick={() => void savePlan()} disabled={busy || !plan.title.trim() || !plan.type.trim() || !plan.authorIntent.trim() || plan.targetEndChapter < plan.targetStartChapter}>{text('保存计划', 'Save plan')}</Button>
         </section>
 
-        {threads.length === 0 && <p className="text-sm text-center py-8" style={{ color: 'var(--color-text-muted)' }}>{text('暂无伏笔或叙事线索', 'No foreshadowing or narrative threads yet')}</p>}
+        {threads.length === 0 && <p className="text-sm text-center py-8" style={{ color: 'var(--color-text-muted)' }}>{text('暂无伏笔或线索', 'No foreshadowing or narrative threads yet')}</p>}
         {threads.map(thread => (
           <section
             id={`narrative-plan-${thread.id}`}

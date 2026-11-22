@@ -84,7 +84,7 @@ const AUTO_SAVE_DELAY_MS = 700
 const FILTER_ALL = 'all'
 const FILTER_GUIDANCE = 'guidance'
 
-/** 章节蓝图编辑器 — 连续分章剧本手稿 */
+/** 章节细纲编辑器 — 连续分章剧本手稿 */
 export default function ChapterCardEditor({
   projectKey,
   initialChapterNumber,
@@ -281,7 +281,7 @@ export default function ChapterCardEditor({
     } catch (err) {
       if (!isCurrentProjectSession(projectSession)) return
       const message = errorMessage(err)
-      toast.error(text(`自动保存蓝图失败：${message}`, 'Could not save chapter blueprints.'))
+      toast.error(text(`自动保存细纲失败：${message}`, 'Could not save chapter blueprints.'))
       if (mountedRef.current) setAutoSaveState('error')
     } finally {
       saveInFlightRef.current = false
@@ -399,7 +399,7 @@ export default function ChapterCardEditor({
     } catch (error) {
       if (isLatestProjectRequest()) {
         setAuthorityError(errorMessage(error))
-        toast.error(text('读取章节蓝图失败', 'Could not load chapter blueprints'))
+        toast.error(text('读取章节细纲失败', 'Could not load chapter blueprints'))
       }
     } finally {
       if (isLatestProjectRequest()) setLoading(false)
@@ -530,7 +530,7 @@ export default function ChapterCardEditor({
     scrollToChapter(newBlueprint.chapterNumber)
     if (authoritativeBlueprintExists) {
       toast.info(text(
-        `第 ${nextWriteChapter} 章蓝图已存在，已新增第 ${chapterNumber} 章；写作入口仍为第 ${nextWriteChapter} 章。`,
+        `第 ${nextWriteChapter} 章细纲已存在，已新增第 ${chapterNumber} 章；写作入口仍为第 ${nextWriteChapter} 章。`,
         `The Chapter ${nextWriteChapter} blueprint already exists. Added Chapter ${chapterNumber}; the writing entry remains Chapter ${nextWriteChapter}.`,
       ))
     }
@@ -542,10 +542,10 @@ export default function ChapterCardEditor({
     if (!projectSession) return
     const deletedSnapshots = captureBlueprintSnapshots([selected])
     const ok = await confirm(text(
-      `确认删除第 ${selected.chapterNumber} 章蓝图？\n此操作不可撤销。`,
+      `确认删除第 ${selected.chapterNumber} 章细纲？\n此操作不可撤销。`,
       `Delete the blueprint for Chapter ${selected.chapterNumber}?\nThis cannot be undone.`,
     ), {
-      title: text('删除章节蓝图', 'Delete chapter blueprint'),
+      title: text('删除章节细纲', 'Delete chapter blueprint'),
       confirmText: text('删除', 'Delete'),
       danger: true,
     })
@@ -579,7 +579,7 @@ export default function ChapterCardEditor({
       }
     }
     emitBlueprintResourceRefresh(projectKey, projectSession)
-    toast.success(text(`已删除第 ${selected.chapterNumber} 章蓝图`, `Deleted the blueprint for Chapter ${selected.chapterNumber}`))
+    toast.success(text(`已删除第 ${selected.chapterNumber} 章细纲`, `Deleted the blueprint for Chapter ${selected.chapterNumber}`))
   }
 
   async function handleClearAllBlueprints(): Promise<void> {
@@ -588,10 +588,10 @@ export default function ChapterCardEditor({
     if (!projectSession) return
     const clearedSnapshots = captureBlueprintSnapshots(blueprintsRef.current)
     const ok = await confirm(text(
-      `确认清空全部 ${blueprints.length} 章蓝图？\n此操作不可撤销，但不会删除草稿或正文章节。`,
+      `确认清空全部 ${blueprints.length} 章细纲？\n此操作不可撤销，但不会删除草稿或正文章节。`,
       `Clear all ${blueprints.length} chapter blueprints?\nThis cannot be undone, but drafts and manuscript chapters will remain.`,
     ), {
-      title: text('清空全部蓝图', 'Clear all blueprints'),
+      title: text('清空全部细纲', 'Clear all blueprints'),
       confirmText: text('清空全部', 'Clear all'),
       danger: true,
     })
@@ -619,7 +619,7 @@ export default function ChapterCardEditor({
       setActiveTocChapter(null)
     }
     emitBlueprintResourceRefresh(projectKey, projectSession)
-    toast.success(text('已清空全部蓝图', 'All chapter blueprints cleared'))
+    toast.success(text('已清空全部细纲', 'All chapter blueprints cleared'))
   }
 
   function handlePlanBlueprints(): void {
@@ -651,7 +651,7 @@ export default function ChapterCardEditor({
     if (!projectSession) return
 
     const ok = await confirm(text(
-      '仅当当前草稿和正文来自旧版“小说拆解与仿写”导入时，才继续清除。\n\n此操作会永久清除草稿、定稿、审稿和摘要等正文产物；会保留角色、故事架构、章节蓝图与知识库。若只是尚未生成下一章蓝图，请取消并先补充蓝图。',
+      '仅当当前草稿和正文来自旧版“小说拆解与仿写”导入时，才继续清除。\n\n此操作会永久清除草稿、定稿、审稿和摘要等正文产物；会保留角色、故事架构、章节细纲与知识库。若只是尚未生成下一章细纲，请取消并先补充细纲。',
       'Continue only if the current drafts and manuscript text came from a legacy “Novel analysis and imitation” import.\n\nThis permanently clears drafts, final manuscript text, reviews, and summaries. Characters, story architecture, chapter blueprints, and the knowledge base are kept. If the next blueprint is simply missing, cancel and add that blueprint first.',
     ), {
       title: text('清除误导入正文', 'Clear incorrectly imported text'),
@@ -685,7 +685,7 @@ export default function ChapterCardEditor({
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full gap-2" style={{ color: 'var(--color-text-muted)' }}>
-        <RefreshCw size={16} className="animate-spin" /> {text('加载章节蓝图...', 'Loading chapter blueprints...')}
+        <RefreshCw size={16} className="animate-spin" /> {text('加载章节细纲...', 'Loading chapter blueprints...')}
       </div>
     )
   }
@@ -775,7 +775,7 @@ export default function ChapterCardEditor({
         <div className="chapter-ledger-head">
           <div className="chapter-ledger-title-row">
             <div>
-              <h1 className="chapter-ledger-title">{text('章节蓝图', 'Chapter blueprints')}</h1>
+              <h1 className="chapter-ledger-title">{text('章节细纲', 'Chapter briefs')}</h1>
               <p className="chapter-ledger-sub">
                 <span>
                   {visibleBlueprints.length > 0
@@ -823,7 +823,7 @@ export default function ChapterCardEditor({
                 title={text('交给蓝图助手共同规划章节细纲', 'Collaborate with the Blueprint assistant on chapter outlines')}
               >
                 <Sparkles size={12} />
-                {text('AI 规划蓝图', 'Plan with AI')}
+                {text('AI 规划细纲', 'Plan with AI')}
               </Button>
 
               <Button
@@ -843,7 +843,7 @@ export default function ChapterCardEditor({
                   size="icon"
                   onClick={() => setHeaderMenuOpen(open => !open)}
                   aria-expanded={headerMenuOpen}
-                  aria-label={text('蓝图更多操作', 'More blueprint actions')}
+                  aria-label={text('细纲更多操作', 'More blueprint actions')}
                   title={text('更多操作', 'More actions')}
                 >
                   <MoreHorizontal size={15} />
@@ -864,7 +864,7 @@ export default function ChapterCardEditor({
                       style={{ height: 1, backgroundColor: 'var(--color-border)' }}
                     />
                     <MenuItem
-                      label={text('清空全部蓝图', 'Clear all blueprints')}
+                      label={text('清空全部细纲', 'Clear all blueprints')}
                       icon={<Trash2 size={13} />}
                       danger
                       disabled={saving || visibleBlueprints.length === 0 || !projectDataReady}
@@ -919,7 +919,7 @@ export default function ChapterCardEditor({
                     value={searchQuery}
                     onChange={event => setSearchQuery(event.target.value)}
                     placeholder={text('筛查章名或角色', 'Filter title or cast')}
-                    aria-label={text('筛查章节蓝图', 'Filter chapter blueprints')}
+                    aria-label={text('筛查章节细纲', 'Filter chapter blueprints')}
                   />
                   {searchQuery && (
                     <button
@@ -963,7 +963,7 @@ export default function ChapterCardEditor({
               <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--color-warning)' }} />
               <p className="max-w-3xl leading-5">
                 {text(
-                  `检测到后续正文但第 ${legacyImportedTextRecoveryChapter} 章尚未写作，可能是旧版“小说拆解与仿写”误导入的参考原文。系统不会自动清除任何内容；确认“清除误导入正文”后会保留角色、故事架构、章节蓝图与知识库，并可从第 ${legacyImportedTextRecoveryChapter} 章开始写作。`,
+                  `检测到后续正文但第 ${legacyImportedTextRecoveryChapter} 章尚未写作，可能是旧版“小说拆解与仿写”误导入的参考原文。系统不会自动清除任何内容；确认“清除误导入正文”后会保留角色、故事架构、章节细纲与知识库，并可从第 ${legacyImportedTextRecoveryChapter} 章开始写作。`,
                   `Later manuscript text exists while Chapter ${legacyImportedTextRecoveryChapter} has not been written. This may be reference text incorrectly imported by a legacy “Novel analysis and imitation” workflow. Nothing is cleared automatically; after you confirm “Clear incorrectly imported text”, characters, story architecture, chapter blueprints, and the knowledge base are kept, and you can start writing from Chapter ${legacyImportedTextRecoveryChapter}.`,
                 )}
               </p>
@@ -998,11 +998,11 @@ export default function ChapterCardEditor({
           <div className="chapter-ledger-empty-sheet">
             <BookOpen size={30} style={{ opacity: 0.45 }} />
             <div className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
-              {text('暂无蓝图', 'No blueprints yet')}
+              {text('暂无细纲', 'No blueprints yet')}
             </div>
             <p className="max-w-md text-xs leading-relaxed">
               {text(
-                '可用「AI 规划蓝图」交给蓝图助手一起拆解细纲，或点击右上角手动新建一章。',
+                '可用「AI 规划细纲」交给蓝图助手一起拆解细纲，或点击右上角手动新建一章。',
                 'Use “Plan with AI” to outline with the Blueprint assistant, or create a chapter manually.',
               )}
             </p>
@@ -1014,7 +1014,7 @@ export default function ChapterCardEditor({
                 disabled={!projectDataReady || Boolean(authorityError)}
               >
                 <Sparkles size={12} />
-                {text('AI 规划蓝图', 'Plan with AI')}
+                {text('AI 规划细纲', 'Plan with AI')}
               </Button>
               <Button
                 variant="outline"
@@ -1031,7 +1031,7 @@ export default function ChapterCardEditor({
           <div className="chapter-ledger-empty-sheet">
             <Search size={26} style={{ opacity: 0.4 }} />
             <p className="text-xs">
-              {text('没有符合当前筛选条件的章节蓝图。', 'No chapter blueprints match the current filter.')}
+              {text('没有符合当前筛选条件的章节细纲。', 'No chapter blueprints match the current filter.')}
             </p>
             <Button
               variant="outline"
@@ -1115,7 +1115,7 @@ export default function ChapterCardEditor({
                             variant="ai"
                             size="sm"
                             onClick={() => handleWriteChapter(nextWritableBlueprint)}
-                            title={text('以当前蓝图信息生成草稿', 'Create a draft from this blueprint')}
+                            title={text('以当前细纲信息生成草稿', 'Create a draft from this blueprint')}
                           >
                             <PenLine size={12} />
                             {text(

@@ -49,12 +49,16 @@ afterEach(async () => {
 })
 
 describe('LeftToolWindowBar project gating', () => {
-  it('shows every workspace entry once a project is open', async () => {
+  it('shows the project-scoped workspace modes once a project is open', async () => {
     useProjectStore.setState({ currentProject: project })
     await act(async () => root.render(<LeftToolWindowBar />))
 
-    for (const label of ['项目', '架构', '情节', '蓝图', '剧情', '人物', '知识库', '设置']) {
+    for (const label of ['项目', '人物', '知识库', '设置']) {
       await expect.element(page.getByRole('button', { name: label, exact: true })).toBeVisible()
+    }
+    // 文档编辑器只从项目树进入，不再占用左栏。
+    for (const label of ['架构', '情节', '蓝图', '剧情']) {
+      expect(page.getByRole('button', { name: label, exact: true }).query()).toBeNull()
     }
   })
 

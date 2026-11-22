@@ -44,18 +44,28 @@ describe('LeftToolWindowBar', () => {
     expect(countActiveRailButtons(html)).toBe(1)
   })
 
-  it('replaces the duplicate AI settings entry with the plot tree', () => {
-    const source = readFileSync(resolve(process.cwd(), 'src/components/layout/LeftToolWindowBar.tsx'), 'utf8')
+  it('keeps document editors out of the left rail so the project tree is the single document outline', () => {
+    const rail = readFileSync(resolve(process.cwd(), 'src/components/layout/LeftToolWindowBar.tsx'), 'utf8')
 
-    expect(source).toContain('剧情树')
-    expect(source).not.toContain('配置模型 API')
+    expect(rail).not.toContain('openBuiltinEditor')
+    for (const label of ['架构', '情节', '蓝图', '剧情']) {
+      expect(rail).not.toContain(`left-nav-label">${label}`)
+    }
+
+    const tree = readFileSync(resolve(process.cwd(), 'src/components/panels/sidebar/ProjectTree.tsx'), 'utf8')
+    for (const label of ['故事大纲', '章节细纲', '剧情与线索']) {
+      expect(tree).toContain(`text('${label}'`)
+    }
+    expect(tree).toContain("text('故事规划', 'Story planning')")
   })
 
-  it('does not open blueprint or plot-tree editors until a project is open', () => {
-    const rail = readFileSync(resolve(process.cwd(), 'src/components/layout/LeftToolWindowBar.tsx'), 'utf8')
+  it('opens the story planning workspace from the project tree instead of a rail shortcut', () => {
+    const tree = readFileSync(resolve(process.cwd(), 'src/components/panels/sidebar/ProjectTree.tsx'), 'utf8')
+    expect(tree).toContain("openBuiltinEditor('synopsis-editor'")
+    expect(tree).toContain("openBuiltinEditor('chapter-card-editor'")
+    expect(tree).toContain("openBuiltinEditor('narrative-thread-editor'")
+
     const empty = readFileSync(resolve(process.cwd(), 'src/components/panels/OpenProjectFirstPage.tsx'), 'utf8')
-    expect(rail).toContain('if (!hasOpenProject) return')
-    expect(rail).toContain("openBuiltinEditor('world-building-editor'")
     expect(empty).toContain("text('开始一部长篇', 'Start a long-form project')")
     const sidebar = readFileSync(resolve(process.cwd(), 'src/components/panels/Sidebar.tsx'), 'utf8')
     expect(sidebar).toContain('workspaceNeedsProject')

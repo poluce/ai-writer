@@ -221,7 +221,7 @@ export default function ConfigImpactPreview({ preview, selectedKeys, onSelection
       </div>
 
       <ImpactList
-        title={text('未写章节蓝图', 'Unwritten blueprints')}
+        title={text('未写章节细纲', 'Unwritten chapter briefs')}
         empty={text('没有未写蓝图', 'No unwritten blueprints')}
         items={preview.unwrittenBlueprints.map(item => ({
           key: `blueprint:${item.chapterNumber}`,
@@ -229,7 +229,7 @@ export default function ConfigImpactPreview({ preview, selectedKeys, onSelection
           reason: text('可能需要与更新后的故事事实重新对齐', 'May need alignment with the updated story facts')}))}
       />
       <ImpactList
-        title={text('活跃叙事线索', 'Active narrative threads')}
+        title={text('活跃伏笔与线索', 'Active foreshadowing and threads')}
         empty={text('没有活跃线索', 'No active narrative threads')}
         items={preview.activeThreads.map(thread => ({
           key: `thread:${thread.id}`,

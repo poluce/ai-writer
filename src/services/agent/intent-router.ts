@@ -137,7 +137,7 @@ export function getAllMentionTargets(locale: Locale = 'zh-CN'): MentionTarget[] 
   return [
     { type: 'architecture', displayName: text('故事架构', 'Story architecture'), value: 'architecture' },
     { type: 'character', displayName: text('角色卡', 'Character cards'), value: 'characters' },
-    { type: 'blueprint', displayName: text('章节蓝图', 'Chapter blueprints'), value: 'blueprints' },
+    { type: 'blueprint', displayName: text('章节细纲', 'Chapter briefs'), value: 'blueprints' },
     { type: 'knowledge', displayName: text('知识库', 'Knowledge base'), value: 'knowledge' },
     { type: 'chapter', displayName: text('当前章节', 'Current chapter'), value: 'current_chapter' },
     { type: 'file', displayName: text('项目文件', 'Project file'), value: 'file' },

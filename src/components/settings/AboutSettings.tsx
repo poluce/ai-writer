@@ -37,7 +37,7 @@ export function AboutSection() {
           {text('本地创作工作台', 'Local writing workspace')}
         </h3>
         <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>
-          {text('这是面向中文长篇小说、角色设定、章节蓝图和本地模型生成的桌面写作环境。默认优先使用本机模型与本地项目数据，适合离线创作、风格拆解、章节规划和长文续写。', 'A desktop writing environment for long-form fiction, character design, chapter blueprints, and local model generation. It prioritizes local models and project data for offline writing, style analysis, planning, and continuation.')}
+          {text('这是面向中文长篇小说、角色设定、章节细纲和本地模型生成的桌面写作环境。默认优先使用本机模型与本地项目数据，适合离线创作、风格拆解、章节规划和长文续写。', 'A desktop writing environment for long-form fiction, character design, chapter briefs, and local model generation. It prioritizes local models and project data for offline writing, style analysis, planning, and continuation.')}
         </p>
       </div>
 

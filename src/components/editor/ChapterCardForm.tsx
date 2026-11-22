@@ -280,7 +280,7 @@ function ChapterCardEditPanel({
           value={blueprint.keyEvents}
           minHeight={92}
           onChange={value => onUpdateField(blueprint.chapterNumber, 'keyEvents', value)}
-          placeholder={text('按场景推进记录关键行动、阻碍与反转', 'Record key scene beats, obstacles, and reversals')}
+          placeholder={text('上场景推进记录关键行动、阻碍与反转', 'Record key scene beats, obstacles, and reversals')}
         />
       </div>
 
@@ -306,7 +306,7 @@ function ChapterCardEditPanel({
           value={blueprint.userGuidance}
           minHeight={56}
           onChange={value => onUpdateField(blueprint.chapterNumber, 'userGuidance', value)}
-          placeholder={text('留空则按上方蓝图自然写作', 'Leave blank to follow the blueprint above')}
+          placeholder={text('留空则上上方蓝图自然写作', 'Leave blank to follow the blueprint above')}
         />
       </div>
 

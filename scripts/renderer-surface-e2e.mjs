@@ -648,13 +648,24 @@ async function assertImageSkinThemes(page) {
 async function assertReachableRoutes(page) {
   const routes = [
     { id: 'project', titles: ['项目', 'Project'] },
-    { id: 'knowledge', titles: ['小说', 'Novel'] },
-    { id: 'characters', titles: ['角色', 'Cast'] },
-    { id: 'blueprint', titles: ['章节蓝图', 'Chapter blueprint'] },
+    { id: 'knowledge', titles: ['知识库', 'Knowledge'] },
+    { id: 'characters', titles: ['人物', 'Cast'] },
+    { id: 'blueprint', treeItem: /章节细纲|Chapter briefs/ },
   ]
   const evidence = []
   for (const route of routes) {
-    await clickNavigation(page, route.titles)
+    if (route.treeItem) {
+      // 文档编辑器从项目树进入；左栏只保留工作模式。
+      await clickNavigation(page, ['项目', 'Project'])
+      await page.locator('.writer-project-tree .tree-item')
+        .filter({ hasText: route.treeItem })
+        .first()
+        .click()
+      await page.locator('.skin-workspace-page').first()
+        .waitFor({ state: 'visible', timeout: RUNNER_TIMEOUT_MS })
+    } else {
+      await clickNavigation(page, route.titles)
+    }
     const sidebar = await assertSurfaceAlpha(page, 'sidebar', 0.56, `${route.id} sidebar`)
     const workspacePage = await assertSurfaceAlpha(page, 'page', 0.60, `${route.id} workspace page`)
     evidence.push({ route: route.id, sidebar: sidebar.backgroundColor, page: workspacePage.backgroundColor })

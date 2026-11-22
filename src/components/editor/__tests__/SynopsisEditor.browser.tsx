@@ -113,7 +113,7 @@ describe('SynopsisEditor', () => {
   it('hands off empty plot planning to the right-side Architect assistant', async () => {
     await renderEditor()
 
-    const planButton = page.getByRole('button', { name: /AI 构思情节/ })
+    const planButton = page.getByRole('button', { name: /AI 构思大纲/ })
     await expect.element(planButton).toBeVisible()
     await act(async () => planButton.click())
 
@@ -127,7 +127,7 @@ describe('SynopsisEditor', () => {
     core = { synopsis: OUTLINE, totalChapters: 100, writingLanguage: 'zh-CN' }
     await renderEditor()
 
-    const refineButton = page.getByRole('button', { name: /AI 完善情节/ })
+    const refineButton = page.getByRole('button', { name: /AI 完善大纲/ })
     await expect.element(refineButton).toBeVisible()
     await act(async () => refineButton.click())
 

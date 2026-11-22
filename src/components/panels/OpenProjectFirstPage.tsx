@@ -148,7 +148,7 @@ function LauncherHero({
               <ArrowRight size={14} aria-hidden="true" />
             </button>
             <button type="button" className="launcher-secondary focus-ring" onClick={onBlueprint}>
-              {text('章节蓝图', 'Chapter blueprint')}
+              {text('章节细纲', 'Chapter briefs')}
             </button>
           </div>
         </div>

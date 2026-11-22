@@ -43,10 +43,10 @@ function activeTab() {
 
 describe('agent renderer actions', () => {
   it.each([
-    ['blueprints', 'chapter-card', '章节蓝图'],
+    ['blueprints', 'chapter-card', '章节细纲'],
     ['characters', 'character', '角色管理'],
     ['architecture', 'world-building', '故事架构'],
-    ['synopsis', 'synopsis', '情节大纲'],
+    ['synopsis', 'synopsis', '故事大纲'],
   ] as const)('opens the %s builtin editor without reading a file', async (editor, type, name) => {
     await handleRendererAction({ type: 'open_editor', target: 'builtin', editor })
 
@@ -159,7 +159,7 @@ describe('agent renderer actions', () => {
     useLocaleStore.setState({ locale: 'en-US', initialized: true })
     await handleRendererAction({ type: 'open_editor', target: 'builtin', editor: 'synopsis' })
 
-    expect(activeTab()).toMatchObject({ name: 'Plot outline' })
+    expect(activeTab()).toMatchObject({ name: 'Story outline' })
   })
 
   it('ignores unrelated actions', async () => {
@@ -193,12 +193,12 @@ describe('tool completion → artifact cards', () => {
       toolName: 'open_editor',
       arguments: { target: 'synopsis' },
       status: 'completed',
-      result: { name: '情节大纲' },
+      result: { name: '故事大纲' },
     }, context)
 
     expect(next.toolCalls?.[0]).toMatchObject({ id: 'call-1', status: 'completed', source: 'builtin' })
     expect(next.artifacts).toEqual([
-      expect.objectContaining({ type: 'tab_opened', name: '情节大纲' }),
+      expect.objectContaining({ type: 'tab_opened', name: '故事大纲' }),
     ])
   })
 

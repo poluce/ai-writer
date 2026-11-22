@@ -643,7 +643,7 @@ export function createNovelStudyWorkflow(params: ImportWorkflowParams): Workflow
         ['AI 拆解文风与仿写指南', 'AI analyzes writing style and imitation guidance'],
         ['从有界样本提取文风与仿写约束', 'Extract a style profile and imitation guidance from bounded samples.']),
       novelStudyStep(params.run, params.executionOwner, 'blueprints',
-        ['AI 分批推演章节蓝图', 'AI infers chapter blueprints in batches'],
+        ['AI 分批推演章节细纲', 'AI infers chapter blueprints in batches'],
         [`以最多 5 章一批生成 ${count} 章蓝图`, `Infer ${chapterCountEn} of blueprints in batches of at most five.`]),
       novelStudyStep(params.run, params.executionOwner, 'refresh',
         ['刷新项目状态', 'Refresh project state'],

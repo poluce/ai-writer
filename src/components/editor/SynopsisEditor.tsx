@@ -229,7 +229,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
     }
     store.openFile({
       id: tabId,
-      name: text('情节', 'Plot'),
+      name: text('故事大纲', 'Story outline'),
       type: 'arch-file',
       filePath: SYNOPSIS_FILE_PATH,
       content,
@@ -343,7 +343,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
           { synopsis: nextText },
           projectSession.projectPath,
         ),
-        text('保存情节', 'Save plot'),
+        text('保存故事大纲', 'Save plot'),
       )
       if (!isProjectSessionCurrent(projectSession)) return
       setOutlineText(nextText)
@@ -359,7 +359,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
         store.syncTabContent(tabId, nextText)
         store.markTabSaved(tabId, nextText)
       }
-      toast.success(text('情节已保存', 'Plot saved'))
+      toast.success(text('故事大纲已保存', 'Plot saved'))
       await loadStatus()
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error)
@@ -426,7 +426,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
         <div className="flex items-center gap-1.5 min-w-0">
           <Map size={14} style={{ color: 'var(--color-text-muted)' }} />
           <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
-            {text('情节', 'Plot')}
+            {text('故事大纲', 'Story outline')}
           </span>
           {parsed.nodes.length > 0 && (
             <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
@@ -459,10 +459,10 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
             size="sm"
             onClick={handleOpenArchitect}
             disabled={disabled}
-            title={text('交给架构助手共同构思或修改情节大纲', 'Collaborate with the Architect assistant on your plot outline')}
+            title={text('交给架构助手共同构思或修改故事大纲', 'Collaborate with the Architect assistant on your plot outline')}
           >
             <Sparkles size={12} />
-            {exists ? text('AI 完善情节', 'Refine with AI') : text('AI 构思情节', 'Plan with AI')}
+            {exists ? text('AI 完善大纲', 'Refine with AI') : text('AI 构思大纲', 'Plan with AI')}
           </Button>
           <Button
             variant="ghost"
@@ -516,7 +516,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
         {missingInputs.length > 0 && (
           <span className="leading-relaxed" style={{ color: 'var(--color-warning-text)' }}>
             {text(
-              `建议先在「故事架构」完成：${missingInputs.map(key => text(...ARCH_INPUT_LABELS[key])).join('、')}，否则情节缺少权威输入。`,
+              `建议先在「故事架构」完成：${missingInputs.map(key => text(...ARCH_INPUT_LABELS[key])).join('、')}，否则故事大纲缺少权威输入。`,
               `Finish these in Story architecture first: ${missingInputs.map(key => text(...ARCH_INPUT_LABELS[key])).join(', ')}.`,
             )}
           </span>
@@ -572,7 +572,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
               <EmptyState
                 icon={<Map size={36} />}
                 message={text(
-                  '尚未编写情节，点击右上角「AI 构思情节」或打开完整视图开始。',
+                  '尚未编写故事大纲，点击右上角「AI 构思大纲」或打开完整视图开始。',
                   'No plot yet. Use “Plan with AI” or open Full view to start.',
                 )}
                 opacity={0.4}
@@ -581,7 +581,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
           ) : (
             <div className="w-full px-6 py-5">
               <h1 className="text-base font-bold mb-4" style={{ color: 'var(--color-text)' }}>
-                {parsed.title || text('情节', 'Plot')}
+                {parsed.title || text('故事大纲', 'Story outline')}
               </h1>
 
               <div className="space-y-1">

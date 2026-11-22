@@ -57,7 +57,7 @@ function formatToolCallTitle(
     }
     const targetLabels: Record<string, [string, string]> = {
       config: ['作品设定', 'Story settings'],
-      blueprints: ['章节蓝图', 'Chapter blueprints'],
+      blueprints: ['章节细纲', 'Chapter briefs'],
       characters: ['角色管理', 'Characters'],
       architecture: ['故事架构', 'Story architecture'],
       synopsis: ['情节大纲', 'Plot outline'],

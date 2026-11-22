@@ -1105,7 +1105,7 @@ function CoordinatesPanel({
           htmlFor="narrative-thread-dormant-threshold"
           tipItems={[
             text(
-              '提醒：线索连续若干章未推进后，在剧情「计划清单」上显示沉寂提醒',
+              '提醒：线索连续若干章未推进后，在剧情「伏笔与线索」上显示沉寂提醒',
               'Reminder: after several chapters without progress, the plot plan list flags the thread as dormant',
             ),
             text(

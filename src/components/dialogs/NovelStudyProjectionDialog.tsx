@@ -307,7 +307,7 @@ export default function NovelStudyProjectionDialog({
                   </span>
                 </div>
                 <span className="text-xs text-[var(--color-text-muted)]">
-                  {text('章节蓝图', 'Chapter blueprints')}
+                  {text('章节细纲', 'Chapter briefs')}
                 </span>
               </div>
 

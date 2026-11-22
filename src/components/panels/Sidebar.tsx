@@ -40,10 +40,10 @@ export default function Sidebar() {
     project:    text('项目结构', 'Project'),
     knowledge:  text('知识库', 'Knowledge'),
     characters: text('角色管理', 'Characters'),
-    blueprint:  text('章节蓝图', 'Chapter blueprint'),
+    blueprint:  text('章节细纲', 'Chapter briefs'),
     world:      text('故事架构', 'Story architecture'),
     synopsis:   text('情节', 'Plot'),
-    'plot-tree': text('剧情树', 'Plot tree'),
+    'plot-tree': text('剧情总览', 'Plot overview'),
   }
   const headerTitle = viewTitles[activeRailItem] ?? viewTitles[sidebarView]
   const workspaceNeedsProject = !currentProject && activeRailItem !== 'project'
