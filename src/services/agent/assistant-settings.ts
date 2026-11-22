@@ -36,7 +36,7 @@ export function assistantLabel(assistantType: AssistantType, language: WritingLa
     case 'architect':
       return writingLanguageText(language, '架构助手', 'Architect assistant')
     case 'blueprint':
-      return writingLanguageText(language, '蓝图助手', 'Blueprint assistant')
+      return writingLanguageText(language, '细纲助手', 'Brief assistant')
     case 'writer':
       return writingLanguageText(language, '写作助手', 'Writing assistant')
     case 'review':

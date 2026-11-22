@@ -820,7 +820,7 @@ export default function ChapterCardEditor({
                 size="default"
                 onClick={handlePlanBlueprints}
                 disabled={!projectDataReady || Boolean(authorityError)}
-                title={text('交给蓝图助手共同规划章节细纲', 'Collaborate with the Blueprint assistant on chapter outlines')}
+                title={text('交给细纲助手共同规划章节细纲', 'Collaborate with the Blueprint assistant on chapter outlines')}
               >
                 <Sparkles size={12} />
                 {text('AI 规划细纲', 'Plan with AI')}
@@ -1002,7 +1002,7 @@ export default function ChapterCardEditor({
             </div>
             <p className="max-w-md text-xs leading-relaxed">
               {text(
-                '可用「AI 规划细纲」交给蓝图助手一起拆解细纲，或点击右上角手动新建一章。',
+                '可用「AI 规划细纲」交给细纲助手一起拆解细纲，或点击右上角手动新建一章。',
                 'Use “Plan with AI” to outline with the Blueprint assistant, or create a chapter manually.',
               )}
             </p>

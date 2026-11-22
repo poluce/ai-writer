@@ -168,7 +168,7 @@ function labelRightView(view: string, language: WritingLanguage): string {
   const map: Record<string, [string, string]> = {
     agent: ['助手对话', 'assistant chat'],
     architect: ['架构助手', 'architect assistant'],
-    blueprint: ['蓝图助手', 'blueprint assistant'],
+    blueprint: ['细纲助手', 'brief assistant'],
     writer: ['写作助手', 'writing assistant'],
     review: ['审稿助手', 'review assistant'],
   }

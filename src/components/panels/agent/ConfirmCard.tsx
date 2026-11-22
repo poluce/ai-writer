@@ -209,7 +209,7 @@ function generateDescription(
         : assistant === 'writer'
           ? text('写作助手', 'Writing Assistant')
           : assistant === 'blueprint'
-            ? text('蓝图助手', 'Blueprint Assistant')
+            ? text('细纲助手', 'Brief Assistant')
             : assistant === 'architect'
               ? text('架构助手', 'Architecture Assistant')
               : text('专门助手', 'Specialized Assistant')

@@ -30,7 +30,7 @@ const AssistantEnum = StringEnum([
   'writer',
   'review',
 ] as const, {
-  description: '目标助手："architect"（架构助手，专职世界观/核心设定/全书分卷大纲与战力体系）、"blueprint"（章节蓝图助手，专职单章细纲/场景节拍/出场人物与章末悬念）、"writer"（写作助手，专职章节正文起草/扩写/润色/改稿及同步人物与伏笔进度）或 "review"（审稿助手，专职章节草稿质量审查、前后文矛盾与伏笔排查、章节目标验收与审稿报告出具）',
+  description: '目标助手："architect"（架构助手，专职世界观/核心设定/全书分卷大纲与战力体系）、"blueprint"（章节细纲助手，专职单章细纲/场景节拍/出场人物与章末悬念）、"writer"（写作助手，专职章节正文起草/扩写/润色/改稿及同步人物与伏笔进度）或 "review"（审稿助手，专职章节草稿质量审查、前后文矛盾与伏笔排查、章节目标验收与审稿报告出具）',
 })
 
 const Schema = Type.Object({
@@ -61,8 +61,8 @@ export function createDelegateToAssistantTool(
     label: isEn ? 'Delegate to Assistant' : '委派助手任务',
     description: writingLanguageText(
       language,
-      '向专门领域助手（架构助手、章节蓝图助手、写作助手或审稿助手）委派专门任务并获取执行结果。所有助手共享项目权威数据库并自带专属读取工具。委派写作或审稿任务前，系统会自动保存作者当前打开的单章草稿；保存失败会中止委派。委派时遵守【指针传递】原则：仅需指定目标助手、核心任务、目标章节（chapter_number，如适用）以及作者的关注重点（instructions）。委派审稿时，作者点名要重点检查的维度用 review_dimensions 传递（与主界面「AI 审稿」弹窗的勾选一致），不要塞进 instructions。严禁在此复制大段正文或设定，目标助手会以专业角色自行调用工具精准调取事实并深入推演。',
-      'Delegate a dedicated task to the Architecture Assistant, Chapter Blueprint Assistant, Writing Assistant, or Review Assistant and retrieve their response. All assistants share the project authoritative database and possess dedicated tools. Before a writing or review delegation, the system automatically saves the author\'s currently open chapter draft; if saving fails the delegation is aborted. Follow the "Pass Pointers, Not Payloads" principle: supply only the target assistant, core task, chapter_number (if applicable), and author focus instructions. For review delegations, pass the dimensions the author wants prioritized via review_dimensions (same options as the AI review dialog in the main workspace) instead of stuffing them into instructions. Never copy draft text or settings into the parameters; the target assistant will query the database directly using its own tools.',
+      '向专门领域助手（架构助手、章节细纲助手、写作助手或审稿助手）委派专门任务并获取执行结果。所有助手共享项目权威数据库并自带专属读取工具。委派写作或审稿任务前，系统会自动保存作者当前打开的单章草稿；保存失败会中止委派。委派时遵守【指针传递】原则：仅需指定目标助手、核心任务、目标章节（chapter_number，如适用）以及作者的关注重点（instructions）。委派审稿时，作者点名要重点检查的维度用 review_dimensions 传递（与主界面「AI 审稿」弹窗的勾选一致），不要塞进 instructions。严禁在此复制大段正文或设定，目标助手会以专业角色自行调用工具精准调取事实并深入推演。',
+      'Delegate a dedicated task to the Architecture Assistant, Chapter Brief Assistant, Writing Assistant, or Review Assistant and retrieve their response. All assistants share the project authoritative database and possess dedicated tools. Before a writing or review delegation, the system automatically saves the author\'s currently open chapter draft; if saving fails the delegation is aborted. Follow the "Pass Pointers, Not Payloads" principle: supply only the target assistant, core task, chapter_number (if applicable), and author focus instructions. For review delegations, pass the dimensions the author wants prioritized via review_dimensions (same options as the AI review dialog in the main workspace) instead of stuffing them into instructions. Never copy draft text or settings into the parameters; the target assistant will query the database directly using its own tools.',
     ),
     parameters: Schema,
     isWriteOperation: () => true,
@@ -71,7 +71,7 @@ export function createDelegateToAssistantTool(
       const targetLabel = target === 'architect'
         ? (isEn ? 'Architecture Assistant' : '架构助手')
         : target === 'blueprint'
-          ? (isEn ? 'Chapter Blueprint Assistant' : '蓝图助手')
+          ? (isEn ? 'Chapter Brief Assistant' : '细纲助手')
           : target === 'writer'
             ? (isEn ? 'Writing Assistant' : '写作助手')
             : (isEn ? 'Review Assistant' : '审稿助手')

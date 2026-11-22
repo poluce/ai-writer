@@ -53,7 +53,7 @@ describe('AssistantRail', () => {
     useProjectStore.setState({ currentProject: project })
     await act(async () => root.render(<AssistantRail />))
 
-    for (const label of ['助手', '架构', '蓝图', '写作', '审稿']) {
+    for (const label of ['助手', '架构', '细纲', '写作', '审稿']) {
       await expect.element(page.getByRole('button', { name: label, exact: true })).toBeVisible()
     }
     expect(page.getByRole('button', { name: '输出', exact: true }).query()).toBeNull()

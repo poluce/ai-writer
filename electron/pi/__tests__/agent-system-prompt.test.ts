@@ -169,7 +169,7 @@ describe('sub-assistant default modules', () => {
     const blocks = resolveAssistantPromptBlocks('blueprint', 'zh-CN')
     const prompt = buildAssistantSystemPrompt(blocks, core())
     expect(prompt).toContain('长篇小说剧情分镜师与章节细纲策划')
-    expect(prompt).toContain('【不可变蓝图助手边界】')
+    expect(prompt).toContain('【不可变细纲助手边界】')
     expect(prompt).toContain('承上启下与连续性')
     expect(prompt).toContain('章末钩子')
     expect(prompt).toContain('propose_chapter_blueprint')

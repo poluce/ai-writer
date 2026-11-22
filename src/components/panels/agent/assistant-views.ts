@@ -10,7 +10,7 @@ export const ASSISTANT_VIEWS: ReadonlyArray<{
 }> = [
   { id: 'agent', zh: '助手', en: 'Assistant', Icon: Bot },
   { id: 'architect', zh: '架构', en: 'Architect', Icon: DraftingCompass },
-  { id: 'blueprint', zh: '蓝图', en: 'Blueprint', Icon: ListTree },
+  { id: 'blueprint', zh: '细纲', en: 'Brief', Icon: ListTree },
   { id: 'writer', zh: '写作', en: 'Write', Icon: PenLine },
   { id: 'review', zh: '审稿', en: 'Review', Icon: ClipboardCheck },
 ]

@@ -6,7 +6,7 @@ describe('createDelegateToAssistantTool', () => {
     const handler = vi.fn()
     const tool = createDelegateToAssistantTool('zh-CN', handler)
     expect(tool.name).toBe('delegate_to_assistant')
-    expect(tool.description).toContain('向专门领域助手（架构助手、章节蓝图助手、写作助手或审稿助手）委派专门任务')
+    expect(tool.description).toContain('向专门领域助手（架构助手、章节细纲助手、写作助手或审稿助手）委派专门任务')
     expect(tool.isWriteOperation?.({ assistant: 'architect', task: '完善设定' })).toBe(true)
   })
 
@@ -61,7 +61,7 @@ describe('createDelegateToAssistantTool', () => {
       instructions: undefined,
     })
     const textContent = result.content[0] as { type: 'text'; text: string }
-    expect(textContent.text).toContain('[Chapter Blueprint Assistant completed the task]')
+    expect(textContent.text).toContain('[Chapter Brief Assistant completed the task]')
     expect(textContent.text).toContain('Chapter 10 blueprint designed with cliffhanger.')
   })
 
