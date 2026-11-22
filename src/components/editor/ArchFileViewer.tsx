@@ -736,47 +736,38 @@ function ArchFileViewerSession({
         </div>
       </div>
 
-      {stepKey === 'characters' && rosterPresentation && (
+      {stepKey === 'characters'
+        && rosterPresentation
+        && rosterPresentation.kind !== 'ready'
+        && rosterPresentation.kind !== 'empty' && (
         <div
           role="status"
           className="flex items-start gap-2 px-3 py-2 text-xs"
           style={{
-            color: rosterPresentation.kind === 'ready' || rosterPresentation.kind === 'empty'
-              ? 'var(--color-text-secondary)'
-              : 'var(--color-warning-text)',
+            color: 'var(--color-warning-text)',
             backgroundColor: 'var(--color-editor-bg)',
             borderBottom: '1px solid var(--color-border)'}}
         >
-          {rosterPresentation.kind === 'ready' || rosterPresentation.kind === 'empty'
-            ? <FileText size={13} className="flex-shrink-0 mt-0.5" />
-            : <AlertTriangle size={13} className="flex-shrink-0 mt-0.5" />}
+          <AlertTriangle size={13} className="flex-shrink-0 mt-0.5" />
           <span><strong>{rosterPresentation.label}</strong> · {rosterPresentation.description}</span>
         </div>
       )}
 
-      {isCharacterProjection && (
+      {isCharacterProjection && isDirty && (
         <div
-          role="note"
-          className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+          className="flex items-center justify-end px-3 py-2"
           style={{
-            color: 'var(--color-text-secondary)',
             backgroundColor: 'var(--color-editor-bg)',
             borderBottom: '1px solid var(--color-border)'}}
         >
-          <span>{text(
-            '「人物」由角色名单自动生成，只读展示。请到「角色管理」修改角色身份、资料和关系。',
-            'Characters is a read-only projection of the roster. Edit identity, profile, and relationships in Character Management.',
-          )}</span>
-          {isDirty && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={discardCharacterProjectionDraft}
-              title={text('旧草稿可先复制；点击后明确放弃并加载当前人物', 'Copy the legacy draft first; this explicitly discards it and loads the current character projection.')}
-            >
-              {text('放弃旧草稿并加载投影', 'Discard draft and load projection')}
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={discardCharacterProjectionDraft}
+            title={text('旧草稿可先复制；点击后明确放弃并加载当前人物', 'Copy the legacy draft first; this explicitly discards it and loads the current character projection.')}
+          >
+            {text('放弃旧草稿并加载投影', 'Discard draft and load projection')}
+          </Button>
         </div>
       )}
 

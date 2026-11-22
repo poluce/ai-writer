@@ -326,7 +326,7 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
           <SettingDocument>
             {GENERATABLE_STEPS.map(key => {
               const s = sectionProps(key)
-              const rosterNeedsAttention = key === 'characters' && rosterPresentation
+              const rosterNeedsAttention = key === 'characters' && rosterPresentation !== null
                 && rosterPresentation.kind !== 'ready'
                 && rosterPresentation.kind !== 'empty'
               return (
@@ -347,17 +347,13 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
                       <span className="text-xs truncate" style={{ color: 'var(--color-text-muted)' }}>{s.desc}</span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      {key === 'characters' && rosterPresentation && (
+                      {key === 'characters' && rosterNeedsAttention && rosterPresentation && (
                         <span
                           role="status"
                           className="text-[0.7rem] px-1.5 py-0.5 rounded font-medium"
                           style={{
-                            backgroundColor: rosterNeedsAttention
-                              ? 'rgba(245, 158, 11, 0.12)'
-                              : 'rgba(34, 197, 94, 0.1)',
-                            color: rosterNeedsAttention
-                              ? 'var(--color-warning-text)'
-                              : 'var(--color-success-text)',
+                            backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                            color: 'var(--color-warning-text)',
                           }}
                         >
                           {rosterPresentation.label}

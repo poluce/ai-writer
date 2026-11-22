@@ -83,7 +83,7 @@ describe('ArchFileViewer locale', () => {
     expect(container.textContent).toContain(label)
     expect(container.querySelector(`[title="${actionTitle}"]`)).not.toBeNull()
     if (key === 'characters') {
-      expect(container.textContent).toContain('「人物」由角色名单自动生成，只读展示')
+      expect(container.textContent).not.toContain('只读展示')
       expect(container.querySelector('.cm-content')?.getAttribute('contenteditable')).toBe('false')
       const editor = container.querySelector('.cm-editor') as HTMLElement
       const view = EditorView.findFromDOM(editor)!
