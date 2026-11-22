@@ -8,7 +8,7 @@ import type { Locale } from '../../../i18n/types'
 import { useLayoutStore } from '../../../stores/layout-store'
 import { useLLMStore } from '../../../stores/llm-store'
 import { useLocaleStore } from '../../../stores/locale-store'
-import SettingsModal from '../SettingsModal'
+import SettingsPage from '../SettingsPage'
 
 const originalLayoutState = useLayoutStore.getState()
 const originalLLMState = useLLMStore.getState()
@@ -59,7 +59,7 @@ async function renderSettings(
   discoverModels: ReturnType<typeof useLLMStore.getState>['discoverModels'],
   locale: Locale = 'zh-CN',
   additionalModels: ModelProfile[] = [],
-  onClose = vi.fn(),
+  onBack = vi.fn(),
   persisted = true,
 ) {
   const saveModel = vi.fn(async () => true)
@@ -88,9 +88,9 @@ async function renderSettings(
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
-    root?.render(<SettingsModal open onClose={onClose} />)
+    root?.render(<SettingsPage onBack={onBack} />)
   })
-  return { saveModel, setDefaultModel, onClose }
+  return { saveModel, setDefaultModel, onBack }
 }
 
 afterEach(async () => {
@@ -173,20 +173,22 @@ describe('model discovery settings flow', () => {
     await expect.element(page.getByLabelText('端点模型列表')).toBeVisible()
   })
 
-  it('keeps configuration open on backdrop clicks and closes only from the explicit close button', async () => {
+  it('returns to the workspace only from the explicit back button or Escape', async () => {
     const model = savedProfile()
     const discoverModels = vi.fn()
-    const { onClose } = await renderSettings(model, discoverModels)
-    const backdrop = container?.firstElementChild
-    if (!(backdrop instanceof HTMLDivElement)) throw new Error('Missing settings backdrop')
-
-    await act(async () => backdrop.click())
-    expect(onClose).not.toHaveBeenCalled()
+    const { onBack } = await renderSettings(model, discoverModels)
 
     await act(async () => {
-      await page.getByRole('button', { name: '关闭设置', exact: true }).click()
+      await page.getByRole('button', { name: '返回工作台', exact: true }).click()
     })
-    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onBack).toHaveBeenCalledTimes(1)
+
+    const pageRoot = container?.querySelector('[data-settings-page]')
+    if (!(pageRoot instanceof HTMLElement)) throw new Error('Missing settings page root')
+    await act(async () => {
+      pageRoot.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(onBack).toHaveBeenCalledTimes(2)
   })
 
   it('allows saving a complete manual configuration without a display name', async () => {
@@ -426,10 +428,10 @@ describe('model discovery settings flow', () => {
     await vi.waitFor(() => expect(discoverModels).toHaveBeenCalledTimes(1))
 
     await act(async () => {
-      root?.render(<SettingsModal open={false} onClose={() => {}} />)
+      root?.render(null)
     })
     await act(async () => {
-      root?.render(<SettingsModal open onClose={() => {}} />)
+      root?.render(<SettingsPage onBack={() => {}} />)
     })
     await act(async () => {
       await page.getByRole('button', { name: '编辑', exact: true }).click()

@@ -7,7 +7,7 @@ import type { ModelProfile } from '../../../shared/ipc-channels'
 import { useLayoutStore } from '../../../stores/layout-store'
 import { useLLMStore } from '../../../stores/llm-store'
 import { useLocaleStore } from '../../../stores/locale-store'
-import SettingsModal from '../SettingsModal'
+import SettingsPage from '../SettingsPage'
 
 const originalLayoutState = useLayoutStore.getState()
 const originalLLMState = useLLMStore.getState()
@@ -52,7 +52,7 @@ async function renderEmbeddingSettings(models: ModelProfile[]) {
   root = createRoot(container)
 
   await act(async () => {
-    root?.render(<SettingsModal open onClose={() => {}} />)
+    root?.render(<SettingsPage onBack={() => {}} />)
   })
 }
 

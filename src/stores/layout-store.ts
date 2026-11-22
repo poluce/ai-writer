@@ -26,7 +26,7 @@ const SETTINGS_SECTION_IDS = [
   'about',
 ] as const
 
-/** 设置弹窗分类 */
+/** 设置页分类 */
 export type SettingsSection = (typeof SETTINGS_SECTION_IDS)[number]
 
 interface LayoutState {
@@ -48,10 +48,12 @@ interface LayoutState {
   bottomPanelHeight: number
 
   // ===== 全局弹窗状态（替代 window.dispatchEvent 事件总线）=====
-  /** 设置弹窗是否打开 */
+  /** 设置页是否作为主区域视图打开 */
   settingsOpen: boolean
-  /** 设置弹窗打开时默认定位的分类 */
+  /** 设置页打开时默认定位的分类 */
   settingsSection: SettingsSection
+  /** 返回工作台时要恢复的左栏高亮项 */
+  settingsReturnRailItem: LeftRailItem
   /** 新建项目对话框是否打开 */
   newProjectOpen: boolean
   /** 导出对话框是否打开 */
@@ -80,7 +82,9 @@ interface LayoutState {
   openBottomTab: (tab: BottomTab) => void
 
   // ===== 全局弹窗 Actions =====
+  /** 把主区域切换到设置页，并记录返回时应恢复的左栏高亮项。 */
   openSettings: (section?: SettingsSection, activeRailItem?: LeftRailItem) => void
+  /** 关闭设置页并恢复打开前的工作区视图。 */
   closeSettings: () => void
   openNewProject: () => void
   closeNewProject: () => void
@@ -139,6 +143,7 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
   // 全局弹窗默认关闭
   settingsOpen: false,
   settingsSection: 'appearance',
+  settingsReturnRailItem: 'project',
   newProjectOpen: false,
   exportOpen: false,
   importNovelOpen: false,
@@ -155,6 +160,8 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
         sidebarView: view,
         activeRailItem: nextRailItem,
         sidebarOpen: nextPanelOpen(sameButton, s.sidebarOpen),
+        // 左栏导航是离开设置页的显式入口：切换工作区视图时自动关闭设置。
+        settingsOpen: false,
       }
     }),
   setSidebarWidth: (width) => set({ sidebarWidth: clamp(width, 200, 500) }),
@@ -177,13 +184,17 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
 
   // 全局弹窗 Actions
   openSettings: (section, activeRailItem) => {
-    set({
+    set((s) => ({
       settingsOpen: true,
       settingsSection: resolveSettingsSection(section),
       activeRailItem: resolveSettingsRailItem(activeRailItem),
-    })
+      settingsReturnRailItem: s.settingsOpen ? s.settingsReturnRailItem : s.activeRailItem,
+    }))
   },
-  closeSettings: () => set({ settingsOpen: false }),
+  closeSettings: () => set((s) => ({
+    settingsOpen: false,
+    activeRailItem: s.settingsReturnRailItem,
+  })),
   openNewProject: () => set({ newProjectOpen: true }),
   closeNewProject: () => set({ newProjectOpen: false }),
   openExport: () => set({ exportOpen: true }),

@@ -19,7 +19,7 @@ export const I18N_COVERAGE_BOUNDARIES = Object.freeze({
     'src/components/layout',
     'src/components/pages',
     'src/components/dialogs',
-    'src/components/settings/SettingsModal.tsx',
+    'src/components/settings/SettingsPage.tsx',
     'src/components/settings/PromptSettings.tsx',
     'src/components/panels/Sidebar.tsx',
     'src/components/panels/KnowledgePanel.tsx',

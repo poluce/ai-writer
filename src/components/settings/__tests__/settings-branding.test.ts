@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const brandingSources = [
-  'src/components/settings/SettingsModal.tsx',
+  'src/components/settings/SettingsPage.tsx',
   'src/components/settings/GenerationModelSettings.tsx',
   'src/components/settings/ProxySettings.tsx',
   'src/components/settings/EditorSettings.tsx',
@@ -16,7 +16,7 @@ const brandingSources = [
 ]
 
 const visibleSettingsSources = [
-  'src/components/settings/SettingsModal.tsx',
+  'src/components/settings/SettingsPage.tsx',
   'src/components/settings/GenerationModelSettings.tsx',
   'src/components/settings/ProxySettings.tsx',
   'src/components/settings/EditorSettings.tsx',

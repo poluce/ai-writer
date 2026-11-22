@@ -1,6 +1,6 @@
-import { useState, useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  X, Globe, Cpu, Database, Type, Settings2, MessageSquare,
+  ArrowLeft, Globe, Cpu, Database, Type, Settings2, MessageSquare,
   Info, Palette, BookOpen, Sliders, Server, Bot,
 } from 'lucide-react'
 import PromptSettings from './PromptSettings'
@@ -17,15 +17,19 @@ import { cn } from '../../lib/utils'
 import { useLayoutStore, type SettingsSection } from '../../stores/layout-store'
 import { useLocaleStore } from '../../stores/locale-store'
 
-type SettingsModalSection = SettingsSection | 'appearance'
-
 interface SectionItem {
-  id: SettingsModalSection
+  id: SettingsSection
   label: string
   labelEn: string
   icon: ReactNode
   description: string
   descriptionEn: string
+}
+
+interface SettingsNavGroup {
+  label: string
+  labelEn: string
+  sections: SettingsSection[]
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -43,106 +47,108 @@ export const SETTINGS_SECTIONS: SectionItem[] = [
   { id: 'about', label: '关于', labelEn: 'About', icon: <Info size={16} />, description: '版本、更新与本地部署说明', descriptionEn: 'Version, updates, and local deployment' },
 ]
 
-function resolveRequestedSettingsSection(rawSection: SettingsSection): SettingsModalSection {
-  if (SETTINGS_SECTIONS.some(item => item.id === rawSection)) return rawSection as SettingsModalSection
-  return SETTINGS_SECTIONS[0]?.id ?? 'appearance'
+/** 设置页二级导航分组：按使用场景把 11 个分类收成 4 组。 */
+// eslint-disable-next-line react-refresh/only-export-components
+export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
+  { label: '使用偏好', labelEn: 'Preferences', sections: ['appearance', 'editor'] },
+  { label: '模型与生成', labelEn: 'Models', sections: ['llm', 'embedding', 'presets'] },
+  { label: '助手与工具', labelEn: 'Assistant & tools', sections: ['prompts', 'assistant', 'skills', 'mcp'] },
+  { label: '网络与关于', labelEn: 'Network & about', sections: ['proxy', 'about'] },
+]
+
+interface SettingsPageProps {
+  onBack: () => void
 }
 
-interface SettingsModalProps {
-  open: boolean
-  onClose: () => void
-}
-
-export default function SettingsModal({ open, onClose }: SettingsModalProps) {
+/**
+ * 全屏设置页：作为主区域的独立视图，而不是覆盖工作区的弹窗。
+ * 左栏主导航保留，页面内部提供分组二级导航、独立滚动的内容区与返回入口。
+ */
+export default function SettingsPage({ onBack }: SettingsPageProps) {
   const text = useLocaleStore(s => s.text)
-  const rawSection = useLayoutStore(s => s.settingsSection)
-  const requestedSection = resolveRequestedSettingsSection(rawSection)
-  const [section, setSection] = useState<SettingsModalSection>(requestedSection)
+  const requestedSection = useLayoutStore(s => s.settingsSection)
+  const [section, setSection] = useState<SettingsSection>(requestedSection)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const sectionsById = new Map(SETTINGS_SECTIONS.map(item => [item.id, item]))
 
   useEffect(() => {
-    if (!open) return
     // 在提交后同步外部请求，避免 effect 阶段同步 setState 的级联渲染。
     const syncTimer = window.setTimeout(() => setSection(requestedSection), 0)
     return () => window.clearTimeout(syncTimer)
-  }, [open, requestedSection])
+  }, [requestedSection])
 
-  if (!open) return null
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const focusFrame = window.requestAnimationFrame(() => titleRef.current?.focus())
+    return () => {
+      window.cancelAnimationFrame(focusFrame)
+      previousFocusRef.current?.focus()
+    }
+  }, [])
 
-  const currentSectionItem = SETTINGS_SECTIONS.find(s => s.id === section)
-  let sectionTitle = ''
-  let sectionDescription = ''
-  if (currentSectionItem) {
-    sectionTitle = text(currentSectionItem.label, currentSectionItem.labelEn)
-    sectionDescription = text(currentSectionItem.description, currentSectionItem.descriptionEn)
-  }
+  const currentSectionItem = sectionsById.get(section) ?? SETTINGS_SECTIONS[0]
+  const sectionTitle = text(currentSectionItem.label, currentSectionItem.labelEn)
+  const sectionDescription = text(currentSectionItem.description, currentSectionItem.descriptionEn)
 
   return (
-    <div
-      className="skin-solid-surface fixed inset-0 z-50 flex items-center justify-center"
-      style={{ backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}
+    <section
+      className="settings-page"
+      data-settings-page=""
+      aria-label={text('设置', 'Settings')}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return
+        event.preventDefault()
+        event.stopPropagation()
+        onBack()
+      }}
     >
-      <div
-        className="relative flex w-[880px] h-[600px] rounded-2xl overflow-hidden shadow-2xl"
-        style={{
-          backgroundColor: 'var(--color-editor-bg)',
-          border: '1px solid var(--color-border)',
-        }}
-      >
-        <aside
-          className="flex flex-col w-52 flex-shrink-0 py-5 gap-1"
-          style={{
-            backgroundColor: 'var(--color-sidebar)',
-            borderRight: '1px solid var(--color-border)',
-          }}
-        >
-          <div className="flex items-center gap-2 px-4 mb-4">
-            <Settings2 size={16} style={{ color: 'var(--color-accent)' }} />
-            <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
-              {text('设置', 'Settings')}
-            </span>
-          </div>
-
-          {SETTINGS_SECTIONS.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setSection(s.id)}
-              className={cn(
-                'flex items-center gap-2.5 mx-2 px-3 py-2.5 rounded-lg text-left text-sm transition-colors',
-                section === s.id
-                  ? 'bg-[var(--color-accent)] text-white'
-                  : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-hover)] hover:text-[var(--color-text)]',
-              )}
-            >
-              {s.icon}
-              {text(s.label, s.labelEn)}
-            </button>
-          ))}
-        </aside>
-
-        <main className="flex-1 flex flex-col overflow-hidden">
-          <div
-            className="flex items-center justify-between px-6 py-4 flex-shrink-0"
-            style={{ borderBottom: '1px solid var(--color-border)' }}
-          >
-            <div>
-              <h2 className="text-base font-semibold" style={{ color: 'var(--color-text)' }}>
-                {sectionTitle}
-              </h2>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                {sectionDescription}
-              </p>
+      <aside className="settings-page-nav">
+        <div className="settings-page-nav-title">
+          <Settings2 size={16} aria-hidden="true" style={{ color: 'var(--color-accent)' }} />
+          <span>{text('设置', 'Settings')}</span>
+        </div>
+        <nav aria-label={text('设置分类', 'Settings sections')}>
+          {SETTINGS_NAV_GROUPS.map((group) => (
+            <div key={group.label} className="settings-nav-group">
+              <p className="settings-nav-group-label">{text(group.label, group.labelEn)}</p>
+              {group.sections.map((id) => {
+                const item = sectionsById.get(id)
+                if (!item) return null
+                const active = section === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-settings-section={item.id}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => setSection(item.id)}
+                    className={cn('settings-nav-item', active && 'settings-nav-item--active')}
+                  >
+                    {item.icon}
+                    {text(item.label, item.labelEn)}
+                  </button>
+                )
+              })}
             </div>
-            <button
-              onClick={onClose}
-              aria-label={text('关闭设置', 'Close settings')}
-              className="flex items-center justify-center w-7 h-7 rounded-lg transition-colors hover:bg-[var(--color-hover)]"
-              style={{ color: 'var(--color-text-muted)' }}
-            >
-              <X size={16} />
-            </button>
-          </div>
+          ))}
+        </nav>
+      </aside>
 
-          <div className="flex-1 overflow-y-auto px-6 py-5">
+      <main className="settings-page-main">
+        <header className="settings-page-header">
+          <div className="settings-page-heading">
+            <h1 ref={titleRef} tabIndex={-1} className="settings-page-title">{sectionTitle}</h1>
+            <p className="settings-page-description">{sectionDescription}</p>
+          </div>
+          <button type="button" className="settings-back-button" onClick={onBack}>
+            <ArrowLeft size={14} aria-hidden="true" />
+            {text('返回工作台', 'Back to workspace')}
+          </button>
+        </header>
+
+        <div className="settings-page-scroll">
+          <div className="settings-page-column">
             {section === 'appearance' && <AppearanceSettings />}
             {section === 'llm' && <LLMSection purposes={['generation', 'refinement', 'summary']} purposeLabel={text('生成模型', 'generation models')} />}
             {section === 'embedding' && <LLMSection purposes={['embedding']} purposeLabel={text('向量模型', 'embedding models')} />}
@@ -155,8 +161,8 @@ export default function SettingsModal({ open, onClose }: SettingsModalProps) {
             {section === 'mcp' && <MCPSettings />}
             {section === 'about' && <AboutSection />}
           </div>
-        </main>
-      </div>
-    </div>
+        </div>
+      </main>
+    </section>
   )
 }

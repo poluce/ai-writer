@@ -29,7 +29,7 @@ import ImportNovelDialog from './components/dialogs/ImportNovelDialog'
 import AuthorManuscriptImportDialog from './components/dialogs/AuthorManuscriptImportDialog'
 import NovelDeconstructionDialog from './components/dialogs/NovelDeconstructionDialog'
 import ExportDialog from './components/dialogs/ExportDialog'
-import SettingsModal from './components/settings/SettingsModal'
+import SettingsPage from './components/settings/SettingsPage'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { actionToast } from './components/ui/ActionToast'
 import { UpdateNotifier } from './components/updates/UpdateNotifier'
@@ -279,8 +279,15 @@ export default function App() {
         {/* 左侧工具窗口栏（全高，包括底部面板区域） */}
         <LeftToolWindowBar />
 
+        {/* 设置页替换主工作区；工作区保持挂载以保留编辑状态，仅在后台隐藏。 */}
+        {settingsOpen && (
+          <ErrorBoundary fallbackLabel={text('设置页渲染失败', 'Settings failed to render')}>
+            <SettingsPage onBack={closeSettings} />
+          </ErrorBoundary>
+        )}
+
         {/* 纵向：PanelGroup（上层主区域 + 下层底部面板）+ 收起态常驻页签条 */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className={settingsOpen ? 'hidden' : 'flex min-w-0 flex-1 flex-col overflow-hidden'}>
           <PanelGroup orientation="vertical" className="flex-1">
 
             {/* 上层：侧边栏 | 编辑区 | AI 面板（水平分割） */}
@@ -357,7 +364,7 @@ export default function App() {
         </div>
 
         {/* 右侧助手栏：面板收起后保留窄图标条，五个视图随时可点回 */}
-        <AssistantRail />
+        {!settingsOpen && <AssistantRail />}
       </div>
 
       {/* 状态栏（全宽） */}
@@ -384,11 +391,6 @@ export default function App() {
         <ExportDialog
           isOpen={exportOpen}
           onClose={closeExport}
-        />
-        {/* 全屏设置弹窗 */}
-        <SettingsModal
-          open={settingsOpen}
-          onClose={closeSettings}
         />
       </ErrorBoundary>
 

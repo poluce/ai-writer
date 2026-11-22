@@ -24,7 +24,7 @@ export const RENDERER_SURFACE_E2E_CONTRACT = Object.freeze({
   surfaces: Object.freeze({
     sidebar: Object.freeze({ selector: '.skin-workspace-panel', alpha: 0.56 }),
     page: Object.freeze({ selector: '.skin-workspace-page', alpha: 0.60 }),
-    solid: Object.freeze({ selector: '.skin-solid-surface', alpha: 0.88 }),
+    solid: Object.freeze({ selector: '.settings-page', alpha: 1 }),
   }),
   routes: Object.freeze(['project', 'knowledge', 'characters', 'blueprint']),
   classicMustBeOpaque: true,
@@ -570,16 +570,20 @@ function assertTextColor(cssColor, theme, label) {
 
 async function openAppearanceSettings(page) {
   await page.locator('button[title="设置"], button[title="Settings"]').first().click()
-  const modal = page.locator('.skin-solid-surface').first()
-  await modal.waitFor({ state: 'visible', timeout: RUNNER_TIMEOUT_MS })
-  await modal.locator('aside button').filter({ hasText: /外观|Appearance/ }).first().click()
+  await page.locator('[data-settings-page]').waitFor({ state: 'visible', timeout: RUNNER_TIMEOUT_MS })
+  await page.locator('[data-settings-section="appearance"]').click()
   await page.locator('.appearance-settings').waitFor({ state: 'visible', timeout: RUNNER_TIMEOUT_MS })
 }
 
+async function openSettingsIfNeeded(page) {
+  if (await page.locator('[data-settings-page]').count()) return
+  await openAppearanceSettings(page)
+}
+
 async function closeSettings(page) {
-  const modal = page.locator('.skin-solid-surface').first()
-  await modal.getByRole('button', { name: /关闭设置|Close settings/ }).click()
-  await modal.waitFor({ state: 'detached', timeout: RUNNER_TIMEOUT_MS })
+  if (!(await page.locator('[data-settings-page]').count())) return
+  await page.getByRole('button', { name: /返回工作台|Back to workspace/ }).click()
+  await page.locator('[data-settings-page]').waitFor({ state: 'detached', timeout: RUNNER_TIMEOUT_MS })
 }
 
 async function selectImageSkin(page, skinId) {
@@ -619,17 +623,21 @@ async function selectVisualQaState(page) {
 async function assertImageSkinThemes(page) {
   const evidence = []
   for (const theme of RENDERER_SURFACE_E2E_CONTRACT.themes) {
+    // 设置页与工作区互斥渲染：先在设置页切主题并验证设置页的实心表面，
+    // 再返回工作区验证图片皮肤的半透明表面。
+    await openSettingsIfNeeded(page)
     await selectTheme(page, theme)
+    const settingsSurface = await assertSurfaceAlpha(page, 'solid', 1, `${theme} settings page`)
+    await closeSettings(page)
     const sidebar = await assertSurfaceAlpha(page, 'sidebar', 0.56, `${theme} sidebar`)
     const workspacePage = await assertSurfaceAlpha(page, 'page', 0.60, `${theme} workspace page`)
-    const solid = await assertSurfaceAlpha(page, 'solid', 0.88, `${theme} settings modal`)
     assertTextColor(sidebar.color, theme, `${theme} sidebar text`)
     assertTextColor(workspacePage.color, theme, `${theme} workspace text`)
     evidence.push({
       theme,
+      settings: settingsSurface.backgroundColor,
       sidebar: sidebar.backgroundColor,
       page: workspacePage.backgroundColor,
-      solid: solid.backgroundColor,
       sidebarText: sidebar.color,
       pageText: workspacePage.color,
     })
@@ -953,7 +961,6 @@ async function runRendererSurfaceE2e() {
       await openAppearanceSettings(page)
       await selectImageSkin(page, 'custom')
       const themes = await assertImageSkinThemes(page)
-      await closeSettings(page)
       const routes = await assertReachableRoutes(page)
 
       await openAppearanceSettings(page)

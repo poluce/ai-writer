@@ -344,7 +344,7 @@ describe('renderer surface E2E runner contract', () => {
       surfaces: {
         sidebar: { selector: '.skin-workspace-panel', alpha: 0.56 },
         page: { selector: '.skin-workspace-page', alpha: 0.60 },
-        solid: { selector: '.skin-solid-surface', alpha: 0.88 },
+        solid: { selector: '.settings-page', alpha: 1 },
       },
       routes: ['project', 'knowledge', 'characters', 'blueprint'],
       classicMustBeOpaque: true,

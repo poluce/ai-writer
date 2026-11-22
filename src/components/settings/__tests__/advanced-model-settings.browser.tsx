@@ -9,7 +9,7 @@ import { useLayoutStore } from '../../../stores/layout-store'
 import { useLLMStore } from '../../../stores/llm-store'
 import { useLocaleStore } from '../../../stores/locale-store'
 import { useProjectStore } from '../../../stores/project-store'
-import SettingsModal from '../SettingsModal'
+import SettingsPage from '../SettingsPage'
 
 const originalLayoutState = useLayoutStore.getState()
 const originalLLMState = useLLMStore.getState()
@@ -70,7 +70,7 @@ async function renderSettings(locale: Locale = 'zh-CN') {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  await act(async () => root?.render(<SettingsModal open onClose={() => {}} />))
+  await act(async () => root?.render(<SettingsPage onBack={() => {}} />))
   return { saveModel }
 }
 

@@ -1,7 +1,7 @@
 /**
  * Vela Switch 开关组件
  *
- * 从 SettingsModal 中提取的通用开关组件，
+ * 从设置页中提取的通用开关组件，
  * 自动适配双主题、支持 disabled 态。
  *
  * 用法：

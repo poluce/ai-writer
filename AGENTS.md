@@ -49,7 +49,7 @@ ai-writer（代号 Vela）是一个面向长篇小说严肃创作的**本地优�
 flowchart TD
   subgraph UI ["前端展现层 (React / Tailwind / Zustand)"]
     PresetsSettings["预设调度矩阵 (PresetsSettings)"]
-    ModelSettings["渠道与模型管理 (SettingsModal)"]
+    ModelSettings["渠道与模型管理 (SettingsPage)"]
     Editor["正文编辑器 (CodeMirrorEditor)"]
     Sidebar["创作助手面板 (AgentInputBox / Conversation)"]
     Stores["Store 状态层 (llm-store, project-store, agent-store)"]
