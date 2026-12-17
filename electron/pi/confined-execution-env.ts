@@ -103,6 +103,11 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
     return guarded.ok ? this.inner.readTextFile(guarded.value, context) : guarded
   }
 
+  async openTextLineReader(target: string, context: Context): ReturnType<ExecutionEnv['openTextLineReader']> {
+    const guarded = await this.guard(target, context, true)
+    return guarded.ok ? this.inner.openTextLineReader(guarded.value, context) : guarded
+  }
+
   async readTextLines(
     target: string,
     options: { maxLines?: number } | undefined,

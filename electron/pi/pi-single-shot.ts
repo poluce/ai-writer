@@ -233,7 +233,7 @@ export async function streamSingleShot(
               type: 'toolCall',
               id: 'fallback-submit',
               name: submitTool.name,
-              arguments: parsed,
+              arguments: parsed as import('@earendil-works/pi-ai').JsonObject,
             }) as Record<string, unknown>
           }
         }

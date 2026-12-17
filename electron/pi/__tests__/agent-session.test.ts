@@ -12,7 +12,7 @@ import {
   type Session,
   type SessionMetadata,
 } from '@earendil-works/pi-agent-core'
-import { createModels, Type, type Context } from '@earendil-works/pi-ai'
+import { createModels, Type, type TranscriptContext } from '@earendil-works/pi-ai'
 import { NodeExecutionEnv } from '@earendil-works/pi-agent-core/harness/env/nodejs'
 import { branchTip, laneConfig, laneState } from '@earendil-works/pi-agent-core/harness/session'
 import {
@@ -29,7 +29,7 @@ import { extractAuthorMessageText } from '../agent-l1-context'
 import { ConfinedExecutionEnv } from '../confined-execution-env'
 import type { PiAgentEvent } from '../agent-session'
 
-const capturedContexts: Context[] = []
+const capturedContexts: TranscriptContext[] = []
 
 const AddSchema = Type.Object({ a: Type.Number(), b: Type.Number() })
 
@@ -75,7 +75,7 @@ async function buildSession(options: {
     fauxAssistantMessage([fauxToolCall('add_numbers', { a: 12, b: 7 })]),
     fauxAssistantMessage('The sum is 19.'),
   ]
-  faux.setResponses(scripted.map(step => (context: Context) => {
+  faux.setResponses(scripted.map(step => (context: TranscriptContext) => {
     capturedContexts.push(context)
     if (typeof step !== 'function') return step
     return step(
@@ -217,7 +217,7 @@ describe('AgentSession', () => {
     const faux = fauxProvider()
     const models = createModels()
     models.setProvider(faux.provider)
-    const captured: Context[] = []
+    const captured: TranscriptContext[] = []
     faux.setResponses([
       (context) => {
         captured.push(context)
@@ -252,9 +252,6 @@ describe('AgentSession', () => {
     await session.close()
 
     expect(captured).toHaveLength(2)
-    // L1 不再进系统提示词：系统提示逐字节稳定，前缀缓存不会被界面变化打断。
-    expect(captured[0].systemPrompt).toBe('You are a calculator.')
-    expect(captured[1].systemPrompt).toBe('You are a calculator.')
     const textOf = (content: unknown): string =>
       typeof content === 'string'
         ? content
@@ -267,10 +264,19 @@ describe('AgentSession', () => {
             ))
             .join('')
           : ''
+    const systemPromptOf = (context: TranscriptContext): string => {
+      const system = context.messages.find(message => message.role === 'system')
+      return system ? textOf(system.content) : ''
+    }
+    // L1 不再进系统提示词：系统提示逐字节稳定，前缀缓存不会被界面变化打断。
+    expect(systemPromptOf(captured[0])).toBe('You are a calculator.')
+    expect(systemPromptOf(captured[1])).toBe('You are a calculator.')
+    const conversationMessages = (context: TranscriptContext) =>
+      context.messages.filter(message => message.role !== 'system')
     // 第一轮：同一条作者消息内，系统上下文在前、作者原文在后。
-    expect(captured[0].messages).toHaveLength(1)
-    expect(captured[0].messages[0].role).toBe('user')
-    const firstText = textOf(captured[0].messages[0].content)
+    expect(conversationMessages(captured[0])).toHaveLength(1)
+    expect(conversationMessages(captured[0])[0].role).toBe('user')
+    const firstText = textOf(conversationMessages(captured[0])[0].content)
     expect(firstText).toContain('<system_context>')
     expect(firstText).toContain('</system_context>')
     expect(firstText).toContain('测试书')
@@ -278,8 +284,8 @@ describe('AgentSession', () => {
     expect(firstText).toContain('第一问')
     expect(firstText.indexOf('<system_context>')).toBeLessThan(firstText.indexOf('第一问'))
     // 第二轮能看到第一轮的历史（由 harness 从会话条目恢复），存档里仍带着当时的界面状态。
-    expect(captured[1].messages.length).toBeGreaterThan(captured[0].messages.length)
-    const historyText = textOf(captured[1].messages[0].content)
+    expect(conversationMessages(captured[1]).length).toBeGreaterThan(conversationMessages(captured[0]).length)
+    const historyText = textOf(conversationMessages(captured[1])[0].content)
     expect(historyText).toContain('<system_context>')
     expect(historyText).toContain('测试书')
     // 侧栏展示时只还原作者原文，不显示应用附加的上下文块。
@@ -287,17 +293,20 @@ describe('AgentSession', () => {
   })
 
   it('mounts the Pi harness execution tools only when an environment is given', async () => {
+    const toolsOf = (context: TranscriptContext | undefined) => context?.messages
+      .flatMap(message => message.role === 'system' ? (message.toolsAdded ?? []) : [])
+      .map(tool => tool.name) ?? []
     const withoutEnv = await buildSession({ tools: [] })
     await withoutEnv.session.prompt('你好')
     await withoutEnv.session.close()
     const firstContext = capturedContexts.at(-1)
-    expect(firstContext?.tools?.map(tool => tool.name)).not.toContain('bash')
+    expect(toolsOf(firstContext)).not.toContain('bash')
 
     const withEnv = await buildSession({ tools: [], withExecutionEnv: true })
     await withEnv.session.prompt('你好')
     await withEnv.session.close()
     const secondContext = capturedContexts.at(-1)
-    const names = secondContext?.tools?.map(tool => tool.name) ?? []
+    const names = toolsOf(secondContext)
     expect(names).toContain('read')
     expect(names).toContain('write')
     expect(names).toContain('edit')
