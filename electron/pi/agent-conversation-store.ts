@@ -1,19 +1,9 @@
+import fsp from 'node:fs/promises'
 import path from 'node:path'
-
-import {
-  BACKGROUND_CONTEXT,
-  JsonlSessionRepo,
-  type Entry,
-  type JsonlSessionMetadata,
-  type Session,
-} from '@earendil-works/pi-agent-core'
-import { NodeExecutionEnv } from '@earendil-works/pi-agent-core/harness/env/nodejs'
-import { laneConfig } from '@earendil-works/pi-agent-core/harness/session'
 
 import { DIR_VELA_INTERNAL } from '../../src/shared/project-paths'
 import { logFailure } from '../../src/shared/fail-log'
 import { MODELS_CONFIG_PATH, readJsonFile } from '../utils/config-utils'
-import { AGENT_LANE_NAME, VELA_SESSION_CONFIG } from './agent-session'
 import { isAssistantThinkingLevel, type AssistantThinkingLevel } from '../../src/shared/agent-runtime'
 import { normalizeModelProfiles } from '../../src/shared/model-profile'
 import type {
@@ -23,6 +13,35 @@ import type {
 } from '../../src/shared/agent-conversation-archive'
 import { assistantTypeFromConversationId, isAssistantType } from '../../src/shared/agent-conversation-archive'
 import { extractAuthorMessageText } from '../../src/services/agent/l1-context'
+import {
+  AGENT_LANE_NAME,
+  PiSession,
+  VELA_SESSION_CONFIG,
+  laneConfig,
+  listPiSessionFiles,
+  readPiSessionFileHeader,
+  type PiSessionEntry,
+  type PiSessionFileHeader,
+} from './agent-session-store'
+
+export {
+  AGENT_LANE_NAME,
+  InMemoryPiSessionRepo,
+  MemorySessionRepo,
+  PiSession,
+  PiSessionBranch,
+  VELA_SESSION_CONFIG,
+  laneConfig,
+} from './agent-session-store'
+export type {
+  MemorySessionRepoOptions,
+  PiSessionEntry,
+  PiSessionFileHeader,
+  PiSessionFindEntriesOptions,
+  PiSessionFormat,
+  PiSessionMetadata,
+  SessionValueName,
+} from './agent-session-store'
 
 /** 会话文件所在的一级目录名（项目内 `.vela` 下）。 */
 export const SESSIONS_DIR = 'agent-sessions'
@@ -30,15 +49,19 @@ export const SESSIONS_DIR = 'agent-sessions'
 export interface AgentConversationStoreRoot {
   /** 会话文件根目录。 */
   sessionsRoot: string
-  /** 这个 store 服务的项目根；决定 Pi 会话元数据里的 cwd。 */
+  /** 这个 store 服务的项目根；决定新会话元数据里的 cwd 与默认回退值。 */
   cwd: string
+}
+
+interface SessionFileInfo extends PiSessionFileHeader {
+  filePath: string
 }
 
 /**
  * 将底层原始 Entry 事件列表折叠转换为符合前端展示的气泡消息结构。
  * 严格保持时间升序（最早消息在前，最新消息在后）。
  */
-export function foldEntriesToMessages(entries: readonly Entry[]): PersistedAgentMessage[] {
+export function foldEntriesToMessages(entries: readonly PiSessionEntry[]): PersistedAgentMessage[] {
   // 必须严格按序列号/时间戳升序排序，杜绝底层倒序扫描带来的错位
   const sortedEntries = [...entries].sort((a, b) => {
     if (typeof a.seq === 'number' && typeof b.seq === 'number' && a.seq !== b.seq) {
@@ -164,17 +187,33 @@ export function foldEntriesToMessages(entries: readonly Entry[]): PersistedAgent
   return foldedMessages
 }
 
+function safeFileId(conversationId: string): string {
+  const cleaned = [...conversationId]
+    .map((character) => {
+      const codePoint = character.codePointAt(0) ?? 0
+      const reserved = '\\/:*?"<>|'.includes(character)
+      return reserved || codePoint < 0x20 ? '_' : character
+    })
+    .join('')
+    .replace(/^\.+$/, '_')
+    .trim()
+  return cleaned || 'session'
+}
+
 /**
  * 助手会话仓储服务（单一真实数据源）：跟着打开的项目走。
  *
- * 负责会话的创建、打开、扫描还原、重命名与删除。
+ * 负责会话的创建、打开、扫描还原、重命名与删除。新会话落在
+ * `<project>/.vela/agent-sessions/<id>.jsonl`；旧 v4 嵌套存档
+ * （`<project>/.vela/agent-sessions/<encoded-cwd>/<timestamp>_<id>.jsonl`）
+ * 同样会被递归发现，并可就地追加。
  */
 export class AgentConversationStore {
-  private readonly fileSystem: NodeExecutionEnv
-  private readonly repo: JsonlSessionRepo
-  private readonly opened = new Map<string, Session<JsonlSessionMetadata>>()
-  private readonly known = new Map<string, JsonlSessionMetadata>()
-  private scanned = false
+  private readonly sessionsRoot: string
+  private readonly cwd: string
+  private readonly opened = new Map<string, PiSession>()
+  private readonly pendingOpens = new Map<string, Promise<PiSession | null>>()
+  private index = new Map<string, SessionFileInfo>()
   private closed = false
 
   /** 助手会话存档落在当前项目内，跟随书一起备份/删除。 */
@@ -185,44 +224,59 @@ export class AgentConversationStore {
     })
   }
 
-  private readonly cwd: string
-
   constructor(root: AgentConversationStoreRoot) {
     this.cwd = root.cwd
-    this.fileSystem = new NodeExecutionEnv({ cwd: root.cwd })
-    this.repo = new JsonlSessionRepo({
-      fileSystem: this.fileSystem,
-      sessionsRoot: root.sessionsRoot,
-    })
+    this.sessionsRoot = root.sessionsRoot
   }
 
   /**
-   * 取这个对话的 Pi 会话；`create` 为真时没有就建一个。
+   * 取这个对话的 Pi 会话；`create` 为真时没有就建一个新格式文件。
+   * 找不到（且不创建）或读写失败时返回 null，不向调用方抛出。
    */
-  async open(
-    conversationId: string,
-    options: { create?: boolean } = {},
-  ): Promise<Session<JsonlSessionMetadata> | null> {
-    return this.sessionFor(conversationId, options.create ?? false)
+  open(conversationId: string, options: { create?: boolean } = {}): Promise<PiSession | null> {
+    if (this.closed) return Promise.resolve(null)
+    const cached = this.opened.get(conversationId)
+    if (cached) {
+      if (!cached.isClosed) return Promise.resolve(cached)
+      this.opened.delete(conversationId)
+    }
+    const pending = this.pendingOpens.get(conversationId)
+    if (pending) return pending
+    const task = this.openUncached(conversationId, options.create ?? false)
+    const tracked = task.finally(() => {
+      this.pendingOpens.delete(conversationId)
+    })
+    this.pendingOpens.set(conversationId, tracked)
+    return tracked
   }
 
   /**
-   * 忘掉一个已关闭的会话。
+   * 忘掉一个已关闭的会话，让下一次 `open` 重新从磁盘读取。
+   * 调用方应先 `session.close()`（管理器在关闭 AgentSession 后调用）。
    */
   forget(conversationId: string): void {
     this.opened.delete(conversationId)
   }
 
   async delete(conversationId: string): Promise<void> {
-    const metadata = await this.metadataFor(conversationId)
-    if (!metadata) return
+    if (this.closed) return
     const open = this.opened.get(conversationId)
     if (open) {
       this.opened.delete(conversationId)
-      await open.close(BACKGROUND_CONTEXT)
+      try {
+        await open.close()
+      } catch (error) {
+        logFailure('Agent', 'failed to close conversation session before delete', error, { conversationId })
+      }
     }
-    await this.repo.delete(metadata, BACKGROUND_CONTEXT)
-    this.known.delete(conversationId)
+    let info = this.index.get(conversationId)
+    if (!info) {
+      await this.refreshIndex()
+      info = this.index.get(conversationId)
+    }
+    if (!info) return
+    await fsp.rm(info.filePath, { force: true })
+    this.index.delete(conversationId)
   }
 
   async close(): Promise<void> {
@@ -230,37 +284,37 @@ export class AgentConversationStore {
     this.closed = true
     for (const session of this.opened.values()) {
       try {
-        await session.close(BACKGROUND_CONTEXT)
+        await session.close()
       } catch (error) {
         logFailure('Agent', 'failed to close conversation session', error)
       }
     }
     this.opened.clear()
-    try {
-      await this.repo.close(BACKGROUND_CONTEXT)
-    } catch (error) {
-      logFailure('Agent', 'failed to close conversation session repo', error)
-    }
+    this.index.clear()
   }
 
   /**
-   * 扫描并还原底层所有会话，按最新修改时间倒序排列。
+   * 扫描并还原底层所有会话（新的扁平 `.jsonl` + 旧 v4 嵌套文件），
+   * 按最后修改时间倒序排列。个别的坏文件只会被跳过，不影响其它会话。
    */
   async listConversations(): Promise<PersistedAgentConversation[]> {
     if (this.closed) return []
-
-    const metadataList = await this.repo.list({ cwd: this.cwd }, BACKGROUND_CONTEXT)
-    this.known.clear()
-    for (const meta of metadataList) this.known.set(meta.id, meta)
-    this.scanned = true
+    try {
+      await this.refreshIndex()
+    } catch (error) {
+      logFailure('Agent', 'failed to scan conversation sessions', error)
+      return []
+    }
 
     const conversations: PersistedAgentConversation[] = []
-    for (const meta of metadataList) {
+    for (const info of this.index.values()) {
       try {
-        const conv = await this.hydrateSession(meta)
+        const session = await this.open(info.id, { create: false })
+        if (!session) continue
+        const conv = await this.hydrateSession(session)
         if (conv) conversations.push(conv)
       } catch (err) {
-        logFailure('Agent', 'failed to hydrate session', err, { conversationId: meta.id })
+        logFailure('Agent', 'failed to hydrate session', err, { conversationId: info.id })
       }
     }
 
@@ -274,20 +328,26 @@ export class AgentConversationStore {
    */
   async getConversation(conversationId: string): Promise<PersistedAgentConversation | null> {
     if (this.closed) return null
-    const meta = await this.metadataFor(conversationId)
-    if (!meta) return null
-    return this.hydrateSession(meta)
+    const session = await this.open(conversationId, { create: false })
+    if (!session) return null
+    try {
+      return await this.hydrateSession(session)
+    } catch (error) {
+      logFailure('Agent', 'failed to hydrate conversation', error, { conversationId })
+      return null
+    }
   }
 
   /**
-   * 重命名会话：利用原生 Session.setName 持久化固化至 .jsonl。
+   * 重命名会话：新格式追加 `kind: 'name'` 记录；旧 v4 文件也只在末尾追加
+   * 一条 name 记录（不改写原 header/原有行）。标题原样写入，由调用方 trim。
    */
   async renameConversation(conversationId: string, title: string): Promise<boolean> {
     if (this.closed) return false
-    const session = await this.sessionFor(conversationId, false)
+    const session = await this.open(conversationId, { create: false })
     if (!session) return false
     try {
-      await session.setName(title, BACKGROUND_CONTEXT)
+      await session.setName(title)
       return true
     } catch (err) {
       logFailure('Agent', 'failed to rename conversation session', err, { conversationId })
@@ -295,19 +355,17 @@ export class AgentConversationStore {
     }
   }
 
-  private async hydrateSession(meta: JsonlSessionMetadata): Promise<PersistedAgentConversation | null> {
-    const session = await this.sessionFor(meta.id, false)
-    if (!session) return null
-
+  private async hydrateSession(session: PiSession): Promise<PersistedAgentConversation | null> {
+    const metadata = session.metadata
     let customName: string | undefined
     try {
-      customName = await session.getName(BACKGROUND_CONTEXT)
+      customName = await session.getName()
     } catch {
       // session may not have custom name
     }
 
-    const branch = await session.branch('main', BACKGROUND_CONTEXT)
-    const entries = (await branch?.findEntries({ order: 'oldestFirst' }, BACKGROUND_CONTEXT)) ?? []
+    const branch = await session.branch(AGENT_LANE_NAME)
+    const entries = (await branch?.findEntries({ order: 'oldestFirst' })) ?? []
     const messages = foldEntriesToMessages(entries)
 
     let title = customName
@@ -322,19 +380,18 @@ export class AgentConversationStore {
     }
 
     const lastMsgTime = messages.length > 0 ? messages[messages.length - 1].createdAt : 0
-    const updatedAt = Math.max(meta.modifiedAt || 0, meta.createdAt || 0, lastMsgTime)
+    const updatedAt = Math.max(metadata.modifiedAt || 0, metadata.createdAt || 0, lastMsgTime)
 
     let thinkingLevel: AssistantThinkingLevel | null = null
     let modelId: string | null = null
     let storedAssistantType: AssistantType | undefined
     try {
       // 1. 优先读取 Vela 原生写入的权威配置快照（包含确切的 ModelProfile.id 与 thinkingLevel）
-      const velaConfig = await session.getValue(VELA_SESSION_CONFIG, BACKGROUND_CONTEXT)
-      const velaVal = velaConfig?.value as {
+      const velaVal = (await session.getValue<{
         modelId?: string
         thinkingLevel?: string
         assistantType?: string
-      } | undefined
+      }>(VELA_SESSION_CONFIG))?.value
 
       if (typeof velaVal?.modelId === 'string' && velaVal.modelId) {
         modelId = velaVal.modelId
@@ -348,11 +405,10 @@ export class AgentConversationStore {
 
       // 2. 兼容老会话（未写入 VELA_SESSION_CONFIG 时，从 laneConfig 兼容提取）
       if (!modelId || !thinkingLevel) {
-        const configEntry = await session.getValue(laneConfig(AGENT_LANE_NAME), BACKGROUND_CONTEXT)
-        const val = configEntry?.value as {
+        const val = (await session.getValue<{
           thinkingLevel?: string
           model?: { modelId?: string; provider?: string }
-        } | undefined
+        }>(laneConfig(AGENT_LANE_NAME)))?.value
         if (!thinkingLevel && val?.thinkingLevel && isAssistantThinkingLevel(val.thinkingLevel)) {
           thinkingLevel = val.thinkingLevel
         }
@@ -369,13 +425,13 @@ export class AgentConversationStore {
       // session may not have config yet
     }
 
-    const assistantType = storedAssistantType ?? assistantTypeFromConversationId(meta.id)
+    const assistantType = storedAssistantType ?? assistantTypeFromConversationId(metadata.id)
 
     return {
-      id: meta.id,
+      id: metadata.id,
       title,
       messages,
-      createdAt: meta.createdAt || Date.now(),
+      createdAt: metadata.createdAt || Date.now(),
       updatedAt,
       mode: 'planning',
       modelId,
@@ -384,27 +440,30 @@ export class AgentConversationStore {
     }
   }
 
-  private async sessionFor(
-    conversationId: string,
-    create: boolean,
-  ): Promise<Session<JsonlSessionMetadata> | null> {
-    if (this.closed) return null
-    const cached = this.opened.get(conversationId)
-    if (cached) return cached
+  private async openUncached(conversationId: string, create: boolean): Promise<PiSession | null> {
     try {
-      const metadata = await this.metadataFor(conversationId)
-      if (metadata) {
-        const session = await this.repo.open(metadata, BACKGROUND_CONTEXT)
+      let info = this.index.get(conversationId)
+      if (!info) {
+        await this.refreshIndex()
+        info = this.index.get(conversationId)
+      }
+      if (info) {
+        const session = await PiSession.openFile(info.filePath, { fallbackCwd: this.cwd })
         this.opened.set(conversationId, session)
         return session
       }
       if (!create) return null
-      const session = await this.repo.create(
-        { id: conversationId, cwd: this.cwd },
-        BACKGROUND_CONTEXT,
-      )
+      const filePath = path.join(this.sessionsRoot, `${safeFileId(conversationId)}.jsonl`)
+      const session = await PiSession.createFile({ filePath, id: conversationId, cwd: this.cwd })
       this.opened.set(conversationId, session)
-      this.known.set(conversationId, session.metadata)
+      this.index.set(conversationId, {
+        id: conversationId,
+        format: session.format,
+        createdAt: session.metadata.createdAt,
+        modifiedAt: session.metadata.modifiedAt ?? session.metadata.createdAt,
+        ...(session.metadata.cwd !== undefined ? { cwd: session.metadata.cwd } : {}),
+        filePath,
+      })
       return session
     } catch (error) {
       logFailure('Agent', 'failed to open conversation session', error, { conversationId })
@@ -412,12 +471,34 @@ export class AgentConversationStore {
     }
   }
 
-  private async metadataFor(conversationId: string): Promise<JsonlSessionMetadata | undefined> {
-    if (!this.scanned) {
-      const list = await this.repo.list({ cwd: this.cwd }, BACKGROUND_CONTEXT)
-      for (const metadata of list) this.known.set(metadata.id, metadata)
-      this.scanned = true
+  /**
+   * 重建磁盘索引：只看每个 `.jsonl` 的 header 与 stat，不解析整份日志。
+   * 同一 id 同时存在扁平新文件与旧嵌套文件时，优先扁平新文件，其次更新的文件。
+   */
+  private async refreshIndex(): Promise<void> {
+    const files = await listPiSessionFiles(this.sessionsRoot)
+    const next = new Map<string, SessionFileInfo>()
+    for (const filePath of files) {
+      try {
+        const header = await readPiSessionFileHeader(filePath)
+        if (!header) continue
+        const candidate: SessionFileInfo = { ...header, filePath }
+        const existing = next.get(header.id)
+        if (!existing || this.preferIndexCandidate(candidate, existing)) {
+          next.set(header.id, candidate)
+        }
+      } catch (error) {
+        logFailure('Agent', 'failed to read conversation session header', error, { filePath })
+      }
     }
-    return this.known.get(conversationId)
+    this.index = next
+  }
+
+  private preferIndexCandidate(candidate: SessionFileInfo, existing: SessionFileInfo): boolean {
+    const flatRoot = path.resolve(this.sessionsRoot)
+    const candidateIsFlat = path.dirname(path.resolve(candidate.filePath)) === flatRoot
+    const existingIsFlat = path.dirname(path.resolve(existing.filePath)) === flatRoot
+    if (candidateIsFlat !== existingIsFlat) return candidateIsFlat
+    return candidate.modifiedAt > existing.modifiedAt
   }
 }
