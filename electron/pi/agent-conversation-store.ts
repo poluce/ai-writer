@@ -245,8 +245,8 @@ export function foldEntriesToMessages(entries: readonly PiSessionEntry[]): Persi
     }
   }
 
-  // 严格按时间升序返回（最早在 index 0，最新在最末尾）
-  foldedMessages.sort((a, b) => a.createdAt - b.createdAt)
+  // 折叠顺序即初始排序（seq 优先，其次时间戳）：durable 条目的提交顺序是权威顺序，
+  // 消息自带的 timestamp 可能因提供方时钟/测试桩略早于实际落盘时刻，不能再按 createdAt 重排。
   return foldedMessages
 }
 
