@@ -127,6 +127,7 @@ export interface AgentSessionOptions {
 interface PendingConfirmation {
   resolve: (confirmed: boolean) => void
   call: PiToolCallInfo
+  cleanup?: () => void
 }
 
 function extractAssistantText(message: unknown): string {
@@ -327,7 +328,10 @@ export class AgentSession {
       tools: this.buildToolRegistrations(),
       hooks: [
         hook(ToolTask, {
-          beforeTool: async (call) => this.beforeTool(call),
+          beforeTool: async (call, api) => this.beforeTool(
+            call,
+            (api as { signal?: AbortSignal } | undefined)?.signal,
+          ),
           afterTool: async (call, result) => this.afterTool(call, result),
         }),
         hook(GenerationTask, {
@@ -414,7 +418,10 @@ export class AgentSession {
     recordAgentCall(this.modelIdentity, message.usage, startedAt, true)
   }
 
-  private async beforeTool(call: ToolHookCall): Promise<{ block?: string } | undefined> {
+  private async beforeTool(
+    call: ToolHookCall,
+    signal?: AbortSignal,
+  ): Promise<{ block?: string } | undefined> {
     const args = (call.arguments ?? {}) as Record<string, unknown>
     const existing = this.toolCalls.get(call.id)
     const card: PiToolCallInfo = existing ?? {
@@ -433,7 +440,23 @@ export class AgentSession {
     if (!this.isConfirmationRequired(call.name, args)) return undefined
     card.status = 'waiting_confirm'
     const confirmation = new Promise<boolean>((resolve) => {
-      this.pendingConfirmations.set(call.id, { resolve, call: card })
+      const pending: PendingConfirmation = { resolve, call: card }
+      const cancel = () => {
+        if (this.pendingConfirmations.get(call.id) !== pending) return
+        this.pendingConfirmations.delete(call.id)
+        pending.cleanup?.()
+        card.status = 'failed'
+        card.error = this.language === 'en-US' ? 'Cancelled' : '已取消'
+        this.emit({ type: 'tool_call_status', call: { ...card } })
+        resolve(false)
+      }
+      pending.cleanup = () => signal?.removeEventListener('abort', cancel)
+      this.pendingConfirmations.set(call.id, pending)
+      if (signal?.aborted) {
+        queueMicrotask(cancel)
+      } else {
+        signal?.addEventListener('abort', cancel, { once: true })
+      }
     })
     this.emit({ type: 'tool_call_confirm', call: { ...card } })
     this.announcedToolCalls.add(call.id)
@@ -798,6 +821,7 @@ export class AgentSession {
     const pending = this.pendingConfirmations.get(toolCallId)
     if (!pending) return
     this.pendingConfirmations.delete(toolCallId)
+    pending.cleanup?.()
     pending.call.status = confirmed ? 'running' : 'failed'
     if (!confirmed) pending.call.error = this.confirmationRejectedReason()
     this.emit({ type: 'tool_call_status', call: { ...pending.call } })
@@ -805,39 +829,35 @@ export class AgentSession {
   }
 
   abort(): void {
-    const pendingList = [...this.pendingConfirmations.values()]
-    this.pendingConfirmations.clear()
-    // Mark the durable tasks as aborted first; the hook then returns a block and
-    // the run settles `unanswered` with reason `aborted` instead of continuing.
+    // Mark the durable tasks as aborted. A tool parked in `beforeTool` waits on
+    // that task's abort signal and releases itself only after the abort is
+    // committed, so the run settles `unanswered` instead of continuing.
     const abortPromise = this.conversation
       ? this.conversation.abort(BACKGROUND_CONTEXT)
       : Promise.resolve()
-    const releasePending = () => {
-      for (const pending of pendingList) {
+    void abortPromise.catch((error) => {
+      logFailure('Agent', 'failed to abort durable conversation', error, {
+        conversationId: this.conversationId,
+      })
+      // Abort admission failed: never leave a confirmation prompt parked forever.
+      for (const pending of [...this.pendingConfirmations.values()]) {
+        pending.cleanup?.()
         pending.call.status = 'failed'
         pending.call.error = this.language === 'en-US' ? 'Cancelled' : '已取消'
         this.emit({ type: 'tool_call_status', call: { ...pending.call } })
         pending.resolve(false)
       }
-    }
-    if (pendingList.length === 0) {
-      releasePending()
-    } else {
-      // Give the abort commit a chance to mark the running task before the
-      // parked tool hook is released.
-      setTimeout(releasePending, 20)
-    }
-    void abortPromise.catch((error) => {
-      logFailure('Agent', 'failed to abort durable conversation', error, {
-        conversationId: this.conversationId,
-      })
+      this.pendingConfirmations.clear()
     })
   }
 
   async close(): Promise<boolean> {
     if (this.closed) return true
     this.closed = true
-    for (const pending of this.pendingConfirmations.values()) pending.resolve(false)
+    for (const pending of this.pendingConfirmations.values()) {
+      pending.cleanup?.()
+      pending.resolve(false)
+    }
     this.pendingConfirmations.clear()
     try {
       if (this.watchStopped) await this.watchStopped()

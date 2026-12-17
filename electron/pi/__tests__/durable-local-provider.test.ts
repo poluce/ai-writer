@@ -42,6 +42,8 @@ interface ProviderRequest {
 interface SseReply {
   kind: 'sse'
   chunks: unknown[]
+  /** Hold the open HTTP stream after the first chunk (for abort tests). */
+  afterFirstChunk?: Promise<void>
 }
 
 interface JsonReply {
@@ -178,8 +180,14 @@ async function startLocalProvider(): Promise<LocalOpenAiProvider> {
         'Cache-Control': 'no-cache',
         Connection: 'keep-alive',
       })
-      for (const chunk of reply.chunks) response.write(`data: ${JSON.stringify(chunk)}\n\n`)
-      response.end('data: [DONE]\n\n')
+      void (async () => {
+        for (let index = 0; index < reply.chunks.length; index += 1) {
+          if (response.destroyed) return
+          response.write(`data: ${JSON.stringify(reply.chunks[index])}\n\n`)
+          if (index === 0 && reply.afterFirstChunk) await reply.afterFirstChunk
+        }
+        if (!response.destroyed) response.end('data: [DONE]\n\n')
+      })()
     })
   })
   await new Promise<void>((resolve, reject) => {
@@ -363,5 +371,52 @@ describe('AgentSession over the real pi-ai HTTP provider stack', () => {
     expect(String(logCall.mock.calls[0][0].errorMessage)).toContain('mock provider rejected the request')
     logCall.mockRestore()
     await store.close()
+  }, 30000)
+
+  it('aborts a live HTTP stream and settles the prompt as stopped without a done event', async () => {
+    const provider = await startLocalProvider()
+    const projectPath = temporaryProject()
+    let releaseStream: () => void = () => {}
+    const hold = new Promise<void>((resolve) => { releaseStream = resolve })
+    const reply = textReply('这是一段缓慢的流式回答。', { prompt: 80, completion: 9 })
+    reply.afterFirstChunk = hold
+    provider.replies.push(reply)
+    const { models, model } = createPiModels(profileFor(provider))
+    const store = AgentConversationStore.forProject(projectPath)
+    const durable = await store.open('conv-local-abort', { create: true })
+    const events: PiAgentEvent[] = []
+    let deltaSeen: () => void = () => {}
+    const firstDelta = new Promise<void>((resolve) => { deltaSeen = resolve })
+    const session = await AgentSession.create({
+      models,
+      model,
+      modelIdentity: { modelId: 'profile-local-mock', modelName: 'mock-chat-model' },
+      systemPrompt: 'You are a real HTTP mock assistant.',
+      tools: [],
+      language: 'zh-CN',
+      emit: (event) => {
+        events.push(event)
+        if (event.type === 'text_delta') deltaSeen()
+      },
+      session: durable!,
+      conversationId: 'conv-local-abort',
+    })
+    let promptSettled = false
+    try {
+      const pending = session.prompt('请慢慢回答').then(() => { promptSettled = true })
+      await firstDelta
+      expect(events.some(event => event.type === 'text_delta')).toBe(true)
+      session.abort()
+      await pending
+      expect(promptSettled).toBe(true)
+      const errorEvent = events.find(event => event.type === 'error')
+      expect(errorEvent?.type).toBe('error')
+      if (errorEvent?.type === 'error') expect(errorEvent.message).toBe('生成已中断')
+      expect(events.some(event => event.type === 'done')).toBe(false)
+    } finally {
+      releaseStream()
+      await session.close()
+      await store.close()
+    }
   }, 30000)
 })
