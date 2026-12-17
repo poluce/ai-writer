@@ -1,10 +1,5 @@
 import { createHash } from 'node:crypto'
 import { getProjectDb } from '../database'
-import {
-  parseImportRunChapterBatchCheckpointId,
-  IMPORT_RUN_BLUEPRINT_BATCH_SIZE,
-  IMPORT_RUN_KNOWLEDGE_BATCH_SIZE,
-} from '../../src/shared/import-run'
 import type {
   ImportPurpose,
   ImportRunChapterInput,
@@ -117,7 +112,7 @@ export const MAX_DISPLAY_SOURCES = MAX_IMPORT_SOURCE_FILES
 export const AUTHOR_CHAPTER_CHECKPOINT = /^chapter:([1-9]\d*)$/u
 
 export const IMPORT_RUN_STAGE_VALUES = new Set<ImportRunStage>([
-  'parsing', 'prepared', 'knowledge', 'global', 'style', 'blueprints',
+  'parsing', 'prepared',
   'author-commit', 'author-publish', 'author-postprocess',
   'refresh', 'completed',
 ])
@@ -159,16 +154,7 @@ export function unfinishedSourceDisplay(runId: string): ImportSourceDisplayMetad
 
 export function completedChaptersForStage(row: ImportRunRow): number {
   if (row.stage === 'prepared') return 0
-  if (row.stage === 'knowledge') return completedCheckpointChapters(row, 'knowledge')
   return row.total_chapters
-}
-
-export function completedCheckpointChapters(row: ImportRunRow, stage: 'knowledge' | 'blueprints'): number {
-  const covered = new Set<number>()
-  for (const batchId of completedBatches(row)[stage] ?? []) {
-    for (const chapterNumber of checkpointChapterNumbers(row, stage, batchId)) covered.add(chapterNumber)
-  }
-  return covered.size
 }
 
 export function persistedProgress(row: ImportRunRow): {
@@ -187,7 +173,7 @@ export function persistedProgress(row: ImportRunRow): {
     }
   }
   const completedChapters = completedChaptersForStage(row)
-  if (row.stage === 'knowledge' || row.stage === 'prepared') {
+  if (row.stage === 'prepared') {
     return {
       ...sources,
       completedChapters,
@@ -195,15 +181,7 @@ export function persistedProgress(row: ImportRunRow): {
       progressTotal: row.total_chapters,
     }
   }
-  if (row.stage === 'blueprints') {
-    return {
-      ...sources,
-      completedChapters,
-      progressCompleted: completedCheckpointChapters(row, 'blueprints'),
-      progressTotal: row.total_chapters,
-    }
-  }
-  if (row.stage === 'global' || row.stage === 'style' || row.stage === 'refresh') {
+  if (row.stage === 'refresh') {
     return {
       ...sources,
       completedChapters,
@@ -336,80 +314,6 @@ export function chapterRowsForRange(
   `).all(runId, startChapter, endChapter) as ImportRunCheckpointChapterRow[]
 }
 
-export function checkpointRange(batchId: string): { startChapter: number; endChapter: number } {
-  const parsed = parseImportRunChapterBatchCheckpointId(batchId)
-  if (!parsed) throw new Error('导入批次 ID 无效')
-  return parsed
-}
-
-export function checkpointChapterNumbers(row: ImportRunRow, stage: 'knowledge' | 'blueprints', batchId: string): number[] {
-  if (stage === 'knowledge') {
-    const parsed = parseImportRunChapterBatchCheckpointId(batchId)
-    if (!parsed || parsed.contentFingerprintPrefixes.length > IMPORT_RUN_KNOWLEDGE_BATCH_SIZE) {
-      throw new Error('导入批次 ID 无效')
-    }
-    const chapters = chapterRowsForRange(row.id, parsed.startChapter, parsed.endChapter)
-    if (
-      chapters.length !== parsed.contentFingerprintPrefixes.length
-      || chapters.some((chapter, index) => (
-        chapter.chapter_number !== parsed.startChapter + index
-        || !chapter.content_fingerprint.startsWith(parsed.contentFingerprintPrefixes[index]!)
-      ))
-    ) throw new Error('导入批次 ID 无效')
-    const receipts = db().prepare(`
-      SELECT chapter_number, purpose, source_id, source_chapter_number,
-             content_fingerprint, document_id, state
-      FROM import_run_knowledge_receipts
-      WHERE run_id = ? AND chapter_number BETWEEN ? AND ?
-      ORDER BY chapter_number ASC
-    `).all(row.id, parsed.startChapter, parsed.endChapter) as Array<{
-      chapter_number: number
-      purpose: string
-      source_id: string
-      source_chapter_number: number
-      content_fingerprint: string
-      document_id: string
-      state: string
-    }>
-    const affiliations = db().prepare(`
-      SELECT chapter_number, source_id, source_chapter_number, content_fingerprint
-      FROM import_run_chapters
-      WHERE run_id = ? AND chapter_number BETWEEN ? AND ?
-      ORDER BY chapter_number ASC
-    `).all(row.id, parsed.startChapter, parsed.endChapter) as Array<{
-      chapter_number: number
-      source_id: string
-      source_chapter_number: number
-      content_fingerprint: string
-    }>
-    if (receipts.length !== affiliations.length || receipts.some((receipt, index) => {
-      const affiliation = affiliations[index]!
-      return receipt.chapter_number !== affiliation.chapter_number
-        || receipt.purpose !== row.purpose
-        || receipt.source_id !== affiliation.source_id
-        || receipt.source_chapter_number !== affiliation.source_chapter_number
-        || receipt.content_fingerprint !== affiliation.content_fingerprint
-        || !SHA256.test(receipt.document_id)
-        || receipt.state !== 'committed'
-    })) throw new Error('参照知识 receipt 未完成或与冻结章节不匹配')
-    return chapters.map(chapter => chapter.chapter_number)
-  }
-
-  const parsed = parseImportRunChapterBatchCheckpointId(batchId)
-  if (!parsed || parsed.contentFingerprintPrefixes.length > IMPORT_RUN_BLUEPRINT_BATCH_SIZE) {
-    throw new Error('导入批次 ID 无效')
-  }
-  const chapters = chapterRowsForRange(row.id, parsed.startChapter, parsed.endChapter)
-  if (
-    chapters.length !== parsed.contentFingerprintPrefixes.length
-    || chapters.some((chapter, index) => (
-      chapter.chapter_number !== parsed.startChapter + index
-      || !chapter.content_fingerprint.startsWith(parsed.contentFingerprintPrefixes[index]!)
-    ))
-  ) throw new Error('导入批次 ID 无效')
-  return chapters.map(chapter => chapter.chapter_number)
-}
-
 export function authorCheckpointChapterNumber(row: ImportRunRow, batchId: string): number {
   const match = AUTHOR_CHAPTER_CHECKPOINT.exec(batchId)
   const chapterNumber = match ? Number(match[1]) : 0
@@ -429,14 +333,11 @@ export function assertCheckpointCanApply(
 ): void {
   if (row.status !== 'running' || row.stage !== stage) throw new Error('导入批次与当前阶段不匹配')
   if (stage === 'parsing' || stage === 'prepared' || stage === 'completed') throw new Error('导入批次 ID 无效')
-  const receiptStage = stage === 'global'
-    || stage === 'style'
-    || stage === 'blueprints'
-    || stage === 'author-commit'
+  const receiptStage = stage === 'author-commit'
   if ((receiptStage && source !== 'receipt') || (!receiptStage && source !== 'direct')) {
     throw new Error(receiptStage ? '该导入阶段必须通过 receipt 提交' : '该导入阶段不接受 receipt 提交')
   }
-  if (stage === 'global' || stage === 'style' || stage === 'author-commit' || stage === 'refresh') {
+  if (stage === 'author-commit' || stage === 'refresh') {
     if (batchId !== 'done') throw new Error('导入批次 ID 无效')
     return
   }
@@ -450,22 +351,12 @@ export function assertCheckpointCanApply(
     ))) throw new Error('原稿导入批次与已完成 checkpoint 重叠')
     return
   }
-  if (stage !== 'knowledge' && stage !== 'blueprints') throw new Error('导入批次 ID 无效')
-  checkpointChapterNumbers(row, stage, batchId)
-  const range = checkpointRange(batchId)
-  const existing = completedBatches(row)[stage] ?? []
-  for (const existingBatchId of existing) {
-    if (existingBatchId === batchId) continue
-    const existingRange = checkpointRange(existingBatchId)
-    if (range.startChapter <= existingRange.endChapter && existingRange.startChapter <= range.endChapter) {
-      throw new Error('导入批次与已完成 checkpoint 重叠')
-    }
-  }
+  throw new Error('导入批次 ID 无效')
 }
 
 export function assertStageCheckpointComplete(row: ImportRunRow, stage: ImportRunStage): void {
   const batches = completedBatches(row)[stage] ?? []
-  if (stage === 'global' || stage === 'style' || stage === 'author-commit' || stage === 'refresh') {
+  if (stage === 'author-commit' || stage === 'refresh') {
     if (batches.length !== 1 || batches[0] !== 'done') throw new Error('导入阶段 checkpoint 未完成')
     return
   }
@@ -478,20 +369,7 @@ export function assertStageCheckpointComplete(row: ImportRunRow, stage: ImportRu
     ) throw new Error('原稿导入阶段 checkpoint 未完成')
     return
   }
-  if (stage !== 'knowledge' && stage !== 'blueprints') throw new Error('导入阶段 checkpoint 未完成')
-
-  const allChapters = chapterRowsForRange(row.id, 1, Number.MAX_SAFE_INTEGER)
-  const covered = new Set<number>()
-  for (const batchId of batches) {
-    for (const chapterNumber of checkpointChapterNumbers(row, stage, batchId)) {
-      if (covered.has(chapterNumber)) throw new Error('导入阶段 checkpoint 重叠')
-      covered.add(chapterNumber)
-    }
-  }
-  if (
-    covered.size !== allChapters.length
-    || allChapters.some(chapter => !covered.has(chapter.chapter_number))
-  ) throw new Error('导入阶段 checkpoint 未完成')
+  throw new Error('导入阶段 checkpoint 未完成')
 }
 
 export function assertExecution(runId: string, execution: ImportRunExecutionLease, now = Date.now()): ImportRunRow {
@@ -537,7 +415,9 @@ export function applyBatchCheckpoint(
 
 export function getRun(runId: string): ImportRunSnapshot | null {
     const row = readRunRow(runId)
-    return row ? rowToSnapshot(row) : null
+    // Retired reference-import rows stay readable in the database for history,
+    // but the active import API only exposes author-manuscript runs.
+    return row && row.purpose === 'author-manuscript' ? rowToSnapshot(row) : null
   }
 
 export type ImportRunDeleteErrorCode = 'IMPORT_RUN_NOT_FOUND' | 'IMPORT_RUN_RUNNING'
@@ -583,6 +463,7 @@ export function listRecent(limit = 20): ImportRunSnapshot[] {
   const bounded = Math.max(1, Math.min(100, Math.floor(limit)))
   const rows = db().prepare(`
     SELECT * FROM import_runs
+    WHERE purpose = 'author-manuscript'
     ORDER BY updated_at DESC, rowid DESC
     LIMIT ?
   `).all(bounded) as ImportRunRow[]
@@ -592,7 +473,8 @@ export function listRecent(limit = 20): ImportRunSnapshot[] {
 export function listResumable(): ImportRunSnapshot[] {
     const rows = db().prepare(`
       SELECT * FROM import_runs
-      WHERE resumable = 1 AND status IN ('ready', 'running', 'failed', 'cancelled')
+      WHERE purpose = 'author-manuscript'
+        AND resumable = 1 AND status IN ('ready', 'running', 'failed', 'cancelled')
       ORDER BY updated_at DESC, rowid DESC
     `).all() as ImportRunRow[]
     return rows.map(rowToSnapshot)

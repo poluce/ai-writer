@@ -16,22 +16,15 @@ import {
 
 export const DEFAULT_EXECUTION_LEASE_MS = 15 * 60_000
 
-export const REFERENCE_NEXT_STAGE: Readonly<Partial<Record<ImportRunStage, ImportRunStage>>> = {
-  prepared: 'knowledge',
-  knowledge: 'global',
-  global: 'style',
-  style: 'blueprints',
-  blueprints: 'refresh',
-}
 export const AUTHOR_NEXT_STAGE: Readonly<Partial<Record<ImportRunStage, ImportRunStage>>> = {
   'author-commit': 'author-publish',
   'author-publish': 'author-postprocess',
   'author-postprocess': 'refresh',
 }
 
-export function nextStageForRun(row: ImportRunRow, stage: ImportRunStage): ImportRunStage | undefined {
-  if (row.purpose === 'author-manuscript') return AUTHOR_NEXT_STAGE[stage]
-  return REFERENCE_NEXT_STAGE[stage]
+function nextStageForRun(row: ImportRunRow, stage: ImportRunStage): ImportRunStage | undefined {
+  if (row.purpose !== 'author-manuscript') return undefined
+  return AUTHOR_NEXT_STAGE[stage]
 }
 
 export function startOrResume(
@@ -49,8 +42,9 @@ export function startOrResume(
           ? row.last_error
           : '导入运行当前不可启动')
       }
-      if (row.stage === 'parsing') {
-        throw new Error('导入解析尚未完成，请重新选择并授权未完成来源')
+      if (row.purpose !== 'author-manuscript') throw new Error('旧版参照导入已停用，无法继续')
+      if (row.stage === 'parsing' || row.stage === 'prepared') {
+        throw new Error('旧版解析阶段导入已停用，请重新选择作者原稿')
       }
       const activeProjectRun = db().prepare(`
         SELECT id FROM import_runs
@@ -66,8 +60,7 @@ export function startOrResume(
       const expiresAt = now + leaseMs
       db().prepare(`
         UPDATE import_runs
-        SET stage = CASE WHEN stage = 'prepared' THEN 'knowledge' ELSE stage END,
-            status = 'running', resumable = 1, cancel_requested = 0,
+        SET status = 'running', resumable = 1, cancel_requested = 0,
             last_error = '', execution_owner = ?, execution_epoch = ?, lease_expires_at = ?,
             updated_at = datetime('now')
         WHERE id = ?
@@ -85,92 +78,6 @@ export function renewExecution(runId: string, execution: ImportRunExecutionLease
     db().prepare(`UPDATE import_runs SET lease_expires_at = ?, updated_at = datetime('now') WHERE id = ?`)
       .run(expiresAt, runId)
     return { ...execution, expiresAt }
-  }
-
-export function restart(runId: string, nextRunId: string, now = Date.now()): ImportRunSnapshot {
-    const normalizedNextId = nextRunId.trim()
-    if (!normalizedNextId || normalizedNextId.length > 160) throw new Error('新导入运行 ID 无效')
-    return db().transaction(() => {
-      const source = readRunRow(runId)
-      const restartable = source?.status === 'failed'
-        || source?.status === 'cancelled'
-        || (source?.status === 'running' && source.lease_expires_at <= now)
-      if (!source || !restartable || source.resumable !== 1) {
-        throw new Error('导入运行当前不可重新开始')
-      }
-      if (source.purpose === 'author-manuscript') {
-        throw new Error('作者原稿导入不能重新开始；请继续原运行以完成发布和后处理')
-      }
-      if (readRunRow(normalizedNextId)) throw new Error('新导入运行 ID 已存在')
-      const fenced = db().prepare(`
-        UPDATE import_runs
-        SET resumable = 0, cancel_requested = 0, last_error = 'Restarted by user',
-            execution_owner = '', execution_epoch = execution_epoch + 1, lease_expires_at = 0,
-            updated_at = datetime('now')
-        WHERE id = ? AND execution_epoch = ?
-      `).run(runId, source.execution_epoch)
-      if (fenced.changes !== 1) throw new Error('导入运行重新开始时已被其他执行器接管')
-      const restartStage = source.stage
-      const restartingParsing = restartStage === 'parsing'
-      db().prepare(`
-        INSERT INTO import_runs (
-          id, purpose, root_run_id, effect_namespace, source_fingerprint, manifest_fingerprint,
-          authority_fingerprint, legacy_source_fingerprint, source_display_json, locale,
-          stage, status, total_chapters, total_content_size, completed_chapters, base_run_id
-          , manifest_chapter_count, manifest_content_size, manifest_word_count
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ready', ?, ?, 0, ?, ?, ?, ?)
-      `).run(
-        normalizedNextId,
-        source.purpose,
-        source.root_run_id,
-        `import:${source.purpose}:${normalizedNextId}`,
-        source.source_fingerprint,
-        restartingParsing ? '0'.repeat(64) : source.manifest_fingerprint,
-        source.authority_fingerprint,
-        source.legacy_source_fingerprint,
-        source.source_display_json,
-        source.locale,
-        restartStage,
-        restartingParsing ? 0 : source.total_chapters,
-        restartingParsing ? 0 : source.total_content_size,
-        restartingParsing ? null : source.base_run_id,
-        restartingParsing ? 0 : source.manifest_chapter_count,
-        restartingParsing ? 0 : source.manifest_content_size,
-        restartingParsing ? 0 : source.manifest_word_count,
-      )
-      if (restartingParsing) {
-        db().prepare(`
-          INSERT INTO import_run_sources (
-            run_id, source_index, source_id, source_fingerprint, legacy_source_fingerprint, display_json, status,
-            manifest_fingerprint, chapter_count, content_size, word_count, last_error
-          )
-          SELECT ?, source_index, source_id, source_fingerprint, legacy_source_fingerprint, display_json,
-                 'pending', '', 0, 0, 0,
-                 ''
-          FROM import_run_sources WHERE run_id = ? ORDER BY source_index
-        `).run(normalizedNextId, runId)
-      } else {
-        db().prepare(`
-          INSERT INTO import_run_sources (
-            run_id, source_index, source_id, source_fingerprint, legacy_source_fingerprint, display_json, status,
-            manifest_fingerprint, chapter_count, content_size, word_count, last_error
-          )
-          SELECT ?, source_index, source_id, source_fingerprint, legacy_source_fingerprint, display_json, status,
-                 manifest_fingerprint, chapter_count, content_size, word_count, last_error
-          FROM import_run_sources WHERE run_id = ? ORDER BY source_index
-        `).run(normalizedNextId, runId)
-        db().prepare(`
-          INSERT INTO import_run_chapters (
-            run_id, chapter_number, source_id, source_chapter_number,
-            title, content_fingerprint, content_size, content_snapshot
-          )
-          SELECT ?, chapter_number, source_id, source_chapter_number,
-                 title, content_fingerprint, content_size, content_snapshot
-          FROM import_run_chapters WHERE run_id = ? ORDER BY chapter_number
-        `).run(normalizedNextId, runId)
-      }
-      return getRun(normalizedNextId)!
-    })()
   }
 
 export function requestCancel(runId: string, execution: ImportRunExecutionLease): ImportRunSnapshot {
@@ -219,7 +126,7 @@ export function advanceStage(runId: string, completedStage: ImportRunStage, next
       }
       if (nextStageForRun(row, completedStage) !== nextStage) throw new Error('导入下一阶段转换无效')
       assertStageCheckpointComplete(row, completedStage)
-      const completedChapters = completedStage === 'blueprints' || completedStage === 'author-postprocess'
+      const completedChapters = completedStage === 'author-postprocess'
         ? row.total_chapters
         : row.completed_chapters
       const result = db().prepare(`

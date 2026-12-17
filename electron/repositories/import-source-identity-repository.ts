@@ -84,7 +84,7 @@ export class ImportSourceIdentityRepository {
     purpose: ImportPurpose,
     applicationSecret: Buffer,
   ): EncodedImportSourceIdentity[] {
-    if (purpose !== 'reference' && purpose !== 'author-manuscript') throw new Error('导入用途无效')
+    if (purpose !== 'author-manuscript') throw new Error('导入用途无效')
     if (!Array.isArray(sources) || sources.length === 0 || sources.length > MAX_IMPORT_SOURCE_FILES) {
       throw new Error('导入来源身份无效')
     }
@@ -112,7 +112,7 @@ export class ImportSourceIdentityRepository {
     legacySourceFingerprints?: string[]
     legacyCollectionFingerprint?: string
   } {
-    if (purpose !== 'reference' && purpose !== 'author-manuscript') throw new Error('导入用途无效')
+    if (purpose !== 'author-manuscript') throw new Error('导入用途无效')
     if (!Array.isArray(sources) || sources.length === 0 || sources.length > MAX_IMPORT_SOURCE_FILES) {
       throw new Error('导入来源身份无效')
     }

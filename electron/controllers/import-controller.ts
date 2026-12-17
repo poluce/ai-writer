@@ -24,16 +24,14 @@ import {
 import type {
   ImportNovelFileSelectionRequest,
   ImportPurpose,
-  ImportRunChapterInput,
   ImportRunLocale,
   ImportSourceFileIdentity,
 } from '../../src/shared/import-run'
 import type { ProjectSessionContext } from '../../src/shared/ipc-channels'
 import { countDraftUnits } from '../../src/shared/draft-units'
-import { getCurrentProjectPath, getProjectDb } from '../database'
+import { getCurrentProjectPath } from '../database'
 import { projectAccess } from '../services/project-access'
 import { assertRequiredExpectedProjectPath } from '../utils/project-context'
-import { ImportRunRepository } from '../repositories/import-run-repository'
 import {
   EPUB_MAX_ARCHIVE_ENTRIES,
   EPUB_MAX_ENTRY_BYTES,
@@ -317,6 +315,7 @@ export function registerImportController(
   }
   // Selection, bounded reading, and inspection are one main-process operation.
   // The renderer receives only the final inspection token and safe display facts.
+  // Only author manuscripts are importable; the reference-import parsing path is retired.
   ipcMain.handle('dialog:select-novel-files', async (
     event,
     request?: ImportPurpose | ImportNovelFileSelectionRequest,
@@ -327,9 +326,10 @@ export function registerImportController(
       inspectionStore.revokeForWebContents(event.sender.id)
     })
     const structuredRequest = typeof request === 'object' && request !== null ? request : undefined
-    const purpose: ImportPurpose = typeof request === 'string' ? request : (structuredRequest?.purpose ?? 'reference')
+    const requestedPurpose = typeof request === 'string' ? request : structuredRequest?.purpose
+    const purpose: ImportPurpose = 'author-manuscript'
     let frozenProject: { rootPath: string; session: ProjectSessionContext } | undefined
-    let responseLocale = structuredRequest?.locale
+    const responseLocale = structuredRequest?.locale
     const assertFrozenProject = () => {
       if (!frozenProject) return
       const active = projectAccess.assertCurrentProjectContext(
@@ -339,7 +339,9 @@ export function registerImportController(
       assertRequiredExpectedProjectPath(active.rootPath, frozenProject.rootPath)
     }
     try {
-      if (purpose !== 'reference' && purpose !== 'author-manuscript') throw new Error('IMPORT_PURPOSE_INVALID')
+      if (requestedPurpose !== undefined && requestedPurpose !== 'author-manuscript') {
+        throw new Error('IMPORT_PURPOSE_INVALID')
+      }
       if (structuredRequest) {
         const active = projectAccess.assertCurrentProjectContext(projectSession, getCurrentProjectPath())
         assertRequiredExpectedProjectPath(active.rootPath, structuredRequest.expectedProjectPath)
@@ -349,9 +351,7 @@ export function registerImportController(
         }
       }
       const result = await dialog.showOpenDialog({
-        title: purpose === 'author-manuscript'
-          ? text('选择作者原稿文件', 'Choose author manuscript files')
-          : text('选择参考小说文件', 'Choose reference novel files'),
+        title: text('选择作者原稿文件', 'Choose author manuscript files'),
         filters: [
           { name: text('小说文件', 'Novel files'), extensions: ['txt', 'md', 'text', 'epub'] },
           { name: text('所有文件', 'All files'), extensions: ['*'] },
@@ -385,56 +385,17 @@ export function registerImportController(
         purpose,
         applicationSecret ?? loadApplicationImportSourceSecret(),
       )
-      const parsingContext = structuredRequest?.purpose === 'reference'
-        ? (() => {
-            assertFrozenProject()
-            const projectDb = getProjectDb()
-            if (!projectDb) throw new Error('项目数据库未打开')
-            return projectDb.transaction(() => {
-              const resolvedIdentity = ImportSourceIdentityRepository.resolveEncodedSources(
-                encodedIdentities,
-                structuredRequest.purpose,
-                applicationSecret ?? loadApplicationImportSourceSecret(),
-              )
-              const parsingRun = ImportRunRepository.beginParsing({
-                runId: structuredRequest.runId,
-                purpose: structuredRequest.purpose,
-                sourceFingerprint: resolvedIdentity.sourceFingerprint,
-                sourceIds: resolvedIdentity.sourceIds,
-                sourceFingerprints: resolvedIdentity.sourceFingerprints,
-                legacySourceFingerprints: resolvedIdentity.legacySourceFingerprints,
-                legacyCollectionFingerprint: resolvedIdentity.legacyCollectionFingerprint,
-                sourceDisplay: selected.map(source => ({
-                  displayName: source.displayName,
-                  mediaType: sourceMediaType(source.displayName),
-                  size: source.selectedSize,
-                })),
-                locale: structuredRequest.locale,
-              })
-              if (parsingRun.totalContentSize > limits.maxTotalBytes - selectedBytes) {
-                throw new Error('IMPORT_SOURCE_BYTES_EXCEEDED')
-              }
-              return { resolvedIdentity, parsingRun }
-            })()
-          })()
-        : undefined
-      const resolvedIdentity = parsingContext?.resolvedIdentity
-      const parsingRun = parsingContext?.parsingRun
-      // An ordinary selection may discover an unfinished run by source
-      // identity even when the renderer supplied a fresh run id and a changed
-      // UI locale. From this point onward, the durable run owns user-facing
-      // parsing copy as well as persisted failures.
-      responseLocale = parsingRun?.locale ?? responseLocale
 
-      let chapterCount = parsingRun?.completedChapters ?? 0
+      let chapterCount = 0
       const sources: Array<{
         locationAliasDigest: string
         fileAliasDigest?: string
+        legacyStableIdentity?: string
         displayName: string
         mediaType: string
         size: number
       }> = []
-      let consumedBytes = parsingRun?.totalContentSize ?? 0
+      let consumedBytes = 0
 
       const reserveSourceBytes = (content: string): number => {
         const contentBytes = Buffer.byteLength(content, 'utf8')
@@ -456,14 +417,9 @@ export function registerImportController(
       let emptySourceFound = false
       let titleOnlySourceFound = false
       for (let sourceIndex = 0; sourceIndex < selected.length; sourceIndex++) {
-        const source = selected[sourceIndex]
-        const encoded = encodedIdentities[sourceIndex]
-        const opaqueSourceId = resolvedIdentity?.sourceIds[sourceIndex]
+        const source = selected[sourceIndex]!
+        const encoded = encodedIdentities[sourceIndex]!
         assertFrozenProject()
-        if (parsingRun && opaqueSourceId
-          && ImportRunRepository.parsedSourceStatus(parsingRun.id, opaqueSourceId) === 'completed') {
-          continue
-        }
         let grantId = ''
         try {
           const grant = grantService.issueFile({
@@ -515,14 +471,6 @@ export function registerImportController(
             content = content.trim()
             if (!content) {
               emptySourceFound = true
-              if (parsingRun && opaqueSourceId) {
-                assertFrozenProject()
-                ImportRunRepository.failParsedSource(
-                  parsingRun.id,
-                  opaqueSourceId,
-                  importText(responseLocale, '所选来源文件为空', 'Selected source file is empty'),
-                )
-              }
               continue
             }
             parsed = hasChapterHeadings(content)
@@ -534,32 +482,19 @@ export function registerImportController(
                   wordCount: countDraftUnits(content),
                 }]
           }
+          if (parsed.length === 0) {
+            titleOnlySourceFound = true
+            continue
+          }
           sources.push({
             ...encoded,
             displayName: sourceFileName,
             mediaType: sourceMediaType(sourceFileName),
             size: contentBytes,
           })
-          if (parsed.length === 0) {
-            titleOnlySourceFound = true
-            if (parsingRun && opaqueSourceId) {
-              assertFrozenProject()
-              ImportRunRepository.failParsedSource(
-                parsingRun.id,
-                opaqueSourceId,
-                importText(
-                  responseLocale,
-                  '所选来源文件只有章节标题，没有可导入的正文',
-                  'The selected source file contains chapter headings but no body text',
-                ),
-              )
-            }
-            continue
-          }
           appendChapters(parsed)
           const usedLocalNumbers = new Set<number>()
           let nextLocalNumber = 1
-          const firstInspectedChapter = inspectedChapters.length
           for (const chapter of parsed) {
             let sourceChapterNumber = chapter.number
             if (!Number.isSafeInteger(sourceChapterNumber) || sourceChapterNumber < 1 || usedLocalNumbers.has(sourceChapterNumber)) {
@@ -569,42 +504,7 @@ export function registerImportController(
             usedLocalNumbers.add(sourceChapterNumber)
             inspectedChapters.push({ ...chapter, sourceIndex, sourceChapterNumber })
           }
-          if (parsingRun && opaqueSourceId) {
-            const sourceChapters: ImportRunChapterInput[] = parsed.map((chapter, index) => {
-              const persisted = inspectedChapters[firstInspectedChapter + index]
-              const sourceChapterNumber = persisted?.sourceChapterNumber ?? chapter.number
-              return {
-                number: sourceChapterNumber,
-                sourceChapterNumber,
-                title: chapter.title,
-                content: chapter.content,
-                contentFingerprint: sha256(chapter.content),
-                contentSize: Buffer.byteLength(chapter.content, 'utf8'),
-              }
-            })
-            assertFrozenProject()
-            ImportRunRepository.commitParsedSource(parsingRun.id, opaqueSourceId, sourceChapters)
-          }
           content = ''
-        } catch (error) {
-          let projectStillCurrent = false
-          try {
-            assertFrozenProject()
-            projectStillCurrent = true
-          } catch {
-            // A stale project session must not turn a read failure into a write
-            // against the newly active project's database.
-          }
-          if (projectStillCurrent && parsingRun && opaqueSourceId
-            && ImportRunRepository.parsedSourceStatus(parsingRun.id, opaqueSourceId) !== 'completed') {
-            assertFrozenProject()
-            ImportRunRepository.failParsedSource(
-              parsingRun.id,
-              opaqueSourceId,
-              importSelectionErrorMessage(error, responseLocale, limits),
-            )
-          }
-          throw error
         } finally {
           if (grantId) grantService.revoke(grantId)
         }
@@ -612,12 +512,12 @@ export function registerImportController(
 
       if (emptySourceFound) {
         const error = responseLocale === 'en-US'
-          ? 'One or more selected files are empty. Add novel text and choose the unfinished files again.'
+          ? 'One or more selected files are empty. Add novel text and choose the files again.'
           : responseLocale === 'zh-CN'
-            ? '一个或多个所选文件为空。请补充小说正文后，重新选择未完成的文件。'
+            ? '一个或多个所选文件为空。请补充小说正文后，重新选择文件。'
             : text(
-                '一个或多个所选文件为空。请补充小说正文后，重新选择未完成的文件。',
-                'One or more selected files are empty. Add novel text and choose the unfinished files again.',
+                '一个或多个所选文件为空。请补充小说正文后，重新选择文件。',
+                'One or more selected files are empty. Add novel text and choose the files again.',
               )
         return { success: false, error }
       }
@@ -627,33 +527,23 @@ export function registerImportController(
           success: false,
           error: importText(
             responseLocale,
-            '一个或多个所选文件只有章节标题，没有可导入的正文。请补充小说正文后，重新选择未完成的文件。',
-            'One or more selected files contain chapter headings but no body text. Add novel text and choose the unfinished files again.',
+            '一个或多个所选文件只有章节标题，没有可导入的正文。请补充小说正文后重新选择文件。',
+            'One or more selected files contain chapter headings but no body text. Add novel text and choose the files again.',
           ),
         }
       }
 
-      if (parsingRun) {
-        assertFrozenProject()
-        return { success: true, preparation: ImportRunRepository.finalizeParsing(parsingRun.id) }
-      }
-
-      // Preview numbers are renderer-only. Stable global numbers are assigned
-      // later from (opaque source id, source-local chapter number) in SQLite.
-      const numbered = inspectedChapters.map((ch, idx) => ({
+      const numbered = inspectedChapters.map(ch => ({
         ...ch,
-        number: purpose === 'author-manuscript' ? ch.number : idx + 1,
         contentFingerprint: sha256(ch.content),
         contentSize: Buffer.byteLength(ch.content, 'utf8'),
       }))
-      if (purpose === 'author-manuscript') {
-        const seen = new Set<number>()
-        for (const chapter of numbered) {
-          if (!Number.isSafeInteger(chapter.number) || chapter.number < 1 || seen.has(chapter.number)) {
-            throw new Error(`AUTHOR_MANUSCRIPT_DUPLICATE_CHAPTER:${chapter.number}`)
-          }
-          seen.add(chapter.number)
+      const seen = new Set<number>()
+      for (const chapter of numbered) {
+        if (!Number.isSafeInteger(chapter.number) || chapter.number < 1 || seen.has(chapter.number)) {
+          throw new Error(`AUTHOR_MANUSCRIPT_DUPLICATE_CHAPTER:${chapter.number}`)
         }
+        seen.add(chapter.number)
       }
 
       return {
