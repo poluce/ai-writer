@@ -36,7 +36,6 @@ const mocks = vi.hoisted(() => ({
   characterRosterCommit: vi.fn(),
   finalizedDraftImportCommit: vi.fn(),
   finalizedDraftImportPreview: vi.fn(),
-  importGlobalFactsCommit: vi.fn(),
   importInspectionPeek: vi.fn(),
   importInspectionConsume: vi.fn(),
   importSourceIdentityResolve: vi.fn(),
@@ -165,12 +164,6 @@ vi.mock('../../repositories/finalized-draft-import-repository', () => ({
   FinalizedDraftImportRepository: {
     commit: mocks.finalizedDraftImportCommit,
     preview: mocks.finalizedDraftImportPreview,
-  },
-}))
-
-vi.mock('../../repositories/import-global-facts-repository', () => ({
-  ImportGlobalFactsRepository: {
-    commit: mocks.importGlobalFactsCommit,
   },
 }))
 
@@ -461,30 +454,6 @@ describe('database controller project context guard', () => {
       receipt: { operationId: 'architecture-run-A', revision: 1 },
     })
     expect(mocks.characterRosterCommit).toHaveBeenCalledWith(request)
-  })
-
-  it('passes one global-facts import request through the guarded atomic seam', async () => {
-    const request = {
-      operationId: 'import-global-A',
-      expectedRosterRevision: 0,
-      core: { genre: '现实' },
-      characterEntries: [{ name: '阿Q' }],
-    }
-    mocks.importGlobalFactsCommit.mockReturnValueOnce({
-      operationId: request.operationId,
-      payloadHash: 'b'.repeat(64),
-      idempotent: false,
-      core: request.core,
-      roster: { snapshot: { status: 'ready', entries: request.characterEntries } },
-    })
-
-    await expect(handler('db:import-global-facts-commit')(
-      {},
-      request,
-      'C:/projects/A',
-    )).resolves.toMatchObject({ success: true, receipt: { operationId: 'import-global-A' } })
-    expect(mocks.importGlobalFactsCommit).toHaveBeenCalledOnce()
-    expect(mocks.importGlobalFactsCommit).toHaveBeenCalledWith(request)
   })
 
   it('completes blueprint sync from an operation id without accepting renderer evidence', async () => {

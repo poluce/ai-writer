@@ -25,8 +25,6 @@ import type { DraftAnnotation } from '../../src/shared/draft-annotation'
 import type { DraftSourceDependency } from '../../src/shared/draft-source-dependency'
 import { FinalizedDraftImportRepository } from '../repositories/finalized-draft-import-repository'
 import { FinalizationRepository } from '../repositories/finalization-repository'
-import { ImportGlobalFactsRepository } from '../repositories/import-global-facts-repository'
-import type { ImportGlobalFactsRequest } from '../../src/shared/import-global-facts'
 import { ImportRunRepository } from '../repositories/import-run-repository'
 import type {
   ImportRunExecutionLease,
@@ -67,7 +65,6 @@ const MUTATING_DATABASE_CHANNELS = new Set([
   'db:close',
   'db:project-core-update',
   'db:project-core-synopsis-commit',
-  'db:import-global-facts-commit',
   'db:project-clear-generated-data',
   'db:import-run-prepare-inspection',
   'db:import-run-start-resume',
@@ -180,15 +177,6 @@ export function registerDatabaseController() {
       return { success: false, error: '项目数据已变化，已拒绝覆盖情节大纲' }
     }
     return { success: true }
-  })
-
-  ipcMain.handle('db:import-global-facts-commit', async (
-    _event,
-    request: ImportGlobalFactsRequest,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, receipt: ImportGlobalFactsRepository.commit(request) }
   })
 
   ipcMain.handle('db:project-clear-generated-data', async (

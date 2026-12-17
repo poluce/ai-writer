@@ -574,9 +574,6 @@ import type {
 import type {
   AuthorManuscriptImportPreview,
   AuthoritativeChapterSequence} from './author-manuscript-import'
-import type {
-  ImportGlobalFactsReceipt,
-  ImportGlobalFactsRequest} from './import-global-facts'
 
 // ===== 数据库操作 =====
 export interface DatabaseChannels {
@@ -594,10 +591,6 @@ export interface DatabaseChannels {
   'db:project-core-synopsis-commit': {
     args: [request: ProjectCoreSynopsisCommitRequest, expectedProjectPath: string]
     return: { success: boolean; error?: string }
-  }
-  'db:import-global-facts-commit': {
-    args: [request: ImportGlobalFactsRequest, expectedProjectPath: string]
-    return: { success: boolean; receipt?: ImportGlobalFactsReceipt; error?: string }
   }
   'db:project-clear-generated-data': { args: [options: ProjectClearOptions, expectedProjectPath: string]; return: { success: boolean; cleared?: ProjectClearScope[]; physicalFilesDeleted?: number; error?: string } }
   'db:import-run-prepare-inspection': {

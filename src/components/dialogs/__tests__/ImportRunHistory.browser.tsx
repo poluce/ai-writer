@@ -67,7 +67,7 @@ function confirmButton(label: string): HTMLButtonElement | undefined {
 }
 
 beforeEach(() => {
-  recentRuns = [run('run-done'), run('run-cancelled', { status: 'cancelled', stage: 'knowledge' })]
+  recentRuns = [run('run-done'), run('run-cancelled', { status: 'cancelled', stage: 'author-postprocess' })]
   useLocaleStore.setState({ locale: 'zh-CN', initialized: true })
   useProjectStore.setState({ currentProject: project, fileTree: [], loading: false })
   setActiveProjectSessionContext(PROJECT_SESSION)
@@ -152,7 +152,7 @@ describe('ImportRunHistory', () => {
   })
 
   it('does not allow deleting a running import record', async () => {
-    recentRuns = [run('run-running', { status: 'running', stage: 'knowledge', completedChapters: 3 })]
+    recentRuns = [run('run-running', { status: 'running', stage: 'author-postprocess', completedChapters: 3 })]
     await renderHistory()
     const toggle = container?.querySelector<HTMLButtonElement>('[data-testid="import-run-history-toggle"]')
     await act(async () => toggle!.click())
