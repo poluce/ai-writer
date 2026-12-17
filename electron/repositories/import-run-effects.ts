@@ -4,9 +4,6 @@ import {
   IMPORT_RUN_EFFECT_RECEIPT_SCHEMA_VERSION,
 } from '../../src/shared/import-run'
 import type {
-  ImportGlobalFactsRequest,
-} from '../../src/shared/import-global-facts'
-import type {
   ImportRunEffectCommitResult,
   ImportRunEffectKind,
   ImportRunEffectReceipt,
@@ -15,19 +12,13 @@ import type {
   ImportRunStage,
 } from '../../src/shared/import-run'
 import { getCurrentProjectPath } from '../database'
-import { BlueprintRepository, type BlueprintRangeCommitRequest } from './blueprint-repository'
-import { ImportGlobalFactsRepository } from './import-global-facts-repository'
-import { ProjectCoreRepository } from './project-core-repository'
 import { FinalizedDraftImportRepository } from './finalized-draft-import-repository'
-import { StudyDossierRepository } from './study-dossier-repository'
 import {
   canonicalPayload,
-  parseJson,
   assertAuthorEffectRunBinding,
   assertEffectPayloadSchema,
   assertEffectPayloadBinding,
   assertCommittedEffectSchema,
-  assertBlueprintEffectAuthority,
   canonicalize,
   isRecord,
   validateEffectStage,
@@ -51,37 +42,23 @@ export function assertCommittedEffectAuthority(
   payload: unknown,
   effectReceipt: unknown,
 ): void {
-  if (kind === 'project-writing-style') return
+  if (kind !== 'author-finalized-batch') throw new Error()
   if (!isRecord(effectReceipt)) throw new Error()
-  if (kind === 'author-finalized-batch') {
-    if (!isRecord(payload) || typeof payload.operationId !== 'string' || typeof payload.runId !== 'string') throw new Error()
-    const chapters = (db().prepare(`
-      SELECT chapter_number, source_id, source_chapter_number,
-             title, content_fingerprint, content_size, content_snapshot
-      FROM import_run_chapters WHERE run_id = ? ORDER BY chapter_number ASC
-    `).all(payload.runId) as ImportRunChapterRow[]).map(chapterRowToSnapshot).map(chapter => ({
-      chapterNumber: chapter.number,
-      title: chapter.title,
-      content: chapter.content,
-      wordCount: countDraftUnits(chapter.content),
-    }))
-    const authoritative = FinalizedDraftImportRepository.getCommittedOperation(payload.operationId, chapters)
-    if (!authoritative || JSON.stringify(canonicalize(authoritative)) !== JSON.stringify(canonicalize(effectReceipt))) {
-      throw new Error()
-    }
-    return
+  if (!isRecord(payload) || typeof payload.operationId !== 'string' || typeof payload.runId !== 'string') throw new Error()
+  const chapters = (db().prepare(`
+    SELECT chapter_number, source_id, source_chapter_number,
+           title, content_fingerprint, content_size, content_snapshot
+    FROM import_run_chapters WHERE run_id = ? ORDER BY chapter_number ASC
+  `).all(payload.runId) as ImportRunChapterRow[]).map(chapterRowToSnapshot).map(chapter => ({
+    chapterNumber: chapter.number,
+    title: chapter.title,
+    content: chapter.content,
+    wordCount: countDraftUnits(chapter.content),
+  }))
+  const authoritative = FinalizedDraftImportRepository.getCommittedOperation(payload.operationId, chapters)
+  if (!authoritative || JSON.stringify(canonicalize(authoritative)) !== JSON.stringify(canonicalize(effectReceipt))) {
+    throw new Error()
   }
-  const authoritative = kind === 'project-global-facts'
-    ? ImportGlobalFactsRepository.getCommittedOperation((payload as ImportGlobalFactsRequest).operationId)
-    : BlueprintRepository.getCommittedRangeOperation((payload as BlueprintRangeCommitRequest).operationId)
-  if (!authoritative) throw new Error()
-  if (kind === 'chapter-blueprint-range') {
-    assertBlueprintEffectAuthority(effectReceipt, authoritative as unknown as Record<string, unknown>)
-    return
-  }
-  const stored = canonicalize({ ...effectReceipt, idempotent: false })
-  const readBack = canonicalize({ ...authoritative, idempotent: false })
-  if (JSON.stringify(stored) !== JSON.stringify(readBack)) throw new Error()
 }
 
 export function corruptedReceipt(): never {
@@ -95,7 +72,7 @@ export function rowToEffectReceipt(row: ImportRunEffectReceiptRow, run: ImportRu
     const canonical = canonicalPayload(payload)
     if (canonical.json !== row.payload_json || canonical.hash !== row.payload_hash) corruptedReceipt()
     assertEffectPayloadSchema(row.kind, payload)
-    assertEffectPayloadBinding(row.kind, row.run_id, row.batch_id, payload)
+    assertEffectPayloadBinding(row.kind, row.batch_id)
     assertAuthorEffectRunBinding(run, row.kind, payload, row.state === 'committed')
     const effectReceipt = row.effect_receipt_json ? JSON.parse(row.effect_receipt_json) as unknown : undefined
     if ((row.state === 'prepared' && effectReceipt !== undefined) || (row.state === 'committed' && effectReceipt === undefined)) {
@@ -140,6 +117,7 @@ export function getEffectReceipt(
     if (!row) return null
     const run = readRunRow(runId)
     if (!run) return corruptedReceipt()
+    if (run.purpose !== 'author-manuscript') return null
     return rowToEffectReceipt(row, run)
   }
 
@@ -214,57 +192,28 @@ export function commitEffectReceipt(
           cancelApplied: run.cancel_requested === 1,
         }
       }
-      let effectReceipt: unknown
-      switch (row.kind) {
-        case 'project-global-facts':
-          effectReceipt = ImportGlobalFactsRepository.commit(
-            parseJson<ImportGlobalFactsRequest>(row.payload_json, {} as ImportGlobalFactsRequest),
-          )
-          break
-        case 'project-writing-style': {
-          const payload = parseJson<{ writingStyle?: unknown }>(row.payload_json, {})
-          if (typeof payload.writingStyle !== 'string' || !payload.writingStyle.trim()) {
-            throw new Error('导入文风 receipt 载荷无效')
-          }
-          ProjectCoreRepository.update({ writingStyle: payload.writingStyle.trim() })
-          effectReceipt = { writingStyle: payload.writingStyle.trim() }
-          break
-        }
-        case 'chapter-blueprint-range':
-          effectReceipt = BlueprintRepository.commitRange(
-            parseJson<BlueprintRangeCommitRequest>(row.payload_json, {} as BlueprintRangeCommitRequest),
-          )
-          break
-        case 'author-finalized-batch': {
-          assertAuthorEffectRunBinding(run, row.kind, validatedReceipt.payload)
-          const projectRoot = getCurrentProjectPath()
-          if (!projectRoot) throw new Error('项目数据库未打开')
-          const chapters = (db().prepare(`
-            SELECT chapter_number, source_id, source_chapter_number,
-                   title, content_fingerprint, content_size, content_snapshot
-            FROM import_run_chapters WHERE run_id = ? ORDER BY chapter_number ASC
-          `).all(runId) as ImportRunChapterRow[]).map(chapterRowToSnapshot).map(chapter => ({
-            chapterNumber: chapter.number,
-            title: chapter.title,
-            content: chapter.content,
-            wordCount: countDraftUnits(chapter.content),
-          }))
-          const commitManifestFingerprint = FinalizedDraftImportRepository.preview(chapters).manifestFingerprint
-          effectReceipt = FinalizedDraftImportRepository.commit(projectRoot, {
-            operationId: `author-import:${runId}`,
-            expectedAuthorityFingerprint: run.authority_fingerprint,
-            expectedManifestFingerprint: run.manifest_fingerprint,
-            expectedCommitManifestFingerprint: commitManifestFingerprint,
-            chapters,
-          })
-          break
-        }
-        default:
-          throw new Error('导入 effect receipt 类型不受支持')
-      }
-      if (run.purpose !== 'author-manuscript') {
-        StudyDossierRepository.updateFromImportEffect(runId, row.kind, row.payload_json)
-      }
+      if (row.kind !== 'author-finalized-batch') throw new Error('导入 effect receipt 类型不受支持')
+      assertAuthorEffectRunBinding(run, row.kind, validatedReceipt.payload)
+      const projectRoot = getCurrentProjectPath()
+      if (!projectRoot) throw new Error('项目数据库未打开')
+      const chapters = (db().prepare(`
+        SELECT chapter_number, source_id, source_chapter_number,
+               title, content_fingerprint, content_size, content_snapshot
+        FROM import_run_chapters WHERE run_id = ? ORDER BY chapter_number ASC
+      `).all(runId) as ImportRunChapterRow[]).map(chapterRowToSnapshot).map(chapter => ({
+        chapterNumber: chapter.number,
+        title: chapter.title,
+        content: chapter.content,
+        wordCount: countDraftUnits(chapter.content),
+      }))
+      const commitManifestFingerprint = FinalizedDraftImportRepository.preview(chapters).manifestFingerprint
+      const effectReceipt = FinalizedDraftImportRepository.commit(projectRoot, {
+        operationId: `author-import:${runId}`,
+        expectedAuthorityFingerprint: run.authority_fingerprint,
+        expectedManifestFingerprint: run.manifest_fingerprint,
+        expectedCommitManifestFingerprint: commitManifestFingerprint,
+        chapters,
+      })
       const checkpoint = applyBatchCheckpoint(run, stage, batchId, 'receipt')
       db().prepare(`
         UPDATE import_run_receipts

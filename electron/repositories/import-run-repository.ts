@@ -1,17 +1,6 @@
 import type { ImportRunExecutionAuthority } from '../../src/shared/import-run'
 import { assertExecutionAuthority } from './import-run-store'
-import {
-  parsedSourceStatus,
-  beginParsing,
-  commitParsedSource,
-  failParsedSource,
-  finalizeParsing,
-  prepare,
-} from './import-run-parsing'
-import {
-  resolveReferenceImportAuthority,
-  commitReferenceImportReceipt,
-} from './import-run-reference'
+import { prepare } from './import-run-parsing'
 import {
   getRun,
   listResumable,
@@ -27,7 +16,6 @@ import {
 import {
   startOrResume,
   renewExecution,
-  restart,
   requestCancel,
   cancelAtBoundary,
   completeBatch,
@@ -37,7 +25,6 @@ import {
 } from './import-run-execution'
 
 export class ImportRunRepository {
-  static parsedSourceStatus = parsedSourceStatus
   static assertExecutionAuthority(
     runId: string,
     authority: ImportRunExecutionAuthority,
@@ -45,12 +32,6 @@ export class ImportRunRepository {
   ): void {
     assertExecutionAuthority(runId, authority, now)
   }
-  static resolveReferenceImportAuthority = resolveReferenceImportAuthority
-  static commitReferenceImportReceipt = commitReferenceImportReceipt
-  static beginParsing = beginParsing
-  static commitParsedSource = commitParsedSource
-  static failParsedSource = failParsedSource
-  static finalizeParsing = finalizeParsing
   static prepare = prepare
   static get = getRun
   static deleteTerminal = deleteTerminalRun
@@ -62,7 +43,6 @@ export class ImportRunRepository {
   static commitEffectReceipt = commitEffectReceipt
   static startOrResume = startOrResume
   static renewExecution = renewExecution
-  static restart = restart
   static requestCancel = requestCancel
   static cancelAtBoundary = cancelAtBoundary
   static completeBatch = completeBatch

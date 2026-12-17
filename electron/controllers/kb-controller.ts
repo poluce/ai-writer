@@ -6,7 +6,6 @@ import {
   hasUsableEmbeddingConfig,
   type EmbeddingConfig,
 } from '../services/embedding-config'
-import type { ImportRunExecutionAuthority } from '../../src/shared/import-run'
 import { knowledgeBaseLoader } from '../services/knowledge-base-loader'
 import { mainText } from '../i18n'
 import { getCurrentProjectPath } from '../database'
@@ -21,37 +20,12 @@ import {
   assertKnowledgeBaseStoragePathSupported,
   projectStoragePreflightFailure,
 } from '../services/project-storage-preflight'
-import { ImportRunRepository } from '../repositories/import-run-repository'
 
 function text(zhCNText: string, enUSText: string): string {
   return mainText(app.getLocale(), zhCNText, enUSText)
 }
 
-const MAX_REFERENCE_IMPORT_DISPLAY_CHARACTERS = 160
 const KNOWLEDGE_BASE_GRANT_TTL_MS = 10 * 60 * 1000
-
-function isControlCharacter(character: string): boolean {
-  const codePoint = character.codePointAt(0)
-  return codePoint !== undefined && (codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f))
-}
-
-function referenceImportDisplayName(binding: { chapterNumber: number; title: string }): string {
-  if (!Number.isSafeInteger(binding.chapterNumber) || binding.chapterNumber < 1) {
-    throw new Error(text('参照章节展示名的章号无效', 'The reference chapter display name has an invalid chapter number.'))
-  }
-  const prefix = `第${binding.chapterNumber}章 `
-  const suffix = '.txt'
-  const titleBudget = MAX_REFERENCE_IMPORT_DISPLAY_CHARACTERS
-    - Array.from(prefix).length
-    - Array.from(suffix).length
-  const strippedTitle = Array.from(binding.title)
-    .filter((character) => !isControlCharacter(character))
-    .join('')
-    .trim()
-  const safeTitle = strippedTitle || '无标题'
-  const boundedTitle = Array.from(safeTitle).slice(0, Math.max(0, titleBudget)).join('')
-  return `${prefix}${boundedTitle}${suffix}`
-}
 
 function legacyMigrationBlockedFailure(): {
   success: false
@@ -162,42 +136,6 @@ export function registerKBController(): void {
     ))
   })
 
-  registerKnowledgeBaseHandler('kb:import-reference-text', async (
-    _event,
-    chapterNumber: number,
-    runId: string,
-    executionAuthority: ImportRunExecutionAuthority,
-  ) => {
-    const projectPath = getCurrentProjectPath()
-    if (!projectPath) throw new Error(text('项目数据库未打开', 'The project database is not open.'))
-    const binding = ImportRunRepository.resolveReferenceImportAuthority(
-      runId,
-      executionAuthority,
-      chapterNumber,
-    )
-    const fileName = referenceImportDisplayName(binding)
-    const embedding = resolveEmbeddingCallConfig()
-    return knowledgeBaseLoader.run(async (kb) => {
-      const result = await kb.importReferenceText(
-        binding.content,
-        fileName,
-        binding.stableKey,
-        chapterNumber,
-        runId,
-        executionAuthority,
-        projectPath,
-        embedding.protocol,
-        embedding.model,
-      )
-      if (result.success && result.docId) {
-        ImportRunRepository.commitReferenceImportReceipt(
-          runId, executionAuthority, chapterNumber, result.docId,
-        )
-      }
-      return result
-    })
-  })
-
   registerKnowledgeBaseHandler('kb:search', async (_event, query: string, topK: number | undefined, expectedProjectPath: string) => {
     const projectPath = requireProjectPath(expectedProjectPath)
     const embConfig = getEmbeddingConfig()
@@ -207,26 +145,6 @@ export function registerKBController(): void {
         return kb.searchKnowledge(query, projectPath, embConfig.protocol, embConfig.model, topK ?? 5)
       }
       return kb.searchKnowledgeFTS(query, projectPath, topK ?? 5)
-    })
-  })
-
-  registerKnowledgeBaseHandler('kb:search-writing-context', async (_event, query: string, topK: number | undefined, expectedProjectPath: string) => {
-    const projectPath = requireProjectPath(expectedProjectPath)
-    const embConfig = getEmbeddingConfig()
-
-    return knowledgeBaseLoader.run((kb) => {
-      if (embConfig) {
-        return kb.searchKnowledge(
-          query,
-          projectPath,
-          embConfig.protocol,
-          embConfig.model,
-          topK ?? 5,
-          undefined,
-          ['reference'],
-        )
-      }
-      return kb.searchKnowledgeFTS(query, projectPath, topK ?? 5, undefined, ['reference'])
     })
   })
 

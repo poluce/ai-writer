@@ -377,7 +377,8 @@ export function ensureProjectSchema(db: BetterSqlite3.Database, importSourceSecr
     -- 索引
     CREATE INDEX IF NOT EXISTS idx_llm_calls_time ON llm_calls(created_at);
 
-    -- Reference imports are recoverable project facts, not generic workflow history.
+    -- Author-manuscript imports are recoverable project facts, not generic workflow history.
+    -- Legacy rows created by the retired reference-import feature remain readable in place.
     CREATE TABLE IF NOT EXISTS import_runs (
       id TEXT PRIMARY KEY,
       purpose TEXT NOT NULL DEFAULT 'reference'
@@ -518,54 +519,6 @@ export function ensureProjectSchema(db: BetterSqlite3.Database, importSourceSecr
     CREATE INDEX IF NOT EXISTS idx_import_run_receipts_state
       ON import_run_receipts(run_id, state, stage);
 
-    CREATE TABLE IF NOT EXISTS import_run_knowledge_receipts (
-      run_id TEXT NOT NULL,
-      chapter_number INTEGER NOT NULL,
-      purpose TEXT NOT NULL,
-      source_id TEXT NOT NULL,
-      source_chapter_number INTEGER NOT NULL,
-      content_fingerprint TEXT NOT NULL,
-      document_id TEXT NOT NULL,
-      state TEXT NOT NULL CHECK(state = 'committed'),
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      PRIMARY KEY (run_id, chapter_number),
-      FOREIGN KEY (run_id, chapter_number)
-        REFERENCES import_run_chapters(run_id, chapter_number) ON DELETE CASCADE
-    );
-    CREATE INDEX IF NOT EXISTS idx_import_run_knowledge_receipts_affiliation
-      ON import_run_knowledge_receipts(
-        purpose, source_id, source_chapter_number, content_fingerprint, state
-      );
-
-    CREATE TABLE IF NOT EXISTS import_reference_documents (
-      document_id TEXT PRIMARY KEY,
-      idempotency_key_hash TEXT NOT NULL UNIQUE,
-      content_hash TEXT NOT NULL,
-      chunk_set_hash TEXT NOT NULL,
-      expected_chunk_count INTEGER NOT NULL,
-      corpus_kind TEXT NOT NULL CHECK(corpus_kind = 'reference'),
-      state TEXT NOT NULL DEFAULT 'prepared' CHECK(state IN ('prepared', 'committed')),
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS study_dossiers (
-      id TEXT PRIMARY KEY,
-      run_id TEXT NOT NULL,
-      title TEXT NOT NULL,
-      source_files_json TEXT NOT NULL,
-      total_chapters INTEGER NOT NULL,
-      total_words INTEGER NOT NULL,
-      style_profile_json TEXT NOT NULL,
-      inferred_outline_json TEXT NOT NULL,
-      character_cards_json TEXT NOT NULL,
-      blueprints_json TEXT NOT NULL,
-      knowledge_partition_id TEXT DEFAULT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE INDEX IF NOT EXISTS idx_study_dossiers_run_id ON study_dossiers(run_id);
   `)
 
   const draftColumns = db.prepare('PRAGMA table_info(drafts)').all() as Array<{ name: string }>

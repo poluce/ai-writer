@@ -28,11 +28,6 @@ import { FinalizationRepository } from '../repositories/finalization-repository'
 import { ImportGlobalFactsRepository } from '../repositories/import-global-facts-repository'
 import type { ImportGlobalFactsRequest } from '../../src/shared/import-global-facts'
 import { ImportRunRepository } from '../repositories/import-run-repository'
-import { StudyDossierRepository } from '../repositories/study-dossier-repository'
-import type {
-  NovelStudyDossier,
-  NovelStudyProjectionOptions,
-} from '../../src/shared/novel-study'
 import type {
   ImportRunExecutionLease,
   ImportRunPrepareEffectReceiptRequest,
@@ -75,12 +70,10 @@ const MUTATING_DATABASE_CHANNELS = new Set([
   'db:import-global-facts-commit',
   'db:project-clear-generated-data',
   'db:import-run-prepare-inspection',
-  'db:import-run-finalize-parsing',
   'db:import-run-start-resume',
   'db:import-run-effect-receipt-prepare',
   'db:import-run-effect-receipt-commit',
   'db:import-run-renew-execution',
-  'db:import-run-restart',
   'db:import-run-request-cancel',
   'db:import-run-cancel-at-boundary',
   'db:import-run-complete-batch',
@@ -221,18 +214,16 @@ export function registerDatabaseController() {
     assertCurrentProjectPath(expectedProjectPath)
     const webContentsId = (event as IpcMainInvokeEvent).sender.id
     const inspected = importInspectionStore.peek(request.inspectionId, webContentsId, request.purpose)
-    if (request.purpose === 'author-manuscript') {
-      const preview = FinalizedDraftImportRepository.preview(inspected.chapters.map(chapter => ({
-        chapterNumber: chapter.number,
-        title: chapter.title,
-        content: chapter.content,
-        wordCount: chapter.wordCount,
-      })))
-      if (
-        preview.authorityFingerprint !== request.authorityFingerprint
-        || preview.manifestFingerprint !== request.manifestFingerprint
-      ) return { success: false as const, errorCode: AUTHOR_IMPORT_PREVIEW_STALE }
-    }
+    const preview = FinalizedDraftImportRepository.preview(inspected.chapters.map(chapter => ({
+      chapterNumber: chapter.number,
+      title: chapter.title,
+      content: chapter.content,
+      wordCount: chapter.wordCount,
+    })))
+    if (
+      preview.authorityFingerprint !== request.authorityFingerprint
+      || preview.manifestFingerprint !== request.manifestFingerprint
+    ) return { success: false as const, errorCode: AUTHOR_IMPORT_PREVIEW_STALE }
     const inspection = importInspectionStore.consume(request.inspectionId, webContentsId)
     const sourceIdentity = ImportSourceIdentityRepository.resolveEncodedSources(
       inspection.sources.map(source => ({
@@ -247,74 +238,28 @@ export function registerDatabaseController() {
       mediaType: source.mediaType,
       size: source.size,
     }))
-    if (request.purpose === 'author-manuscript') {
-      try {
-        return {
-          success: true as const,
-          preparation: ImportRunRepository.prepare({
-            runId: request.runId,
-            purpose: request.purpose,
-            sourceFingerprint: sourceIdentity.sourceFingerprint,
-            sourceIds: sourceIdentity.sourceIds,
-            sourceFingerprints: sourceIdentity.sourceFingerprints,
-            sourceDisplay,
-            locale: request.locale,
-            authorityFingerprint: request.authorityFingerprint,
-            expectedManifestFingerprint: request.manifestFingerprint,
-            chapters: inspection.chapters,
-          }),
-        }
-      } catch (error) {
-        if (isAuthorImportPreviewStaleError(error)) {
-          return { success: false as const, errorCode: AUTHOR_IMPORT_PREVIEW_STALE }
-        }
-        throw error
+    try {
+      return {
+        success: true as const,
+        preparation: ImportRunRepository.prepare({
+          runId: request.runId,
+          purpose: request.purpose,
+          sourceFingerprint: sourceIdentity.sourceFingerprint,
+          sourceIds: sourceIdentity.sourceIds,
+          sourceFingerprints: sourceIdentity.sourceFingerprints,
+          sourceDisplay,
+          locale: request.locale,
+          authorityFingerprint: request.authorityFingerprint,
+          expectedManifestFingerprint: request.manifestFingerprint,
+          chapters: inspection.chapters,
+        }),
       }
-    }
-    const parsingRun = ImportRunRepository.beginParsing({
-      runId: request.runId,
-      purpose: request.purpose,
-      sourceFingerprint: sourceIdentity.sourceFingerprint,
-      sourceIds: sourceIdentity.sourceIds,
-      sourceFingerprints: sourceIdentity.sourceFingerprints,
-      legacySourceFingerprints: sourceIdentity.legacySourceFingerprints,
-      legacyCollectionFingerprint: sourceIdentity.legacyCollectionFingerprint,
-      sourceDisplay,
-      locale: request.locale,
-    })
-    for (let sourceIndex = 0; sourceIndex < sourceIdentity.sourceIds.length; sourceIndex++) {
-      const sourceId = sourceIdentity.sourceIds[sourceIndex]!
-      const chapters = inspection.chapters
-        .filter(chapter => chapter.sourceIndex === sourceIndex)
-        .map(chapter => ({
-          number: chapter.sourceChapterNumber,
-          sourceChapterNumber: chapter.sourceChapterNumber,
-          title: chapter.title,
-          content: chapter.content,
-          contentFingerprint: chapter.contentFingerprint,
-          contentSize: chapter.contentSize,
-        }))
-      try {
-        ImportRunRepository.commitParsedSource(parsingRun.id, sourceId, chapters)
-      } catch (error) {
-        ImportRunRepository.failParsedSource(
-          parsingRun.id,
-          sourceId,
-          error instanceof Error ? error.message : String(error),
-        )
-        throw error
+    } catch (error) {
+      if (isAuthorImportPreviewStaleError(error)) {
+        return { success: false as const, errorCode: AUTHOR_IMPORT_PREVIEW_STALE }
       }
+      throw error
     }
-    return { success: true, preparation: ImportRunRepository.finalizeParsing(parsingRun.id) }
-  })
-
-  ipcMain.handle('db:import-run-finalize-parsing', async (
-    _event,
-    runId: string,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, preparation: ImportRunRepository.finalizeParsing(runId) }
   })
 
   ipcMain.handle('db:import-run-author-preview', async (
@@ -420,16 +365,6 @@ export function registerDatabaseController() {
     return { success: true, execution: ImportRunRepository.renewExecution(runId, execution) }
   })
 
-  ipcMain.handle('db:import-run-restart', async (
-    _event,
-    runId: string,
-    nextRunId: string,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, run: ImportRunRepository.restart(runId, nextRunId) }
-  })
-
   ipcMain.handle('db:import-run-request-cancel', async (
     _event,
     runId: string,
@@ -495,40 +430,6 @@ export function registerDatabaseController() {
   ) => {
     assertCurrentProjectPath(expectedProjectPath)
     return { success: true, run: ImportRunRepository.complete(runId, execution) }
-  })
-
-  // ============================================================
-  // study-dossiers — 佳作研习档案
-  // ============================================================
-  ipcMain.handle('db:study-dossier-save', async (_event, dossier: NovelStudyDossier, expectedProjectPath: string) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    StudyDossierRepository.save(dossier)
-    return { success: true }
-  })
-
-  ipcMain.handle('db:study-dossier-get', async (_event, id: string, expectedProjectPath: string) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return StudyDossierRepository.get(id)
-  })
-
-  ipcMain.handle('db:study-dossier-get-by-run', async (_event, runId: string, expectedProjectPath: string) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return StudyDossierRepository.getByRunId(runId)
-  })
-
-  ipcMain.handle('db:study-dossier-list', async (_event, expectedProjectPath: string) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return StudyDossierRepository.list()
-  })
-
-  ipcMain.handle('db:study-dossier-delete', async (_event, id: string, expectedProjectPath: string) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: StudyDossierRepository.delete(id) }
-  })
-
-  ipcMain.handle('db:study-dossier-apply', async (_event, options: NovelStudyProjectionOptions, expectedProjectPath: string) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, receipt: StudyDossierRepository.applyProjection(options) }
   })
 
   // ============================================================
