@@ -96,6 +96,7 @@ export class ProjectClearRepository {
             const tx = db.transaction(() => {
                 if (options.generatedText) {
                     ensureIdempotencySchema(db)
+                    // 旧版作者原稿导入的幂等回执（功能已下线，仅清理历史记录）
                     IdempotencyRepository.deleteScope(IDEMPOTENCY_SCOPES.finalizedDraftImport)
                     db.prepare('DELETE FROM post_process_steps').run()
                     db.prepare('DELETE FROM post_process_runs').run()

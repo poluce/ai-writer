@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { closeProjectDatabase, getProjectDb, initProjectDatabase } from '../database'
 import { countDraftUnits } from '../../src/shared/draft-units'
-import { FinalizedDraftImportRepository } from '../repositories/finalized-draft-import-repository'
+import { seedFinalizedDrafts } from '../repositories/__tests__/finalized-draft-seed'
 import { SummaryRepository } from '../repositories/summary-repository'
 
 const require = createRequire(import.meta.url)
@@ -75,8 +75,7 @@ describe('summary continuity migration', () => {
 
     initProjectDatabase(projectRoot)
     const finalizedContent = 'A finalized author chapter.'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'migration-cascade-finalized',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{
         chapterNumber: 1,
         title: 'Opening',

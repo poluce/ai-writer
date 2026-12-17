@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { closeProjectDatabase, getProjectDb, initProjectDatabase } from '../../database'
 import { countDraftUnits } from '../../../src/shared/draft-units'
-import { FinalizedDraftImportRepository } from '../finalized-draft-import-repository'
+import { seedFinalizedDrafts } from './finalized-draft-seed'
 import { invalidateContinuityProjectionFrom, SummaryRepository } from '../summary-repository'
 
 let projectRoot = ''
@@ -29,8 +29,7 @@ afterEach(() => {
 describe('finalized continuity projection', () => {
   it('persists chapter facts against a finalized draft even when no blueprint exists', () => {
     const content = '第一章正文尾声：银色怀表在午夜停摆。'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'continuity-without-blueprint',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{
         chapterNumber: 1,
         title: '午夜怀表',
@@ -86,8 +85,7 @@ describe('finalized continuity projection', () => {
 
   it('replaces the same finalized summary row on retry without duplicating facts', () => {
     const content = '第一章定稿正文。林岚把红色钥匙收进口袋。'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'continuity-retry-same-row',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{ chapterNumber: 1, title: '第一章', content, wordCount: countDraftUnits(content) }],
     })
     const request = {
@@ -124,8 +122,7 @@ describe('finalized continuity projection', () => {
       "INSERT INTO characters (name, role) VALUES ('林岚', 'protagonist')",
     ).run()
     const content = '第二章定稿：林岚抵达新港，随身带着铁罗盘。'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'continuity-character-candidates',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{ chapterNumber: 2, title: '新港', content, wordCount: countDraftUnits(content) }],
     })
     const draft = receipt.drafts[0]!
@@ -190,8 +187,7 @@ describe('finalized continuity projection', () => {
 
   it('rejects unbounded or cross-chapter continuity facts', () => {
     const content = '定稿正文。'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'continuity-invalid-fact',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{ chapterNumber: 1, title: '第一章', content, wordCount: countDraftUnits(content) }],
     })
     const draftId = receipt.drafts[0]!.draftId
@@ -243,8 +239,7 @@ describe('finalized continuity projection', () => {
   it('does not let a continuity projection shadow the latest character-state snapshot', () => {
     SummaryRepository.saveSnapshot(1, '角色状态仍需保留')
     const content = '定稿正文'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'continuity-does-not-shadow-character-state',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{
         chapterNumber: 1,
         title: '第一章',
@@ -273,8 +268,7 @@ describe('finalized continuity projection', () => {
 
   it('marks an invalidated suffix stale while preserving raw finalized prose for deterministic fallback', () => {
     const content = '林岚在码头拒绝交出铜钥匙。'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'continuity-watermark',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{ chapterNumber: 2, title: '码头', content, wordCount: countDraftUnits(content) }],
     })
     const draft = receipt.drafts[0]!
@@ -359,8 +353,7 @@ describe('finalized continuity projection', () => {
     })
 
     const receiptContent = '原始定稿正文。'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'continuity-invalid-source-read',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{
         chapterNumber: 10,
         title: '损坏收据',
@@ -377,8 +370,7 @@ describe('finalized continuity projection', () => {
 
   it('rejects a precise quote that is not present in the frozen finalized source', () => {
     const content = '林岚拒绝交出铜钥匙。'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'continuity-quote-boundary',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{ chapterNumber: 1, title: '拒绝', content, wordCount: countDraftUnits(content) }],
     })
     const draft = receipt.drafts[0]!

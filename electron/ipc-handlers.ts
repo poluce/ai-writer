@@ -8,7 +8,6 @@ import { registerFSController } from './controllers/fs-controller'
 import { registerLLMController } from './controllers/llm-controller'
 import { registerDatabaseController } from './controllers/db-controller'
 import { registerKBController } from './controllers/kb-controller'
-import { registerImportController } from './controllers/import-controller'
 import { registerWindowController } from './controllers/window-controller'
 import { registerOfficialHomepageController } from './controllers/official-homepage-controller'
 import { registerModelProviderResourceController } from './controllers/model-provider-resource-controller'
@@ -56,7 +55,6 @@ export function registerIPCHandlers() {
   registerFinalizationController()
   registerChapterLifecycleController()
   registerKBController()
-  registerImportController()
   registerAgentController()
 
   console.log(`[Vela IPC] 所有 Controller 已注册完成 | 全局工作区: ${VELA_HOME}`)

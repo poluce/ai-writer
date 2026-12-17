@@ -31,7 +31,6 @@ vi.mock('../controllers/fs-controller', () => ({ registerFSController: vi.fn() }
 vi.mock('../controllers/llm-controller', () => ({ registerLLMController: vi.fn() }))
 vi.mock('../controllers/db-controller', () => ({ registerDatabaseController: vi.fn() }))
 vi.mock('../controllers/kb-controller', () => ({ registerKBController: vi.fn() }))
-vi.mock('../controllers/import-controller', () => ({ registerImportController: vi.fn() }))
 vi.mock('../controllers/official-homepage-controller', () => ({ registerOfficialHomepageController: vi.fn() }))
 vi.mock('../controllers/model-provider-resource-controller', () => ({ registerModelProviderResourceController: vi.fn() }))
 vi.mock('../controllers/finalization-controller', () => ({ registerFinalizationController: vi.fn() }))
