@@ -1,0 +1,367 @@
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { AgentConversationStore } from '../agent-conversation-store'
+import { AgentSession } from '../agent-session'
+import { createPiModels } from '../pi-models'
+import { createManageSkillsTool } from '../tools/manage-skills.tool'
+import { LLMHistoryRepository } from '../../repositories/llm-repository'
+import type { PiAgentEvent } from '../agent-session'
+import type { ModelProfile } from '../../../src/shared/ipc-channels'
+
+const roots: string[] = []
+const closeables: Array<() => Promise<void>> = []
+
+afterEach(async () => {
+  vi.restoreAllMocks()
+  for (const close of closeables.splice(0).reverse()) {
+    try {
+      await close()
+    } catch {
+      // best effort
+    }
+  }
+  for (const root of roots.splice(0)) {
+    try {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+    } catch {
+      // best effort
+    }
+  }
+})
+
+interface ProviderRequest {
+  url: string
+  body: Record<string, unknown>
+}
+
+interface SseReply {
+  kind: 'sse'
+  chunks: unknown[]
+}
+
+interface JsonReply {
+  kind: 'json'
+  status: number
+  body: unknown
+}
+
+type ProviderReply = SseReply | JsonReply
+
+interface LocalOpenAiProvider {
+  baseUrl: string
+  requests: ProviderRequest[]
+  replies: ProviderReply[]
+}
+
+function chunkBase(model: string): Record<string, unknown> {
+  return {
+    id: `chatcmpl-${Math.random().toString(36).slice(2)}`,
+    object: 'chat.completion.chunk',
+    created: Math.floor(Date.now() / 1000),
+    model,
+  }
+}
+
+function usageOf(prompt: number, completion: number): Record<string, unknown> {
+  return {
+    prompt_tokens: prompt,
+    completion_tokens: completion,
+    total_tokens: prompt + completion,
+  }
+}
+
+function textReply(text: string, usage: { prompt: number; completion: number }): SseReply {
+  const model = 'mock-chat-model'
+  const pieces = [text.slice(0, 3), text.slice(3, 9), text.slice(9)].filter(piece => piece.length > 0)
+  const chunks: unknown[] = []
+  pieces.forEach((piece, index) => {
+    chunks.push({
+      ...chunkBase(model),
+      choices: [{
+        index: 0,
+        delta: index === 0 ? { role: 'assistant', content: piece } : { content: piece },
+        finish_reason: null,
+      }],
+    })
+  })
+  chunks.push({
+    ...chunkBase(model),
+    choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+  })
+  chunks.push({
+    ...chunkBase(model),
+    choices: [],
+    usage: usageOf(usage.prompt, usage.completion),
+  })
+  return { kind: 'sse', chunks }
+}
+
+function toolCallReply(toolName: string, args: Record<string, unknown>, usage: { prompt: number; completion: number }): SseReply {
+  const model = 'mock-chat-model'
+  const rawArguments = JSON.stringify(args)
+  const firstHalf = rawArguments.slice(0, Math.ceil(rawArguments.length / 2))
+  const secondHalf = rawArguments.slice(Math.ceil(rawArguments.length / 2))
+  const callId = `call_${toolName}_1`
+  const chunks: unknown[] = [
+    {
+      ...chunkBase(model),
+      choices: [{
+        index: 0,
+        delta: {
+          role: 'assistant',
+          content: null,
+          tool_calls: [{ index: 0, id: callId, type: 'function', function: { name: toolName, arguments: '' } }],
+        },
+        finish_reason: null,
+      }],
+    },
+    {
+      ...chunkBase(model),
+      choices: [{
+        index: 0,
+        delta: { tool_calls: [{ index: 0, function: { arguments: firstHalf } }] },
+        finish_reason: null,
+      }],
+    },
+    {
+      ...chunkBase(model),
+      choices: [{
+        index: 0,
+        delta: { tool_calls: [{ index: 0, function: { arguments: secondHalf } }] },
+        finish_reason: null,
+      }],
+    },
+    {
+      ...chunkBase(model),
+      choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
+    },
+    {
+      ...chunkBase(model),
+      choices: [],
+      usage: usageOf(usage.prompt, usage.completion),
+    },
+  ]
+  return { kind: 'sse', chunks }
+}
+
+async function startLocalProvider(): Promise<LocalOpenAiProvider> {
+  const state: LocalOpenAiProvider = { baseUrl: '', requests: [], replies: [] }
+  const server = http.createServer((request, response) => {
+    const urlParts: Buffer[] = []
+    request.on('data', (part: Buffer) => urlParts.push(part))
+    request.on('end', () => {
+      let body: Record<string, unknown> = {}
+      try {
+        body = JSON.parse(Buffer.concat(urlParts).toString('utf8')) as Record<string, unknown>
+      } catch {
+        body = {}
+      }
+      state.requests.push({ url: request.url ?? '', body })
+      const reply = state.replies.shift()
+      if (!reply) {
+        response.writeHead(500, { 'Content-Type': 'application/json' })
+        response.end(JSON.stringify({ error: { message: 'no mock reply queued' } }))
+        return
+      }
+      if (reply.kind === 'json') {
+        response.writeHead(reply.status, { 'Content-Type': 'application/json' })
+        response.end(JSON.stringify(reply.body))
+        return
+      }
+      response.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      })
+      for (const chunk of reply.chunks) response.write(`data: ${JSON.stringify(chunk)}\n\n`)
+      response.end('data: [DONE]\n\n')
+    })
+  })
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve())
+  })
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('mock provider did not bind a TCP port')
+  state.baseUrl = `http://127.0.0.1:${address.port}/v1`
+  closeables.push(async () => {
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  })
+  return state
+}
+
+function temporaryProject(): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-durable-local-provider-'))
+  roots.push(root)
+  return root
+}
+
+function profileFor(provider: LocalOpenAiProvider): ModelProfile {
+  return {
+    id: 'profile-local-mock',
+    name: 'Local Mock Chat',
+    provider: 'openai',
+    protocol: 'openai',
+    modelName: 'mock-chat-model',
+    apiKey: 'local-mock-key',
+    baseUrl: provider.baseUrl,
+    temperature: 0.3,
+    maxTokens: 2048,
+    purposes: ['generation', 'summary'],
+    capabilities: {
+      toolCalling: true,
+      reasoning: false,
+      structuredOutput: true,
+      usage: true,
+      contextWindowTokens: 32_000,
+      maxOutputTokens: 2048,
+    },
+  }
+}
+
+describe('AgentSession over the real pi-ai HTTP provider stack', () => {
+  it('streams SSE text and a real tool call through pi-durable into the durable store and usage ledger', async () => {
+    const provider = await startLocalProvider()
+    const projectPath = temporaryProject()
+    provider.replies.push(
+      toolCallReply('manage_skills', { action: 'list' }, { prompt: 120, completion: 20 }),
+      textReply('真实 HTTP 提供方路径完成。', { prompt: 150, completion: 12 }),
+    )
+    const logCall = vi.spyOn(LLMHistoryRepository, 'logCall').mockImplementation(() => {})
+    const { models, model } = createPiModels(profileFor(provider), {
+      modelSamplingParams: { temperature: 0.3 },
+    })
+    const store = AgentConversationStore.forProject(projectPath)
+    const durable = await store.open('conv-local-provider', { create: true })
+    expect(durable).not.toBeNull()
+    const events: PiAgentEvent[] = []
+    const session = await AgentSession.create({
+      models,
+      model,
+      modelIdentity: { modelId: 'profile-local-mock', modelName: 'mock-chat-model' },
+      systemPrompt: 'You are a real HTTP mock assistant.',
+      tools: [createManageSkillsTool('zh-CN', [], [])] as never,
+      language: 'zh-CN',
+      emit: event => events.push(event),
+      session: durable!,
+      conversationId: 'conv-local-provider',
+    })
+    try {
+      await session.prompt('请先列出技能')
+    } finally {
+      await session.close()
+    }
+
+    // Two real HTTP requests: initial generation, then the follow-up after the tool result.
+    expect(provider.requests).toHaveLength(2)
+    expect(provider.requests[0].url).toBe('/v1/chat/completions')
+    expect(provider.requests[0].body).toMatchObject({
+      model: 'mock-chat-model',
+      stream: true,
+      temperature: 0.3,
+    })
+    const offeredTools = provider.requests[0].body.tools as Array<{ function?: { name?: string } }>
+    expect(offeredTools.some(tool => tool.function?.name === 'manage_skills')).toBe(true)
+    const firstRequestMessages = provider.requests[0].body.messages as Array<{ role?: string; content?: unknown }>
+    expect(firstRequestMessages.some(message => message.role === 'system')).toBe(true)
+    expect(firstRequestMessages.some(message => message.role === 'user')).toBe(true)
+    // The second request includes the durable tool result the real tool produced.
+    const secondRequestText = JSON.stringify(provider.requests[1].body.messages)
+    expect(secondRequestText).toContain('tool')
+    expect(secondRequestText).toContain('当前未安装任何技能')
+
+    expect(events.some(event => event.type === 'tool_call_start')).toBe(true)
+    expect(events.some(event => event.type === 'tool_call_complete')).toBe(true)
+    const completed = events.find(event => event.type === 'tool_call_complete')
+    if (completed?.type === 'tool_call_complete') {
+      expect(completed.call.toolName).toBe('manage_skills')
+      expect(completed.call.status).toBe('completed')
+      expect(completed.call.result).toEqual({ skills: [] })
+    }
+    expect(events.some(event => event.type === 'error')).toBe(false)
+    const deltas = events.filter(event => event.type === 'text_delta')
+    expect(deltas.map(event => (event.type === 'text_delta' ? event.delta : '')).join('')).toBe('真实 HTTP 提供方路径完成。')
+    const done = events.find(event => event.type === 'done')
+    expect(done?.type === 'done' && done.fullText).toBe('真实 HTTP 提供方路径完成。')
+
+    // Both real provider responses produced usage rows through the hooks.
+    expect(logCall.mock.calls.map(call => call[0])).toEqual([
+      expect.objectContaining({
+        purpose: 'agent',
+        modelId: 'profile-local-mock',
+        modelName: 'mock-chat-model',
+        success: true,
+        promptTokens: 120,
+        completionTokens: 20,
+        totalTokens: 140,
+      }),
+      expect.objectContaining({
+        purpose: 'agent',
+        modelId: 'profile-local-mock',
+        modelName: 'mock-chat-model',
+        success: true,
+        promptTokens: 150,
+        completionTokens: 12,
+        totalTokens: 162,
+      }),
+    ])
+    logCall.mockRestore()
+
+    const list = await store.listConversations()
+    await store.close()
+    const conversation = list.find(item => item.id === 'conv-local-provider')
+    expect(conversation?.messages.map(message => message.role)).toEqual(['user', 'assistant'])
+    expect(conversation?.messages[0].content).toBe('请先列出技能')
+    expect(conversation?.messages[1].content).toBe('真实 HTTP 提供方路径完成。')
+    expect(conversation?.modelId).toBe('profile-local-mock')
+  }, 30000)
+
+  it('reports a real HTTP provider error once and records a failed llm_calls row', async () => {
+    const provider = await startLocalProvider()
+    const projectPath = temporaryProject()
+    provider.replies.push({
+      kind: 'json',
+      status: 400,
+      body: { error: { message: 'mock provider rejected the request', type: 'invalid_request_error' } },
+    })
+    const logCall = vi.spyOn(LLMHistoryRepository, 'logCall').mockImplementation(() => {})
+    const { models, model } = createPiModels(profileFor(provider))
+    const store = AgentConversationStore.forProject(projectPath)
+    const durable = await store.open('conv-local-error', { create: true })
+    const events: PiAgentEvent[] = []
+    const session = await AgentSession.create({
+      models,
+      model,
+      modelIdentity: { modelId: 'profile-local-mock', modelName: 'mock-chat-model' },
+      systemPrompt: 'You are a real HTTP mock assistant.',
+      tools: [],
+      retrySettings: { enabled: false },
+      language: 'zh-CN',
+      emit: event => events.push(event),
+      session: durable!,
+      conversationId: 'conv-local-error',
+    })
+    try {
+      await session.prompt('这次请求会被拒绝')
+    } finally {
+      await session.close()
+    }
+    const errorEvent = events.find(event => event.type === 'error')
+    expect(errorEvent?.type).toBe('error')
+    if (errorEvent?.type === 'error') {
+      expect(errorEvent.message).toContain('mock provider rejected the request')
+    }
+    expect(events.some(event => event.type === 'done')).toBe(false)
+    expect(logCall).toHaveBeenCalledTimes(1)
+    expect(logCall.mock.calls[0][0]).toMatchObject({ purpose: 'agent', success: false })
+    expect(String(logCall.mock.calls[0][0].errorMessage)).toContain('mock provider rejected the request')
+    logCall.mockRestore()
+    await store.close()
+  }, 30000)
+})
