@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AgentConversationStore } from '../agent-conversation-store'
 import { AgentSession } from '../agent-session'
+import { AgentSessionManager } from '../agent-session-manager'
+import { projectExecutionEnv } from '../execution-tools'
 import { createPiModels } from '../pi-models'
 import { createManageSkillsTool } from '../tools/manage-skills.tool'
 import { LLMHistoryRepository } from '../../repositories/llm-repository'
@@ -418,5 +420,91 @@ describe('AgentSession over the real pi-ai HTTP provider stack', () => {
       await session.close()
       await store.close()
     }
+  }, 30000)
+
+  it('drives the production AgentSessionManager path with real tools, confirmation, listing, rename and delete', async () => {
+    const provider = await startLocalProvider()
+    const projectPath = temporaryProject()
+    fs.writeFileSync(path.join(projectPath, 'note.txt'), 'manager-tool-ok', 'utf8')
+    provider.replies.push(
+      toolCallReply('bash', { command: 'type note.txt' }, { prompt: 200, completion: 15 }),
+      textReply('经理路径完成：manager-tool-ok', { prompt: 230, completion: 11 }),
+    )
+    const store = AgentConversationStore.forProject(projectPath)
+    const events: Array<{ conversationId: string; event: PiAgentEvent }> = []
+    let manager: AgentSessionManager | null = null
+    manager = new AgentSessionManager({
+      resolveModel: () => profileFor(provider),
+      resolveSystemPrompt: () => 'Manager system prompt.',
+      resolveLanguage: () => 'zh-CN',
+      emit: (conversationId, event) => {
+        events.push({ conversationId, event })
+        if (event.type === 'tool_call_confirm') {
+          manager?.confirm(conversationId, event.call.id, true)
+        }
+      },
+      rendererAction: () => undefined,
+      resolveConversationStore: () => store,
+      resolveToolEnvironment: () => projectExecutionEnv(projectPath),
+      resolveSkillRoots: () => [],
+      resolveCreativeStrategy: () => 'auto',
+    })
+    try {
+      const result = await manager.prompt(
+        'conv-manager',
+        '读取项目里的 note.txt',
+        'profile-local-mock',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'plan',
+        'general',
+      )
+      expect(result).toEqual({ success: true })
+      expect(provider.requests).toHaveLength(2)
+      // The system prompt updated through setSystemPrompt is part of the real request.
+      expect(JSON.stringify(provider.requests[0].body.messages)).toContain('Manager system prompt.')
+      // Real assistant tools plus execution tools are offered to the model.
+      const offeredTools = (provider.requests[0].body.tools as Array<{ function?: { name?: string } }>)
+        .map(tool => tool.function?.name)
+      expect(offeredTools).toContain('bash')
+      expect(offeredTools).toContain('manage_skills')
+      expect(offeredTools).toContain('read_project_state')
+
+      const confirmations = events.filter(item => item.event.type === 'tool_call_confirm')
+      expect(confirmations).toHaveLength(1)
+      expect(confirmations[0].event.type === 'tool_call_confirm' && confirmations[0].event.call.toolName).toBe('bash')
+      const completed = events.find(item => item.event.type === 'tool_call_complete')
+      expect(completed?.event.type === 'tool_call_complete' && completed.event.call.status).toBe('completed')
+      expect(events.some(item => item.event.type === 'done')).toBe(true)
+      expect(events.some(item => item.event.type === 'error')).toBe(false)
+
+      const listed = await manager.listConversations()
+      expect(listed.activeConversationId).toBe('conv-manager')
+      expect(listed.conversations).toHaveLength(1)
+      expect(listed.conversations[0]).toMatchObject({
+        id: 'conv-manager',
+        title: '读取项目里的 note.txt',
+        modelId: 'profile-local-mock',
+        assistantType: 'general',
+      })
+      expect(listed.conversations[0].messages.map(message => message.role)).toEqual(['user', 'assistant'])
+      expect(listed.conversations[0].messages[1].content).toBe('经理路径完成：manager-tool-ok')
+
+      expect(await manager.renameConversation('conv-manager', '重命名后的会话')).toEqual({ success: true })
+      const renamed = await manager.listConversations()
+      expect(renamed.conversations[0].title).toBe('重命名后的会话')
+
+      expect(await manager.discard('conv-manager')).toEqual({ success: true })
+      expect((await manager.listConversations()).conversations).toEqual([])
+      expect(fs.existsSync(path.join(projectPath, '.vela', 'agent-durable', 'conv-manager'))).toBe(false)
+    } finally {
+      await store.close()
+    }
+    // A fresh store must not resurrect the deleted conversation.
+    const reopened = AgentConversationStore.forProject(projectPath)
+    expect(await reopened.listConversations()).toEqual([])
+    await reopened.close()
   }, 30000)
 })
