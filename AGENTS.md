@@ -133,13 +133,14 @@ flowchart TD
 * 生成请求统一封装为 `GenerationCompletionRequest`（携带 `modelId`、`messages`、`plan`、`signal` 与 `submitTool`）；
 * 请求直接绑定标准的 Web 标准 `AbortSignal`；用户点击取消或组件卸载时立即触发中断，安全终止远程 HTTP 连接与本地流式响应，杜绝请求悬挂与资源泄漏。
 
-### 5. Pi Agent 原生内核与单一真实数据源（Single Source of Truth）
+### 5. Pi Agent 内核与单一真实数据源（Single Source of Truth）
 * **深度复用 Pi Agent，拒绝盲目自研**：
-  * 全面依托 `@earendil-works/pi-agent-core` 与 `@earendil-works/pi-ai`，模型调度全面基于标准 Function Calling；
+  * 助手对话的循环、工具执行与事件由 `@earendil-works/pi-agent-core` 的 `Agent` 承担，模型调用统一走 `@earendil-works/pi-ai`，基于标准 Function Calling；
+  * 当前依赖为 Pi `1.10.x`：该版本只保留 `Agent` 与工具循环，不再提供旧 `AgentHarness`/`SessionRepo`/`ExecutionEnv`/Skills 等实验性 harness API。Vela 在 `electron/pi/` 自持最小运行时：`agent-session.ts`（Agent 适配、钩子、压缩）、`agent-session-store.ts`（JSONL 会话仓储并兼容旧 v4 会话）、`execution-env.ts` + `local-execution-env.ts` + `execution-tools.ts`（执行环境与 read/write/edit/bash）、`agent-system-prompt.ts` + `electron/services/writing-skill-catalog.ts`（技能目录）。新增能力优先复用 Pi `Agent` 的钩子（`beforeToolCall`/`afterToolCall`/`transformContext`/`onPayload`）与 `pi-ai`，不要引入 Pi 旧 harness 导入。
 * **物理仓储唯一真实数据源**：
   * 彻底废除前端 `agent-conversations.json` 双轨写盘与防抖定时器；
-  * 物理存储 100% 收归主进程 Pi 原生 `JsonlSessionRepo`（`.vela/agent-sessions/*.jsonl`），前端纯粹作为无状态视图层通过 `agent:list-conversations` 恢复会话；
-  * 会话标题通过原生 `session.setName()` 直接固化在 `.jsonl` 头部。
+  * 物理存储 100% 收归主进程应用自有的 JSONL 会话仓储（`.vela/agent-sessions/*.jsonl`），前端纯粹作为无状态视图层通过 `agent:list-conversations` 恢复会话；
+  * 新会话由 `PiSession` 以 `vela-agent-session` v1 JSONL 追加写入；旧的 Pi v4 会话可只读解析、追加兼容；会话标题通过 `session.setName()` 追加 `kind: "name"` 记录固化在 `.jsonl`。
 * **双模态执行总开关**：
   * 边栏助手支持 `[ 计划 | 写作 ]` 双模态切换；
   * **写作模式**：创作工具调用全自动静默放行物理落盘，零弹窗阻断；
