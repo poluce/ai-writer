@@ -66,6 +66,51 @@ const EMPTY_USAGE: Usage = {
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 }
 
+const COMPACTION_SUMMARY_PROMPT = [
+  'You are compacting a long creative-writing assistant conversation so it can continue in a smaller context.',
+  'Summarize the older transcript below. Preserve: the author\'s goals and explicit decisions, current project facts, completed tool actions and their results, unresolved tasks, and any open questions.',
+  'Do not invent facts. Do not call tools. Reply with a concise structured summary only.',
+].join('\n')
+
+function usageTokens(usage: Usage | undefined): number {
+  if (!usage) return 0
+  return usage.totalTokens || usage.input + usage.output + usage.cacheRead + usage.cacheWrite
+}
+
+function estimateMessageTokens(message: AgentMessage): number {
+  try {
+    return Math.ceil(JSON.stringify(message).length / 4)
+  } catch {
+    return 0
+  }
+}
+
+function serializeTranscript(messages: readonly AgentMessage[]): string {
+  const textOf = (content: unknown): string => {
+    if (typeof content === 'string') return content
+    if (!Array.isArray(content)) return ''
+    return content.map((block) => {
+      if (!block || typeof block !== 'object') return ''
+      const record = block as { type?: string; text?: string; name?: string; arguments?: unknown }
+      if (record.type === 'text') return record.text ?? ''
+      if (record.type === 'toolCall') {
+        return `[tool call: ${record.name ?? 'unknown'} ${JSON.stringify(record.arguments ?? {})}]`
+      }
+      return ''
+    }).join('\n')
+  }
+  return messages.map((message) => {
+    if (message.role === 'assistant') {
+      return `Assistant:\n${textOf(message.content)}`.trim()
+    }
+    if (message.role === 'toolResult') {
+      const name = (message as { toolName?: string }).toolName ?? 'tool'
+      return `Tool result (${name}):\n${textOf(message.content)}`.trim()
+    }
+    return `User:\n${textOf(message.content)}`.trim()
+  }).join('\n\n')
+}
+
 /**
  * 一个会话的完整工具表 = 领域工具 + 应用自有的执行工具。
  */
@@ -131,6 +176,10 @@ interface PendingConfirmation {
  */
 export class AgentSession {
   private readonly agent: Agent
+  private readonly models: Models
+  private readonly compactionSettings: AgentCompactionSettings
+  /** 已被压缩的旧消息摘要；每次请求附加在系统提示之后，不写回完整存档。 */
+  private compactionSummary: string | null = null
   private readonly emit: (event: PiAgentEvent) => void
   private readonly language: WritingLanguage
   private readonly conversationId: string | null
@@ -168,6 +217,8 @@ export class AgentSession {
   /** 有一轮生成在跑；`close()` 之外的并发操作靠它判断。 */
   private busy = false
   private closed = false
+  /** 已经写入会话存档的消息对象（用于去重，不依赖数组下标）。 */
+  private readonly persistedMessages = new WeakSet<object>()
   /** 已经写入会话存档的非 system 消息数量。 */
   private persistedMessageCount = 0
   /** 本轮运行是否已经以失败/中断收尾（由 message_end 判定，agent_end 不再发 done）。 */
@@ -176,6 +227,8 @@ export class AgentSession {
   private runFailureMessage: string | null = null
 
   private constructor(options: AgentSessionOptions, historyMessages: AgentMessage[]) {
+    this.models = options.models
+    this.compactionSettings = options.compactionSettings ?? DEFAULT_COMPACTION_SETTINGS
     this.emit = options.emit
     this.language = options.language
     this.conversationId = options.conversationId ?? null
@@ -200,6 +253,7 @@ export class AgentSession {
       this.toolsMap.set(tool.name, tool)
     }
     this.persistedMessageCount = historyMessages.length
+    for (const message of historyMessages) this.persistedMessages.add(message)
 
     const tools = composeSessionTools(this.domainTools, this.executionEnv)
     const sampling = options.sampling ?? null
@@ -278,10 +332,84 @@ export class AgentSession {
 
   private async transformContext(messages: AgentMessage[]): Promise<AgentMessage[]> {
     if (messages.length === 0 || messages[0].role !== 'system') return messages
+    const content = this.compactionSummary
+      ? `${this.systemPrompt}\n\n## Earlier conversation summary\n\n${this.compactionSummary}`
+      : this.systemPrompt
     return [
-      { ...messages[0], content: this.systemPrompt },
+      { ...messages[0], content },
       ...messages.slice(1),
     ]
+  }
+
+  /**
+   * 应用自有的自动压缩（Pi 1.10 的 Agent 不再内置）。
+   *
+   * 每次发新消息前检查上一次模型请求的上下文用量；越过
+   * `contextWindow - reserveTokens` 时，把较早的消息交给模型归纳成摘要，
+   * 只保留最近 `keepRecentTokens` 的消息。摘要只在内存上下文中生效，
+   * 完整对话仍保留在持久会话里。
+   */
+  private async maybeCompact(): Promise<void> {
+    if (!this.compactionSettings.enabled) return
+    const contextWindow = this.model.contextWindow
+    if (!contextWindow || contextWindow <= 0) return
+    const messages = this.agent.state.messages
+    if (messages.length < 4) return
+    const lastAssistant = [...messages].reverse().find(message => (
+      message.role === 'assistant'
+      && message.stopReason !== 'error'
+      && message.stopReason !== 'aborted'
+      && usageTokens((message as { usage?: Usage }).usage) > 0
+    )) as { usage?: Usage } | undefined
+    const currentTokens = lastAssistant
+      ? usageTokens(lastAssistant.usage)
+      : messages.reduce((sum, message) => sum + estimateMessageTokens(message), 0)
+    const threshold = contextWindow - this.compactionSettings.reserveTokens
+    if (currentTokens < threshold) return
+
+    const keepBudget = Math.max(0, this.compactionSettings.keepRecentTokens)
+    let split = messages.length
+    let keptTokens = 0
+    for (let index = messages.length - 1; index >= 1; index -= 1) {
+      const tokens = estimateMessageTokens(messages[index])
+      if (keptTokens + tokens > keepBudget && split < messages.length) break
+      keptTokens += tokens
+      split = index
+    }
+    // 不把 toolResult 从其前导 toolCall 回合中拆开。
+    while (split > 1 && messages[split]?.role === 'toolResult') split -= 1
+    const older = messages.slice(1, split)
+    const kept = messages.slice(split)
+    if (older.length === 0 || kept.length === 0) return
+
+    try {
+      const startedAt = Date.now()
+      const response = await this.models.completeSimple(this.model, {
+        systemPrompt: COMPACTION_SUMMARY_PROMPT,
+        messages: [{ role: 'user', content: serializeTranscript(older), timestamp: Date.now() }],
+      })
+      if (response.stopReason === 'error' || response.stopReason === 'aborted') return
+      recordAgentCall(this.modelIdentity, response.usage, startedAt, true)
+      const summary = response.content
+        .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
+        .map(block => block.text)
+        .join('\n')
+        .trim()
+      if (!summary) return
+      this.compactionSummary = this.compactionSummary
+        ? `${this.compactionSummary}\n\n${summary}`
+        : summary
+      this.agent.state.messages = [messages[0], ...kept]
+      logInfo('Agent', 'compacted conversation context', {
+        conversationId: this.conversationId,
+        summarizedMessages: older.length,
+        keptMessages: kept.length,
+      })
+    } catch (error) {
+      logFailure('Agent', 'conversation compaction failed', error, {
+        conversationId: this.conversationId,
+      })
+    }
   }
 
   // ===== 钩子：领域语义都挂在这里 =====
@@ -398,11 +526,11 @@ export class AgentSession {
     // 新 Agent 在 beforeToolCall 之前已发 tool_execution_start；若卡片还没发则补发。
     if (!this.announcedToolCalls.has(toolCallId)) {
       this.announcedToolCalls.add(toolCallId)
-      this.emit({ type: 'tool_call_start', call })
+      this.emit({ type: 'tool_call_start', call: { ...call } })
     }
     return new Promise<boolean>((resolve) => {
       this.pendingConfirmations.set(toolCallId, { resolve, call })
-      this.emit({ type: 'tool_call_confirm', call })
+      this.emit({ type: 'tool_call_confirm', call: { ...call } })
     })
   }
 
@@ -461,7 +589,7 @@ export class AgentSession {
           this.toolCalls.set(event.toolCallId, call)
           if (this.announcedToolCalls.has(event.toolCallId)) return
           this.announcedToolCalls.add(event.toolCallId)
-          this.emit({ type: 'tool_call_start', call })
+          this.emit({ type: 'tool_call_start', call: { ...call } })
           return
         }
         case 'tool_execution_end': {
@@ -477,7 +605,7 @@ export class AgentSession {
               error: call.error,
             })
           }
-          this.emit({ type: 'tool_call_complete', call })
+          this.emit({ type: 'tool_call_complete', call: { ...call } })
           return
         }
         case 'agent_end': {
@@ -504,13 +632,14 @@ export class AgentSession {
   /** 把 Agent 新产生的非 system 消息依次追加到持久会话。 */
   private async persistNewMessages(): Promise<void> {
     try {
-      const nonSystem = this.agent.state.messages.filter(message => message.role !== 'system')
-      if (nonSystem.length <= this.persistedMessageCount) return
-      const pending = nonSystem.slice(this.persistedMessageCount)
+      const pending = this.agent.state.messages.filter(message => (
+        message.role !== 'system' && !this.persistedMessages.has(message)
+      ))
       for (const message of pending) {
         await this.session.appendMessage(message)
+        this.persistedMessages.add(message)
+        this.persistedMessageCount += 1
       }
-      this.persistedMessageCount = nonSystem.length
     } catch (error) {
       logFailure('Agent', 'failed to persist agent message', error, {
         conversationId: this.conversationId,
@@ -560,7 +689,10 @@ export class AgentSession {
         await this.session.appendMessage(message)
       }
       this.agent.state.messages = [...this.agent.state.messages, ...messages]
-      this.persistedMessageCount += messages.length
+      for (const message of messages) {
+        this.persistedMessages.add(message)
+        this.persistedMessageCount += 1
+      }
       logInfo('Agent', 'seeded conversation from renderer history', {
         conversationId: this.conversationId,
         turns: history.length,
@@ -603,6 +735,7 @@ export class AgentSession {
     const content = envelope ? composeUserMessageWithAppContext(input, envelope) : input
     const message: AgentMessage = { role: 'user', content, timestamp: Date.now() }
     try {
+      await this.maybeCompact()
       await this.agent.prompt(message)
       await this.persistNewMessages()
     } catch (error) {
@@ -647,7 +780,7 @@ export class AgentSession {
     this.pendingConfirmations.delete(toolCallId)
     pending.call.status = confirmed ? 'running' : 'failed'
     if (!confirmed) pending.call.error = this.confirmationRejectedReason()
-    this.emit({ type: 'tool_call_status', call: pending.call })
+    this.emit({ type: 'tool_call_status', call: { ...pending.call } })
     pending.resolve(confirmed)
   }
 
@@ -655,7 +788,7 @@ export class AgentSession {
     for (const pending of this.pendingConfirmations.values()) {
       pending.call.status = 'failed'
       pending.call.error = this.language === 'en-US' ? 'Cancelled' : '已取消'
-      this.emit({ type: 'tool_call_status', call: pending.call })
+      this.emit({ type: 'tool_call_status', call: { ...pending.call } })
       pending.resolve(false)
     }
     this.pendingConfirmations.clear()

@@ -584,4 +584,36 @@ describe('AgentSession', () => {
     expect(readRun.events.some(e => e.type === 'tool_call_confirm')).toBe(false)
     expect(readRun.events.some(e => e.type === 'tool_call_complete')).toBe(true)
   })
+
+  it('compacts old context into a summary when the context window threshold is reached', async () => {
+    const { session, events } = await buildSession({
+      contextWindow: 100,
+      compactionSettings: { enabled: true, reserveTokens: 10, keepRecentTokens: 20 },
+      responses: [
+        fauxAssistantMessage('第一轮回答'.repeat(20)),
+        fauxAssistantMessage('第二轮回答'.repeat(20)),
+        fauxAssistantMessage('SUMMARY: earlier rounds'),
+        fauxAssistantMessage('第三轮回答'),
+      ],
+    })
+
+    await session.prompt('第一问'.repeat(20))
+    await session.prompt('第二问'.repeat(20))
+    await session.prompt('第三问'.repeat(20))
+    await session.close()
+
+    // 第 3 次请求前发生压缩：摘要请求 + 正常请求共 4 次模型调用。
+    expect(capturedContexts).toHaveLength(4)
+    const summaryRequest = capturedContexts[2]
+    expect(summaryRequest.messages.some(message => (
+      message.role === 'user' && JSON.stringify(message.content).includes('第一轮回答')
+    ))).toBe(true)
+    const thirdRequest = capturedContexts[3]
+    const system = thirdRequest.messages.find(message => message.role === 'system')
+    expect(JSON.stringify(system?.content)).toContain('SUMMARY: earlier rounds')
+    expect(thirdRequest.messages.some(message => (
+      message.role === 'user' && JSON.stringify(message.content).includes('第一问')
+    ))).toBe(false)
+    expect(events.some(event => event.type === 'error')).toBe(false)
+  })
 })
