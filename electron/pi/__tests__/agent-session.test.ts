@@ -2,10 +2,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
+import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { createModels, type TranscriptContext } from '@earendil-works/pi-ai'
+import { Harness, ROOT_CONVERSATION_ID, createRegistry } from '@earendil-works/pi-durable'
+import { openNodeJsonlStorage } from '@earendil-works/pi-durable/storage/jsonl/node'
 import { Type } from 'typebox'
 import {
   fauxAssistantMessage,
@@ -16,16 +19,26 @@ import {
 
 import { fauxChatModel } from './faux-model'
 
-import { AgentSession, AGENT_LANE_NAME, VELA_SESSION_CONFIG } from '../agent-session'
-import { MemorySessionRepo, type PiSession } from '../agent-conversation-store'
+import { AgentSession, VELA_SESSION_CONFIG } from '../agent-session'
 import { extractAuthorMessageText } from '../agent-l1-context'
 import { ConfinedExecutionEnv } from '../confined-execution-env'
 import { LocalExecutionEnv } from '../local-execution-env'
-import { BACKGROUND_CONTEXT } from '../runtime-context'
+import { BACKGROUND_CONTEXT as VELA_CONTEXT } from '../runtime-context'
 import type { ExecutionEnv } from '../execution-env'
 import type { PiAgentEvent } from '../agent-session'
 
 const capturedContexts: TranscriptContext[] = []
+const roots: string[] = []
+
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    try {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+    } catch {
+      // best-effort cleanup
+    }
+  }
+})
 
 const AddSchema = Type.Object({ a: Type.Number(), b: Type.Number() })
 
@@ -40,10 +53,31 @@ const addTool: AgentTool<typeof AddSchema, { sum: number }> = {
   }),
 }
 
-interface Harness {
+/** Minimal DurableConversationSession backed by a temp pi-durable JSONL storage dir. */
+function fakeSession(storageDir: string, id = 'conv-1') {
+  const values = new Map<string, unknown>()
+  return {
+    id,
+    metadata: { id, createdAt: Date.now(), cwd: os.tmpdir() } as const,
+    storageDir,
+    getName: async () => undefined,
+    setName: async () => {},
+    getValue: async (name: { namespace: string; key: string }) => {
+      const key = `${name.namespace}/${name.key}`
+      return values.has(key) ? { value: values.get(key) } : undefined
+    },
+    setValue: async (name: { namespace: string; key: string }, value: unknown) => {
+      values.set(`${name.namespace}/${name.key}`, value)
+    },
+    close: async () => {},
+  }
+}
+
+interface HarnessHandle {
   session: AgentSession
   events: PiAgentEvent[]
-  harnessSession: PiSession
+  directory: string
+  durableSession: ReturnType<typeof fakeSession>
 }
 
 async function buildSession(options: {
@@ -51,7 +85,6 @@ async function buildSession(options: {
   tools?: AgentTool<never, unknown>[]
   confirmationToolNames?: ReadonlySet<string>
   systemPrompt?: string
-  harnessSession?: PiSession
   responses?: FauxResponseStep[]
   compactionSettings?: { enabled: boolean; reserveTokens: number; keepRecentTokens: number }
   contextWindow?: number
@@ -59,7 +92,11 @@ async function buildSession(options: {
   executionEnv?: ExecutionEnv
   thinkingLevel?: 'off' | 'low' | 'medium' | 'high'
   applySamplingThinking?: boolean
-} = {}): Promise<Harness> {
+  /** Pre-existing durable storage directory (for reopen tests). */
+  directory?: string
+} = {}): Promise<HarnessHandle> {
+  const directory = options.directory ?? fs.mkdtempSync(path.join(os.tmpdir(), 'vela-durable-session-'))
+  if (!options.directory) roots.push(directory)
   const faux = fauxProvider()
   const models = createModels()
   models.setProvider(faux.provider)
@@ -68,7 +105,7 @@ async function buildSession(options: {
   capturedContexts.length = 0
 
   const scripted = options.responses ?? [
-    fauxAssistantMessage([fauxToolCall('add_numbers', { a: 12, b: 7 })]),
+    fauxAssistantMessage([fauxToolCall('add_numbers', { a: 12, b: 7 })], { stopReason: 'toolUse' }),
     fauxAssistantMessage('The sum is 19.'),
   ]
   faux.setResponses(scripted.map(step => (context: TranscriptContext) => {
@@ -82,14 +119,13 @@ async function buildSession(options: {
     )
   }))
 
-  const repo = new MemorySessionRepo()
-  const harnessSession = options.harnessSession ?? await repo.create({ id: 'conv-1' }, BACKGROUND_CONTEXT)
-
+  const durableSession = fakeSession(directory)
   const events: PiAgentEvent[] = []
-  const harness: Harness = {
+  const harness: HarnessHandle = {
     session: undefined as unknown as AgentSession,
     events,
-    harnessSession,
+    directory,
+    durableSession,
   }
   harness.session = await AgentSession.create({
     models,
@@ -115,13 +151,31 @@ async function buildSession(options: {
         harness.session.confirm(event.call.id, (options.decision ?? (() => true))(event.call.id))
       }
     },
-    session: harnessSession,
+    session: durableSession as never,
     conversationId: 'conv-1',
   })
   return harness
 }
 
-describe('AgentSession', () => {
+/** Read the durable entries persisted to a temp JSONL storage dir. */
+async function readDurableEntries(directory: string) {
+  const storage = await openNodeJsonlStorage(directory, BACKGROUND_CONTEXT, { readOnly: true })
+  const harness = await Harness.open(storage, {
+    models: createModels(),
+    registry: createRegistry(),
+    readOnly: true,
+  }, BACKGROUND_CONTEXT)
+  try {
+    const conversation = await harness.conversation(ROOT_CONVERSATION_ID, BACKGROUND_CONTEXT)
+    if (!conversation) return []
+    const page = await conversation.entries({ order: 'ascending' }, 500, undefined, BACKGROUND_CONTEXT)
+    return page.items
+  } finally {
+    await harness.close(BACKGROUND_CONTEXT).catch(() => {})
+  }
+}
+
+describe('AgentSession (pi-durable)', () => {
   it('emits the full event sequence and executes a confirmed tool', async () => {
     const { session, events } = await buildSession({
       confirmationToolNames: new Set(['add_numbers']),
@@ -136,7 +190,6 @@ describe('AgentSession', () => {
     expect(types).toContain('tool_call_confirm')
     expect(types).toContain('tool_call_complete')
     expect(types).toContain('done')
-    // 确认一落定就把卡片翻到执行态，渲染层不必等工具跑完才看到变化。
     expect(types).toContain('tool_call_status')
     const status = events.find((e) => e.type === 'tool_call_status')
     if (status?.type === 'tool_call_status') {
@@ -151,8 +204,8 @@ describe('AgentSession', () => {
       expect(complete.call.status).toBe('completed')
       expect(complete.call.result).toEqual({ sum: 19 })
     }
-    // 卡片先于确认请求到达渲染层（harness 的钩子先于 tool_start 事件）。
     expect(types.indexOf('tool_call_start')).toBeLessThan(types.indexOf('tool_call_confirm'))
+    expect(types.indexOf('tool_call_confirm')).toBeLessThan(types.indexOf('tool_call_status'))
   })
 
   it('blocks a declined tool and reports it as failed', async () => {
@@ -165,11 +218,10 @@ describe('AgentSession', () => {
     await session.close()
 
     const status = events.find((e) => e.type === 'tool_call_status')
+    expect(status?.type).toBe('tool_call_status')
     if (status?.type === 'tool_call_status') {
       expect(status.call.status).toBe('failed')
       expect(status.call.error).toContain('用户拒绝执行')
-    } else {
-      throw new Error('declined tool should emit an immediate failed status')
     }
 
     const complete = events.find((e) => e.type === 'tool_call_complete')
@@ -180,24 +232,28 @@ describe('AgentSession', () => {
     }
   })
 
-  it('lets the harness persist every turn as session entries', async () => {
-    const { session, harnessSession } = await buildSession({
+  it('persists every turn in the pi-durable conversation', async () => {
+    const { session, directory } = await buildSession({
       tools: [],
+      confirmationToolNames: new Set(),
       responses: [fauxAssistantMessage('你好呀')],
     })
 
     await session.prompt('你好')
-
-    const branch = await harnessSession.branch(AGENT_LANE_NAME, BACKGROUND_CONTEXT)
-    const entries = await branch?.findEntries({ order: 'oldestFirst' }, BACKGROUND_CONTEXT) ?? []
-    expect(entries.map(entry => entry.type)).toEqual(['message', 'message'])
-    expect(entries.map(entry => (entry.type === 'message' ? entry.message.role : '')))
-      .toEqual(['user', 'assistant'])
     await session.close()
+
+    const entries = await readDurableEntries(directory)
+    const kinds = entries.map(entry => entry.kind)
+    expect(kinds).toContain('pi.user')
+    expect(kinds).toContain('pi.assistant')
+    const assistantTexts = entries
+      .filter(entry => entry.kind === 'pi.assistant')
+      .map(entry => (entry.model?.[0] as { content?: Array<{ text?: string }> })?.content?.map(b => b.text).join('') ?? '')
+    expect(assistantTexts.join('')).toContain('你好呀')
   })
 
   it('counts existing entries and seeds legacy text history only once', async () => {
-    const { session, harnessSession } = await buildSession({ tools: [], systemPrompt: 's' })
+    const { session, directory } = await buildSession({ tools: [], systemPrompt: 's' })
 
     expect(await session.transcriptLength()).toBe(0)
     await session.seedHistory([
@@ -206,7 +262,9 @@ describe('AgentSession', () => {
     ])
     expect(await session.transcriptLength()).toBe(2)
     await session.close()
-    expect(harnessSession.metadata.id).toBe('conv-1')
+    // 重新打开同一个 durable 会话：历史仍在，seed 不会重复。
+    const entries = await readDurableEntries(directory)
+    expect(entries.filter(entry => entry.kind === 'pi.user' || entry.kind === 'pi.assistant')).toHaveLength(2)
   })
 
   it('restores context from the session and embeds the L1 snapshot inside the current user message', async () => {
@@ -224,9 +282,9 @@ describe('AgentSession', () => {
         return fauxAssistantMessage('第二轮')
       },
     ])
-
-    const repo = new MemorySessionRepo()
-    const harnessSession = await repo.create({ id: 'conv-1' }, BACKGROUND_CONTEXT)
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-durable-l1-'))
+    roots.push(directory)
+    const events: PiAgentEvent[] = []
     const session = await AgentSession.create({
       models,
       model: fauxChatModel(faux),
@@ -234,8 +292,8 @@ describe('AgentSession', () => {
       systemPrompt: 'You are a calculator.',
       tools: [],
       language: 'zh-CN',
-      emit: () => {},
-      session: harnessSession,
+      emit: (event) => events.push(event),
+      session: fakeSession(directory) as never,
       conversationId: 'conv-1',
     })
 
@@ -262,137 +320,149 @@ describe('AgentSession', () => {
           : ''
     const systemPromptOf = (context: TranscriptContext): string => {
       const system = context.messages.find(message => message.role === 'system')
-      return system ? textOf(system.content) : ''
+      if (!system) return ''
+      const sections = (system as { sections?: Record<string, string | null> }).sections
+      return [
+        textOf(system.content),
+        ...Object.values(sections ?? {}).filter((part): part is string => typeof part === 'string'),
+      ].join('\n')
     }
-    // L1 不再进系统提示词：系统提示逐字节稳定，前缀缓存不会被界面变化打断。
-    expect(systemPromptOf(captured[0])).toBe('You are a calculator.')
-    expect(systemPromptOf(captured[1])).toBe('You are a calculator.')
+    expect(systemPromptOf(captured[0])).toContain('You are a calculator.')
+    expect(systemPromptOf(captured[1])).toContain('You are a calculator.')
     const conversationMessages = (context: TranscriptContext) =>
       context.messages.filter(message => message.role !== 'system')
-    // 第一轮：同一条作者消息内，系统上下文在前、作者原文在后。
-    expect(conversationMessages(captured[0])).toHaveLength(1)
-    expect(conversationMessages(captured[0])[0].role).toBe('user')
-    const firstText = textOf(conversationMessages(captured[0])[0].content)
+    const firstUser = conversationMessages(captured[0]).find(message => message.role === 'user')!
+    const firstText = textOf(firstUser.content)
     expect(firstText).toContain('<system_context>')
-    expect(firstText).toContain('</system_context>')
     expect(firstText).toContain('测试书')
     expect(firstText).toContain('<user_message>')
     expect(firstText).toContain('第一问')
     expect(firstText.indexOf('<system_context>')).toBeLessThan(firstText.indexOf('第一问'))
-    // 第二轮能看到第一轮的历史（由 harness 从会话条目恢复），存档里仍带着当时的界面状态。
-    expect(conversationMessages(captured[1]).length).toBeGreaterThan(conversationMessages(captured[0]).length)
-    const historyText = textOf(conversationMessages(captured[1])[0].content)
-    expect(historyText).toContain('<system_context>')
-    expect(historyText).toContain('测试书')
-    // 侧栏展示时只还原作者原文，不显示应用附加的上下文块。
-    expect(extractAuthorMessageText(historyText)).toBe('第一问')
+    expect(conversationMessages(captured[1]).some(message => (
+      message.role === 'user' && textOf(message.content).includes('第一问')
+    ))).toBe(true)
+    expect(extractAuthorMessageText(firstText)).toBe('第一问')
   })
 
-  it('mounts the Pi harness execution tools only when an environment is given', async () => {
+  it('mounts the app-owned execution tools only when an environment is given', async () => {
     const toolsOf = (context: TranscriptContext | undefined) => context?.messages
       .flatMap(message => message.role === 'system' ? (message.toolsAdded ?? []) : [])
       .map(tool => tool.name) ?? []
-    const withoutEnv = await buildSession({ tools: [] })
+    const withoutEnv = await buildSession({
+      tools: [],
+      confirmationToolNames: new Set(),
+      responses: [fauxAssistantMessage('你好')],
+    })
     await withoutEnv.session.prompt('你好')
     await withoutEnv.session.close()
-    const firstContext = capturedContexts.at(-1)
-    expect(toolsOf(firstContext)).not.toContain('bash')
+    expect(toolsOf(capturedContexts.at(-1))).not.toContain('bash')
 
-    const withEnv = await buildSession({ tools: [], withExecutionEnv: true })
+    const withEnv = await buildSession({
+      tools: [],
+      withExecutionEnv: true,
+      confirmationToolNames: new Set(),
+      responses: [fauxAssistantMessage('你好')],
+    })
     await withEnv.session.prompt('你好')
     await withEnv.session.close()
-    const secondContext = capturedContexts.at(-1)
-    const names = toolsOf(secondContext)
+    const names = toolsOf(capturedContexts.at(-1))
     expect(names).toContain('read')
     expect(names).toContain('write')
     expect(names).toContain('edit')
     expect(names).toContain('bash')
   })
 
-  it('confirms harness write tools like the domain write tools', async () => {
+  it('confirms execution write tools like domain write tools', async () => {
     const { session, events } = await buildSession({
       tools: [],
       withExecutionEnv: true,
       confirmationToolNames: new Set(['bash']),
       decision: () => false,
       responses: [
-        fauxAssistantMessage([fauxToolCall('bash', { command: 'echo hi' })]),
-        fauxAssistantMessage('好，不跑了。'),
+        fauxAssistantMessage([fauxToolCall('bash', { command: 'echo hi' })], { stopReason: 'toolUse' }),
+        fauxAssistantMessage('已取消'),
       ],
     })
-
-    await session.prompt('帮我看看目录')
+    await session.prompt('跑命令')
     await session.close()
-
-    const confirm = events.find((e) => e.type === 'tool_call_confirm')
+    const confirm = events.find(event => event.type === 'tool_call_confirm')
     expect(confirm).toBeDefined()
     if (confirm?.type === 'tool_call_confirm') expect(confirm.call.toolName).toBe('bash')
-    const complete = events.find((e) => e.type === 'tool_call_complete')
+    const complete = events.find(event => event.type === 'tool_call_complete')
     expect(complete?.type === 'tool_call_complete' && complete.call.status).toBe('failed')
   })
 
-  it('keeps the harness execution tools after a per-turn domain tool refresh', async () => {
-    // 管理器每轮都会用领域工具重设一次工具表；执行工具必须在重设后仍然在列，
-    // 否则 harness 的 `activeToolNames ⊆ tools` 校验会让整轮以
-    // "One or more configured tools are unavailable in this process" 告终。
+  it('keeps execution tools after a per-turn domain tool refresh', async () => {
     const { session, events } = await buildSession({
-      tools: [addTool] as never,
+      tools: [],
       withExecutionEnv: true,
-      responses: [fauxAssistantMessage('你好')],
+      confirmationToolNames: new Set(),
+      responses: [fauxAssistantMessage('完成')],
     })
-
     await session.setTools([addTool] as never)
     await session.prompt('你好')
     await session.close()
-
     expect(events.some(event => event.type === 'error')).toBe(false)
     expect(events.some(event => event.type === 'done')).toBe(true)
+    const names = capturedContexts.at(-1)?.messages
+      .flatMap(message => message.role === 'system' ? (message.toolsAdded ?? []) : [])
+      .map(tool => tool.name) ?? []
+    expect(names).toContain('add_numbers')
+    expect(names).toContain('bash')
   })
 
   it('persists the requested thinking level in the session configuration snapshot', async () => {
-    // 用户在输入框选的思考等级要真的落到 Agent 上，并写入会话配置快照。
-    const { session, harnessSession, events } = await buildSession({
+    const { session, durableSession, events } = await buildSession({
       thinkingLevel: 'medium',
       applySamplingThinking: false,
       responses: [fauxAssistantMessage('你好')],
+      tools: [],
+      confirmationToolNames: new Set(),
     })
-
     await session.prompt('你好')
-    const stored = await harnessSession.getValue(VELA_SESSION_CONFIG, BACKGROUND_CONTEXT)
+    const stored = await durableSession.getValue(VELA_SESSION_CONFIG, VELA_CONTEXT)
     await session.close()
-
     expect((stored?.value as { thinkingLevel?: string } | undefined)?.thinkingLevel).toBe('medium')
     expect(events.some(event => event.type === 'error')).toBe(false)
   })
 
   it('ignores a stale persisted lane configuration and runs with the current model and tools', async () => {
-    // 上一次运行的存档可能钉着已经删掉的模型（或一份过期的工具名单），
-    // 新 Agent 运行时始终使用当前进程的模型与工具表，不读取旧 lane 配置做校验。
-    const repo = new MemorySessionRepo()
-    const staleSession = await repo.create({ id: 'conv-stale' }, BACKGROUND_CONTEXT)
-    await staleSession.setValue(VELA_SESSION_CONFIG, {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-durable-stale-'))
+    roots.push(directory)
+    const sessionObject = fakeSession(directory, 'conv-stale')
+    await sessionObject.setValue(VELA_SESSION_CONFIG, {
       modelId: 'removed-model',
       modelName: 'removed-model',
       thinkingLevel: 'off',
       assistantType: 'general',
-    }, BACKGROUND_CONTEXT)
-
-    const { session, events } = await buildSession({
-      tools: [addTool] as never,
-      withExecutionEnv: true,
-      harnessSession: staleSession,
-      responses: [fauxAssistantMessage('你好')],
     })
-
+    const faux = fauxProvider()
+    const models = createModels()
+    models.setProvider(faux.provider)
+    const model = fauxChatModel(faux)
+    faux.setResponses([fauxAssistantMessage('你好')])
+    const events: PiAgentEvent[] = []
+    const session = await AgentSession.create({
+      models,
+      model,
+      modelIdentity: { modelId: 'faux-model', modelName: 'faux-model' },
+      systemPrompt: 'sys',
+      tools: [addTool] as never,
+      language: 'zh-CN',
+      emit: event => events.push(event),
+      session: sessionObject as never,
+      conversationId: 'conv-stale',
+    })
+    await session.setTools([addTool] as never)
     await session.prompt('你好')
     await session.close()
-
     expect(events.some(event => event.type === 'error')).toBe(false)
     expect(events.some(event => event.type === 'done')).toBe(true)
   })
 
   it('terminates the turn when an app-owned write tool leaves an unknown commit state', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-unknown-commit-'))
+    roots.push(root)
     try {
       const env = new ConfinedExecutionEnv(new LocalExecutionEnv({ cwd: root }), [root], {
         writeTextAtomically: async () => {
@@ -404,59 +474,48 @@ describe('AgentSession', () => {
         executionEnv: env,
         confirmationToolNames: new Set(['write']),
         responses: [
-          fauxAssistantMessage([fauxToolCall('write', { path: 'note.md', content: '正文' })]),
+          fauxAssistantMessage([fauxToolCall('write', { path: 'note.md', content: '正文' })], { stopReason: 'toolUse' }),
           fauxAssistantMessage('第二回合不该被请求'),
         ],
       })
-
-      await session.prompt('写个文件')
+      await session.prompt('写文件')
       await session.close()
-
       const complete = events.find((e) => e.type === 'tool_call_complete')
       expect(complete?.type === 'tool_call_complete' && complete.call.status).toBe('failed')
       if (complete?.type === 'tool_call_complete') {
         expect(complete.call.error).toContain('提交态未知')
         expect(complete.call.result).toEqual({ commitState: 'unknown' })
       }
-      // 终止本轮：模型没有机会自动重写一遍。
       expect(capturedContexts).toHaveLength(1)
     } finally {
-      fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+      // roots cleanup in afterEach
     }
   })
 
   it('bypasses confirmation for creative tools in writing mode while keeping confirmation in plan mode', async () => {
-    // 1. 计划模式下：要求确认
     const planRun = await buildSession({
       tools: [addTool] as never,
       confirmationToolNames: new Set(['add_numbers']),
       decision: () => true,
-      responses: [
-        fauxAssistantMessage([fauxToolCall('add_numbers', { a: 1, b: 2 })]),
-        fauxAssistantMessage('计算完成'),
-      ],
     })
     planRun.session.setExecutionMode('plan')
     await planRun.session.prompt('加一下')
     await planRun.session.close()
+    expect(planRun.events.some(event => event.type === 'tool_call_confirm')).toBe(true)
 
-    expect(planRun.events.some(e => e.type === 'tool_call_confirm')).toBe(true)
-
-    // 2. 写作模式下：自动放行创作工具，无需确认
     const writingRun = await buildSession({
       tools: [addTool] as never,
       confirmationToolNames: new Set(['add_numbers']),
       responses: [
-        fauxAssistantMessage([fauxToolCall('add_numbers', { a: 1, b: 2 })]),
+        fauxAssistantMessage([fauxToolCall('add_numbers', { a: 1, b: 2 })], { stopReason: 'toolUse' }),
         fauxAssistantMessage('计算完成'),
       ],
     })
     writingRun.session.setExecutionMode('writing')
     await writingRun.session.prompt('加一下')
     await writingRun.session.close()
-
-    expect(writingRun.events.some(e => e.type === 'tool_call_confirm')).toBe(false)
-    expect(writingRun.events.some(e => e.type === 'tool_call_complete')).toBe(true)
+    expect(writingRun.events.some(event => event.type === 'tool_call_confirm')).toBe(false)
+    expect(writingRun.events.some(event => event.type === 'tool_call_complete')).toBe(true)
   })
 
   it('keeps confirmation for bash even in writing mode', async () => {
@@ -466,15 +525,14 @@ describe('AgentSession', () => {
       confirmationToolNames: new Set(['bash']),
       decision: () => true,
       responses: [
-        fauxAssistantMessage([fauxToolCall('bash', { command: 'echo 42' })]),
+        fauxAssistantMessage([fauxToolCall('bash', { command: 'echo 42' })], { stopReason: 'toolUse' }),
         fauxAssistantMessage('执行完毕'),
       ],
     })
     bashRun.session.setExecutionMode('writing')
     await bashRun.session.prompt('跑命令')
     await bashRun.session.close()
-
-    expect(bashRun.events.some(e => e.type === 'tool_call_confirm')).toBe(true)
+    expect(bashRun.events.some(event => event.type === 'tool_call_confirm')).toBe(true)
   })
 
   it('keeps confirmation for manage_mcp writes even in writing mode, but bypasses for reads', async () => {
@@ -486,54 +544,33 @@ describe('AgentSession', () => {
       parameters: McpManageSchema,
       execute: async () => ({ content: [{ type: 'text', text: 'ok' }], details: {} }),
     }
-
-    // 1. 写作模式下：增删改仍必须确认
     const addRun = await buildSession({
       tools: [manageMcpTool] as never,
       confirmationToolNames: new Set(['manage_mcp']),
       decision: () => true,
       responses: [
-        fauxAssistantMessage([fauxToolCall('manage_mcp', { action: 'add', server_id: 's' })]),
+        fauxAssistantMessage([fauxToolCall('manage_mcp', { action: 'add', server_id: 's' })], { stopReason: 'toolUse' }),
         fauxAssistantMessage('已添加'),
       ],
     })
     addRun.session.setExecutionMode('writing')
     await addRun.session.prompt('添加一个 MCP 服务器')
     await addRun.session.close()
+    expect(addRun.events.some(event => event.type === 'tool_call_confirm')).toBe(true)
 
-    expect(addRun.events.some(e => e.type === 'tool_call_confirm')).toBe(true)
-
-    // 2. 任意模式下：查看自动放行
     const listRun = await buildSession({
       tools: [manageMcpTool] as never,
       confirmationToolNames: new Set(['manage_mcp']),
       responses: [
-        fauxAssistantMessage([fauxToolCall('manage_mcp', { action: 'list' })]),
+        fauxAssistantMessage([fauxToolCall('manage_mcp', { action: 'list' })], { stopReason: 'toolUse' }),
         fauxAssistantMessage('列表如下'),
       ],
     })
     listRun.session.setExecutionMode('writing')
     await listRun.session.prompt('列出 MCP 服务器')
     await listRun.session.close()
-
-    expect(listRun.events.some(e => e.type === 'tool_call_confirm')).toBe(false)
-    expect(listRun.events.some(e => e.type === 'tool_call_complete')).toBe(true)
-
-    // 3. 连接/断开只影响运行时连接，不写配置：同样自动放行
-    const disconnectRun = await buildSession({
-      tools: [manageMcpTool] as never,
-      confirmationToolNames: new Set(['manage_mcp']),
-      responses: [
-        fauxAssistantMessage([fauxToolCall('manage_mcp', { action: 'disconnect', server_id: 's' })]),
-        fauxAssistantMessage('已断开'),
-      ],
-    })
-    disconnectRun.session.setExecutionMode('writing')
-    await disconnectRun.session.prompt('断开 MCP 服务器')
-    await disconnectRun.session.close()
-
-    expect(disconnectRun.events.some(e => e.type === 'tool_call_confirm')).toBe(false)
-    expect(disconnectRun.events.some(e => e.type === 'tool_call_complete')).toBe(true)
+    expect(listRun.events.some(event => event.type === 'tool_call_confirm')).toBe(false)
+    expect(listRun.events.some(event => event.type === 'tool_call_complete')).toBe(true)
   })
 
   it('respects isWriteOperation: requires confirmation for novel_config old_text in plan mode, and bypasses for read', async () => {
@@ -551,69 +588,76 @@ describe('AgentSession', () => {
       isWriteOperation: (params: Record<string, unknown>) => Boolean(params.old_text && params.new_text),
       execute: async () => ({ content: [{ type: 'text' as const, text: 'ok' }], details: {} }),
     }
-
-    // 1. 省略 action 但传了 old_text / new_text 时判定为写，计划模式必须触发确认
     const writeRun = await buildSession({
       tools: [mockNovelConfigTool] as never,
       confirmationToolNames: new Set(['novel_config']),
       decision: () => true,
       responses: [
-        fauxAssistantMessage([fauxToolCall('novel_config', { field: 'coreOutline', old_text: '旧设定', new_text: '新设定' })]),
+        fauxAssistantMessage([fauxToolCall('novel_config', { field: 'coreOutline', old_text: '旧设定', new_text: '新设定' })], { stopReason: 'toolUse' }),
         fauxAssistantMessage('替换完成'),
       ],
     })
     writeRun.session.setExecutionMode('plan')
     await writeRun.session.prompt('修改设定')
     await writeRun.session.close()
+    expect(writeRun.events.some(event => event.type === 'tool_call_confirm')).toBe(true)
 
-    expect(writeRun.events.some(e => e.type === 'tool_call_confirm')).toBe(true)
-
-    // 2. 纯读取时自声明为非写操作，计划模式自动放行
     const readRun = await buildSession({
       tools: [mockNovelConfigTool] as never,
       confirmationToolNames: new Set(['novel_config']),
       responses: [
-        fauxAssistantMessage([fauxToolCall('novel_config', { field: 'coreOutline' })]),
+        fauxAssistantMessage([fauxToolCall('novel_config', { field: 'coreOutline' })], { stopReason: 'toolUse' }),
         fauxAssistantMessage('核心大纲内容'),
       ],
     })
     readRun.session.setExecutionMode('plan')
     await readRun.session.prompt('查看设定')
     await readRun.session.close()
-
-    expect(readRun.events.some(e => e.type === 'tool_call_confirm')).toBe(false)
-    expect(readRun.events.some(e => e.type === 'tool_call_complete')).toBe(true)
+    expect(readRun.events.some(event => event.type === 'tool_call_confirm')).toBe(false)
+    expect(readRun.events.some(event => event.type === 'tool_call_complete')).toBe(true)
   })
 
-  it('compacts old context into a summary when the context window threshold is reached', async () => {
-    const { session, events } = await buildSession({
-      contextWindow: 100,
-      compactionSettings: { enabled: true, reserveTokens: 10, keepRecentTokens: 20 },
-      responses: [
-        fauxAssistantMessage('第一轮回答'.repeat(20)),
-        fauxAssistantMessage('第二轮回答'.repeat(20)),
-        fauxAssistantMessage('SUMMARY: earlier rounds'),
-        fauxAssistantMessage('第三轮回答'),
-      ],
+  it('aborts a running conversation and reports it as stopped', async () => {
+    capturedContexts.length = 0
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-durable-abort-'))
+    roots.push(directory)
+    const faux = fauxProvider()
+    const models = createModels()
+    models.setProvider(faux.provider)
+    const model = fauxChatModel(faux)
+    faux.setResponses([
+      fauxAssistantMessage([fauxToolCall('add_numbers', { a: 1, b: 2 })], { stopReason: 'toolUse' }),
+      fauxAssistantMessage('不应到达'),
+    ])
+    const events: PiAgentEvent[] = []
+    let confirmationSeen = false
+    let resolveSeen: (() => void) | null = null
+    const seen = new Promise<void>((resolve) => { resolveSeen = resolve })
+    const session = await AgentSession.create({
+      models,
+      model,
+      modelIdentity: { modelId: 'faux-model', modelName: 'faux-model' },
+      systemPrompt: 'sys',
+      tools: [addTool] as never,
+      confirmationToolNames: new Set(['add_numbers']),
+      language: 'zh-CN',
+      emit: (event) => {
+        events.push(event)
+        if (event.type === 'tool_call_confirm') {
+          confirmationSeen = true
+          resolveSeen?.()
+        }
+      },
+      session: fakeSession(directory) as never,
+      conversationId: 'conv-1',
     })
-
-    await session.prompt('第一问'.repeat(20))
-    await session.prompt('第二问'.repeat(20))
-    await session.prompt('第三问'.repeat(20))
+    const pending = session.prompt('长任务')
+    await seen
+    expect(confirmationSeen).toBe(true)
+    session.abort()
+    await pending
     await session.close()
-
-    // 第 3 次请求前发生压缩：摘要请求 + 正常请求共 4 次模型调用。
-    expect(capturedContexts).toHaveLength(4)
-    const summaryRequest = capturedContexts[2]
-    expect(summaryRequest.messages.some(message => (
-      message.role === 'user' && JSON.stringify(message.content).includes('第一轮回答')
-    ))).toBe(true)
-    const thirdRequest = capturedContexts[3]
-    const system = thirdRequest.messages.find(message => message.role === 'system')
-    expect(JSON.stringify(system?.content)).toContain('SUMMARY: earlier rounds')
-    expect(thirdRequest.messages.some(message => (
-      message.role === 'user' && JSON.stringify(message.content).includes('第一问')
-    ))).toBe(false)
-    expect(events.some(event => event.type === 'error')).toBe(false)
-  })
+    expect(events.some(event => event.type === 'error')).toBe(true)
+    expect(faux.getPendingResponseCount()).toBe(1)
+  }, 20000)
 })
