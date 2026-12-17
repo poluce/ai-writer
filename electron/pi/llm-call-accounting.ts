@@ -39,8 +39,9 @@ function logAgentCall(record: AgentCallRecord, startedAt: number, success: boole
 /**
  * 记一次成功的模型请求。
  *
- * harness 每完成一次请求（含压缩、结构化摘要这类嵌套请求）都会发一条
- * `usage` 事件，事件里带着这次请求的用量，因此不再需要包 streamFn。
+ * `AgentSession` 用 pi-durable 的 `GenerationTask.afterResponse` 钩子记录普通
+ * 生成请求，并用 `Models.completeSimple` 代理记录自动压缩摘要请求；两者都把
+ * 终态消息的用量记进 `llm_calls`。
  */
 export function recordAgentCall(
   identity: AgentCallIdentity,
@@ -51,7 +52,7 @@ export function recordAgentCall(
   logAgentCall({ ...identity, usage }, startedAt, success)
 }
 
-/** 记一次失败的模型请求：harness 的 `run_end(status: 'failed' | 'aborted')`。 */
+/** 记一次失败的模型请求：提供方错误/中断的终态消息，或未作答的运行结局。 */
 export function recordAgentFailure(identity: AgentCallIdentity, errorMessage: string): void {
   logAgentCall({ ...identity, usage: undefined, errorMessage }, Date.now(), false)
 }

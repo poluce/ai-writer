@@ -6,20 +6,17 @@ import path from 'node:path'
 import type { AgentMessage } from '@earendil-works/pi-agent-core'
 
 /**
- * App-owned Pi session persistence.
+ * Legacy Pi session reader used only for migration and its unit tests.
  *
- * Pi 1.10 removed the experimental harness (and with it `JsonlSessionRepo`,
- * `Session`, `Entry`, ...). Vela still owns real legacy v4 session files in
- * user projects, so this module provides the small persistence surface the
- * rest of the app codes against:
+ * New assistant conversations are stored by pi-durable under
+ * `.vela/agent-durable/<storageDir>/`; see `durable-conversation-store.ts`.
+ * `AgentConversationStore` keeps this module for two historical formats found
+ * in user projects:
  *
- * - `PiSession` / `PiSessionBranch`: async, context-compatible facade over one
- *   JSONL file. Values are addressed by `{ namespace, key }` like before.
- * - `MemorySessionRepo`: in-process sessions for tests and one-off use.
- * - `AgentConversationStore` (see `agent-conversation-store.ts`): scans the
- *   project session root, hydrates UI conversations and manages rename/delete.
- *
- * New files are flat `<sessionsRoot>/<id>.jsonl`, append-only JSONL:
+ * - legacy v4 files (`header.v === 4`, entry/value ops possibly wrapped in a
+ *   JSON array per line) written by the old Pi harness;
+ * - flat `vela-v1` files previously written by Vela itself at
+ *   `<sessionsRoot>/<id>.jsonl`:
  *
  * ```jsonl
  * {"kind":"header","format":"vela-agent-session","version":1,"id":"...","cwd":"...","createdAt":0}
@@ -28,10 +25,11 @@ import type { AgentMessage } from '@earendil-works/pi-agent-core'
  * {"kind":"name","value":"...","seq":3}
  * ```
  *
- * Existing legacy v4 files (`header.v === 4`, entry/value ops possibly wrapped
- * in a JSON array per line) are read in place. Appending a new entry, value or
- * name record to a legacy file keeps the legacy header untouched so nothing is
- * rewritten; readers of this module understand both record shapes.
+ * `AgentConversationStore` reads these files only; it never writes or appends
+ * to them during migration. `PiSession` / `PiSessionBranch` remain as the
+ * async facade over both record shapes so legacy data can be normalized into
+ * pi-durable entries (`durable-entry-mapping.ts`). `MemorySessionRepo` exists
+ * for in-process tests. Do not use `PiSession` to persist new Vela sessions.
  */
 
 /** 一个会话文件里唯一的消息分支名。 */
