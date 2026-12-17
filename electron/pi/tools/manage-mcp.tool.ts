@@ -1,6 +1,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { Type, StringEnum } from '@earendil-works/pi-ai'
+import { Type } from 'typebox'
 
+import { StringEnum } from './string-enum'
 import { mcpManager } from '../../mcp/mcp-manager'
 import {
   writingLanguageText,

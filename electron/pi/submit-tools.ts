@@ -1,5 +1,5 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { Type, type TSchema } from '@earendil-works/pi-ai'
+import { Type, type TSchema } from 'typebox'
 
 import type { SubmitToolName } from '../../src/shared/submit-contract'
 import type { AnyAgentTool } from './tool-types'

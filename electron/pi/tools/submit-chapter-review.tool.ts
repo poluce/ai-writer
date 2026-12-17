@@ -1,6 +1,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { StringEnum, Type } from '@earendil-works/pi-ai'
+import { Type } from 'typebox'
 
+import { StringEnum } from './string-enum'
 import { getCurrentProjectPath } from '../../database'
 import { BlueprintRepository } from '../../repositories/blueprint-repository'
 import { ConsistencyExemptionRepository } from '../../repositories/consistency-exemption-repository'
