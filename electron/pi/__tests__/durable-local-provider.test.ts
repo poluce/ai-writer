@@ -244,9 +244,7 @@ describe('AgentSession over the real pi-ai HTTP provider stack', () => {
       textReply('真实 HTTP 提供方路径完成。', { prompt: 150, completion: 12 }),
     )
     const logCall = vi.spyOn(LLMHistoryRepository, 'logCall').mockImplementation(() => {})
-    const { models, model } = createPiModels(profileFor(provider), {
-      modelSamplingParams: { temperature: 0.3 },
-    })
+    const { models, model } = createPiModels(profileFor(provider))
     const store = AgentConversationStore.forProject(projectPath)
     const durable = await store.open('conv-local-provider', { create: true })
     expect(durable).not.toBeNull()
@@ -274,8 +272,10 @@ describe('AgentSession over the real pi-ai HTTP provider stack', () => {
     expect(provider.requests[0].body).toMatchObject({
       model: 'mock-chat-model',
       stream: true,
-      temperature: 0.3,
     })
+    // 助手会话不再把模型档案里的温度/产品侧预算写进请求。
+    expect(provider.requests[0].body).not.toHaveProperty('temperature')
+    expect(provider.requests[0].body).not.toHaveProperty('reasoning_effort')
     const offeredTools = provider.requests[0].body.tools as Array<{ function?: { name?: string } }>
     expect(offeredTools.some(tool => tool.function?.name === 'manage_skills')).toBe(true)
     const firstRequestMessages = provider.requests[0].body.messages as Array<{ role?: string; content?: unknown }>
@@ -447,7 +447,6 @@ describe('AgentSession over the real pi-ai HTTP provider stack', () => {
       resolveConversationStore: () => store,
       resolveToolEnvironment: () => projectExecutionEnv(projectPath),
       resolveSkillRoots: () => [],
-      resolveCreativeStrategy: () => 'auto',
     })
     try {
       const result = await manager.prompt(

@@ -6,12 +6,9 @@ import type { ExecutionEnv } from './execution-env'
 import { abortAllPiInFlight, registerPiInFlight } from './in-flight'
 import { ConversationQueue } from './conversation-queue'
 import { createPiModels } from './pi-models'
-import { toPiModelSamplingParams } from './pi-stream-options'
-import { resolveGenerationParameters } from '../llm/generation-parameter-policy'
 import { buildToolsForAssistantType, confirmationToolNames, type AssistantDelegateHandler, type DelegatableAssistantType } from './tool-builder'
 import type { AgentConversationStore } from './agent-conversation-store'
 
-import type { CreativeStrategy } from '../../src/shared/reasoning-types'
 import type { AgentEditorSnapshot, PiAgentEvent, RendererActionSink } from '../../src/shared/agent-events'
 import type { AgentSkillCatalogEntry } from '../../src/shared/agent-skills'
 import type { AssistantThinkingLevel } from '../../src/shared/agent-runtime'
@@ -69,11 +66,6 @@ export interface AgentSessionManagerOptions {
   resolveToolEnvironment?: () => ExecutionEnv | null
   /** 允许直读正文的技能根（用户级 + 项目级）；不返回就只用目录快照。 */
   resolveSkillRoots?: () => readonly string[]
-  /**
-   * 助手对话的创作策略；工作流路径按各自的阶段解析，助手固定用 `general`。
-   * 不返回就按 `auto` 处理。
-   */
-  resolveCreativeStrategy?: () => CreativeStrategy | undefined
 }
 
 /**
@@ -469,20 +461,9 @@ export class AgentSessionManager {
       throw new AgentTurnRefusal('no-project', '打开项目后助手才可用')
     }
 
-    // 与工作流同一条生成参数策略：架构/蓝图助手走 planning，写作助手走 drafting，审稿助手走 review，主助手走 general。
-    const sampling = resolveGenerationParameters(profile, {
-      creativeStrategy: this.options.resolveCreativeStrategy?.(),
-      reasoningStage: assistantType === 'review'
-        ? 'review'
-        : assistantType === 'writer'
-          ? 'drafting'
-          : assistantType === 'architect' || assistantType === 'blueprint'
-            ? 'planning'
-            : 'general',
-    })
-    const { models, model } = createPiModels(profile, {
-      modelSamplingParams: toPiModelSamplingParams(sampling),
-    })
+    // 助手会话只保留 pi-durable / pi-ai 原生支持的运行时参数（模型与思考等级）。
+    // 温度、产品侧思考预算补丁等自定义采样不再进入助手请求；工作流单次生成仍按自己的策略走。
+    const { models, model } = createPiModels(profile)
     this.conversationSkills.set(conversationId, skills ?? [])
     const language = this.options.resolveLanguage(conversationId)
     const harnessSession = await store.open(conversationId, { create: true })
@@ -512,11 +493,8 @@ export class AgentSessionManager {
       tools,
       confirmationToolNames: confirmationToolNames(),
       ...(executionEnv ? { executionEnv } : {}),
-      sampling,
       thinkingLevel,
       assistantType,
-      // 用户没显式选等级时，产品侧的思考预算补丁照旧生效。
-      applySamplingThinking: requestedThinkingLevel === undefined,
       language,
       emit: (event) => this.options.emit(conversationId, event),
       session: harnessSession,

@@ -46,44 +46,19 @@ export function toPiSamplingParams(
 }
 
 /**
- * Model-level default sampling parameters for one pi-ai `Model`.
- *
- * The harness owns the request options it hands to providers and exposes no
- * temperature field, so the assistant track carries the resolved parameters
- * on the model itself. `temperature` rides inside `samplingParams` because the
- * OpenAI-compatible adapters merge those keys after the named request fields.
- */
-export function toPiModelSamplingParams(
-  params: ResolvedGenerationParameters,
-): Record<string, unknown> | undefined {
-  const sampling = { ...toPiSamplingParams(params) }
-  if (params.temperature !== undefined) sampling.temperature = params.temperature
-  return Object.keys(sampling).length > 0 ? sampling : undefined
-}
-
-export interface GooglePayloadPatchOptions {
-  /**
-   * 是否允许用产品侧解析出的思考预算改写 `thinkingConfig`。
-   *
-   * 助手会话里用户显式选了思考等级时传 false：那个等级由 harness 直接下发给
-   * 适配器，再被预算覆盖会让用户的选择失效。
-   */
-  applyThinking?: boolean
-}
-
-/**
  * Apply the resolved parameters to a Google adapter payload.
  *
  * pi-ai's Google adapter builds `{ model, contents, config }` and only honors
  * `StreamOptions.temperature`; `samplingParams` (and therefore the whole
- * Gemini reasoning directive) are dropped. The harness does not pass a
- * temperature either, so both tracks patch the payload through `onPayload`.
- * Anything without a `config` object (every other adapter) is returned as is.
+ * Gemini reasoning directive) are dropped. The workflow/single-shot track
+ * therefore patches the payload before sending. The pi-durable assistant
+ * session no longer applies product-side temperature or thinking budgets and
+ * relies on pi-durable/pi-ai defaults. Anything without a `config` object
+ * (every other adapter) is returned as is.
  */
 export function patchGoogleSamplingPayload(
   payload: unknown,
   params: ResolvedGenerationParameters,
-  options: GooglePayloadPatchOptions = {},
 ): unknown {
   if (!payload || typeof payload !== 'object') return payload
   const request = payload as { model?: unknown; config?: unknown }
@@ -92,8 +67,7 @@ export function patchGoogleSamplingPayload(
   if (params.temperature !== undefined) config.temperature = params.temperature
   const reasoning = params.reasoning
   if (
-    options.applyThinking !== false
-    && reasoning?.adapter === 'gemini-thinking-budget'
+    reasoning?.adapter === 'gemini-thinking-budget'
     && reasoning.thinkingBudget > 0
   ) {
     config.thinkingConfig = {

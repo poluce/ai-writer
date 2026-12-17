@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   patchGoogleSamplingPayload,
-  toPiModelSamplingParams,
   toPiSamplingParams,
 } from '../pi-stream-options'
 
@@ -34,28 +33,6 @@ describe('toPiSamplingParams', () => {
 
   it('omits samplingParams when nothing extra is set', () => {
     expect(toPiSamplingParams({ temperature: 1, maxTokens: 256 })).toBeUndefined()
-  })
-})
-
-describe('toPiModelSamplingParams', () => {
-  it('carries the profile temperature so the harness track can apply it', () => {
-    expect(toPiModelSamplingParams({
-      temperature: 0.6,
-      maxTokens: 512,
-      reasoning: { adapter: 'openai-reasoning-effort', reasoningEffort: 'high' },
-    })).toEqual({ reasoning_effort: 'high', temperature: 0.6 })
-  })
-
-  it('omits a temperature the provider must not receive', () => {
-    expect(toPiModelSamplingParams({
-      temperature: undefined,
-      maxTokens: 512,
-      reasoning: { adapter: 'deepseek-v4-thinking', thinking: 'enabled', reasoningEffort: 'low' },
-    })).toEqual({ thinking: { type: 'enabled' }, reasoning_effort: 'low' })
-  })
-
-  it('returns nothing when the model has no product parameters', () => {
-    expect(toPiModelSamplingParams({ temperature: undefined, maxTokens: 256 })).toBeUndefined()
   })
 })
 
@@ -120,18 +97,4 @@ describe('patchGoogleSamplingPayload', () => {
     expect(payload.config.thinkingConfig).toEqual({ includeThoughts: true, thinkingLevel: 'HIGH' })
   })
 
-  it('leaves the thinking budget alone when the user picked a level', () => {
-    const payload = { model: 'gemini-2.5-flash-lite', contents: [], config: {} }
-    patchGoogleSamplingPayload(
-      payload,
-      {
-        temperature: 0.5,
-        maxTokens: 4096,
-        reasoning: { adapter: 'gemini-thinking-budget', thinkingBudget: 8192 },
-      },
-      { applyThinking: false },
-    )
-    // 温度照旧补进去，思考留给 harness 下发的等级。
-    expect(payload.config).toEqual({ temperature: 0.5 })
-  })
 })

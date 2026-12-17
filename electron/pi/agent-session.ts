@@ -32,8 +32,6 @@ import { toHarnessTool, type AnyAgentTool, type AnyHarnessTool } from './tool-ty
 import { buildExecutionTools } from './execution-tools'
 import { ConfinedExecutionEnv } from './confined-execution-env'
 import type { ExecutionEnv } from './execution-env'
-import { patchGoogleSamplingPayload } from './pi-stream-options'
-import type { ResolvedGenerationParameters } from '../llm/generation-parameter-policy'
 import { logFailure, logInfo } from '../../src/shared/fail-log'
 import { buildAppContextEnvelope, composeUserMessageWithAppContext } from './agent-l1-context'
 import type { AgentEditorSnapshot, PiAgentEvent, PiToolCallInfo } from '../../src/shared/agent-events'
@@ -114,14 +112,10 @@ export interface AgentSessionOptions {
   compactionSettings?: AgentCompactionSettings
   /** 生成重试策略；缺省沿用 pi-durable 的默认值。 */
   retrySettings?: Partial<ConversationRetryPolicy>
-  /** 采样参数：OpenAI 兼容走 `model.samplingParams`，Gemini 走 `beforeProviderRequest`。 */
-  sampling?: ResolvedGenerationParameters
   /** 思考等级；缺省 `off`。 */
   thinkingLevel?: AssistantThinkingLevel
   /** 助手类型：通用写作助手（general）、架构助手（architect）等。 */
   assistantType?: AssistantType
-  /** 产品侧思考预算补丁是否生效。 */
-  applySamplingThinking?: boolean
 }
 
 interface PendingConfirmation {
@@ -172,13 +166,11 @@ export class AgentSession {
   private readonly conversationId: string | null
   private readonly confirmationNames: ReadonlySet<string>
   private readonly modelIdentity: { modelId: string; modelName: string }
-  private readonly applySamplingThinking: boolean
   private readonly session: DurableConversationSession
   private readonly thinkingLevel: AssistantThinkingLevel
   private readonly assistantType: AssistantType
   private readonly commitTracker: ConfinedExecutionEnv | null
   private readonly executionEnv: ExecutionEnv | null
-  private readonly sampling: ResolvedGenerationParameters | null
   private readonly registry: Registry
   private accountedModels: Models | null = null
 
@@ -215,7 +207,6 @@ export class AgentSession {
     this.conversationId = options.conversationId ?? null
     this.confirmationNames = options.confirmationToolNames ?? new Set<string>()
     this.modelIdentity = options.modelIdentity
-    this.applySamplingThinking = options.applySamplingThinking ?? true
     this.session = options.session
     this.thinkingLevel = options.thinkingLevel ?? 'off'
     this.assistantType = options.assistantType ?? (
@@ -227,7 +218,6 @@ export class AgentSession {
     this.commitTracker = options.executionEnv instanceof ConfinedExecutionEnv
       ? options.executionEnv
       : null
-    this.sampling = options.sampling ?? null
     this.domainTools = [...options.tools]
     for (const tool of options.tools) this.toolsMap.set(tool.name, tool)
     this.systemPrompt = options.systemPrompt
@@ -337,16 +327,6 @@ export class AgentSession {
         hook(GenerationTask, {
           beforeRequest: () => {
             this.requestStartedAt = Date.now()
-            return undefined
-          },
-          beforeProviderRequest: (request: { model: { api?: string }; payload: unknown }) => {
-            if (this.sampling && request.model.api === 'google-generative-ai') {
-              return {
-                payload: patchGoogleSamplingPayload(request.payload, this.sampling, {
-                  applyThinking: this.applySamplingThinking,
-                }),
-              }
-            }
             return undefined
           },
           afterResponse: (message) => {

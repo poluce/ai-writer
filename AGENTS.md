@@ -127,6 +127,7 @@ flowchart TD
   * **Google Gemini**：映射为 `thinkingBudget: 0 | 1024 | 8192 | 24576`；
   * **DeepSeek V4**：映射为 `thinking: { type: 'enabled', reasoning_effort: ... }` 或 `thinking: { type: 'disabled' }`；
 * **安全优雅降级**：若模型本身不支持推理思考（`capabilities.reasoning !== true`），策略自动返回 `status: 'unsupported'`，底层直接发起标准采样请求，绝不会发送非法字段给服务商导致报错中断。
+* **作用范围**：工作流生成与单次生成仍按模型档案应用温度/思考预算策略；助手会话改由 pi-durable 驱动后，只使用 pi-durable / pi-ai 原生支持的模型与思考等级，不再向助手请求写入应用自定的温度或思考预算补丁。
 
 ### 4. 生成运行时与任务取消调度（Generation Runtime & AbortSignal）
 * 位于 `src/services/generation/generation-runtime.ts`；

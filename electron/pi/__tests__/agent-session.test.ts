@@ -94,7 +94,6 @@ async function buildSession(options: {
   withExecutionEnv?: boolean
   executionEnv?: ExecutionEnv
   thinkingLevel?: 'off' | 'low' | 'medium' | 'high'
-  applySamplingThinking?: boolean
   /** Pre-existing durable storage directory (for reopen tests). */
   directory?: string
 } = {}): Promise<HarnessHandle> {
@@ -140,9 +139,6 @@ async function buildSession(options: {
     ...(options.compactionSettings ? { compactionSettings: options.compactionSettings } : {}),
     ...(options.retrySettings ? { retrySettings: options.retrySettings } : {}),
     ...(options.thinkingLevel ? { thinkingLevel: options.thinkingLevel } : {}),
-    ...(options.applySamplingThinking === undefined
-      ? {}
-      : { applySamplingThinking: options.applySamplingThinking }),
     language: 'zh-CN',
     ...(options.executionEnv
       ? { executionEnv: options.executionEnv }
@@ -418,7 +414,6 @@ describe('AgentSession (pi-durable)', () => {
   it('persists the requested thinking level in the session configuration snapshot', async () => {
     const { session, durableSession, events } = await buildSession({
       thinkingLevel: 'medium',
-      applySamplingThinking: false,
       responses: [fauxAssistantMessage('你好')],
       tools: [],
       confirmationToolNames: new Set(),

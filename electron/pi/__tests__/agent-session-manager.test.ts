@@ -250,10 +250,12 @@ describe('AgentSessionManager', () => {
     await manager.prompt('conv-2', 'hi', undefined, undefined, undefined, undefined, 'high')
 
     expect(h.createdOptions[0].thinkingLevel).toBe('off')
-    expect(h.createdOptions[0].applySamplingThinking).toBe(true)
     expect(h.createdOptions[1].thinkingLevel).toBe('high')
-    // 用户显式选了等级：产品侧的思考预算补丁让位。
-    expect(h.createdOptions[1].applySamplingThinking).toBe(false)
+    // 助手会话不再携带产品侧的采样/预算补丁，只把原生思考等级交给 pi-durable。
+    expect(h.createdOptions[0].sampling).toBeUndefined()
+    expect(h.createdOptions[1].sampling).toBeUndefined()
+    expect(h.createdOptions[0].applySamplingThinking).toBeUndefined()
+    expect(h.createdOptions[1].applySamplingThinking).toBeUndefined()
   })
 
   it('rebuilds the session when the model changes mid-conversation', async () => {

@@ -113,15 +113,9 @@ describe('createPiModels', () => {
     }))).toThrow(/原生工具调用/)
   })
 
-  it('carries product sampling parameters on the model for the harness track', () => {
-    const { model } = createPiModels(profile(), {
-      modelSamplingParams: { temperature: 0.4, reasoning_effort: 'medium' },
-    })
-
-    expect(model.samplingParams).toEqual({ temperature: 0.4, reasoning_effort: 'medium' })
-  })
-
-  it('leaves the model sampling parameters unset without a product policy', () => {
-    expect(createPiModels(profile()).model.samplingParams).toBeUndefined()
+  it('does not attach product sampling parameters or rely on profile temperature', () => {
+    // 助手会话完全交给 pi-durable / pi-ai 的默认请求参数；模型档案里的温度
+    // 仍用于工作流单次生成，但不再注入到这里。
+    expect(createPiModels(profile({ temperature: 0.4 })).model.samplingParams).toBeUndefined()
   })
 })
