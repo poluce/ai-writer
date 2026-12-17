@@ -178,4 +178,55 @@ describe('manage_skills tool', () => {
     await expect(tool.execute('call-8b', { action: 'update', name: 'review-chapter', content: 'hack' }))
       .rejects.toThrow('内置技能受保护只读')
   })
+
+  it('formats loaded skills with the app-owned <skill> invocation block', async () => {
+    const tool = createManageSkillsTool('zh-CN', catalogSkills)
+    const builtin = await tool.execute('call-9a', { action: 'load', name: 'review-chapter' })
+    expect(builtin.content[0]).toEqual({
+      type: 'text',
+      text:
+        '<skill name="review-chapter" location="managed://skills/review-chapter/SKILL.md">\n' +
+        'References are relative to managed://skills/review-chapter.\n\n' +
+        '# 章节审阅指南\n检查逻辑与人物性格。\n' +
+        '</skill>',
+    })
+
+    const root = temporaryDir()
+    const skillDir = path.join(root, 'scene-craft')
+    fs.mkdirSync(skillDir, { recursive: true })
+    const skillFile = path.join(skillDir, 'SKILL.md')
+    fs.writeFileSync(skillFile, '---\nname: scene-craft\ndescription: 场景塑造\n---\n磁盘上的正文。', 'utf8')
+    const onDiskTool = createManageSkillsTool('zh-CN', [{
+      name: 'scene-craft',
+      description: '场景塑造',
+      location: skillFile,
+      source: 'user',
+      content: '快照正文。',
+    }], [root])
+    const onDisk = await onDiskTool.execute('call-9b', { action: 'load', name: 'scene-craft' })
+    expect(onDisk.content[0]).toEqual({
+      type: 'text',
+      text:
+        `<skill name="scene-craft" location="${skillFile}">\n` +
+        `References are relative to ${skillDir}.\n\n` +
+        '磁盘上的正文。\n' +
+        '</skill>',
+    })
+  })
+
+  it('keeps optional parameters optional in the serialized JSON Schema', () => {
+    const tool = createManageSkillsTool('zh-CN', [])
+    const schema = tool.parameters as {
+      required?: string[]
+      properties: Record<string, { enum?: string[]; description?: string }>
+    }
+    const serialized = JSON.stringify(schema)
+
+    expect(serialized).not.toContain('~optional')
+    expect(schema.required ?? []).not.toContain('action')
+    expect(schema.properties.stage.enum).toEqual(['planning', 'drafting', 'review', 'refinement'])
+    expect(schema.properties.audience.enum).toEqual(['all', 'general', 'architect', 'blueprint', 'writer', 'review'])
+    expect(schema.properties.scope.enum).toEqual(['project', 'user'])
+    expect(schema.properties.action.enum).toContain('load')
+  })
 })
