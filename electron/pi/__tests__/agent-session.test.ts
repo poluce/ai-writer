@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import type { AgentTool } from '@earendil-works/pi-agent-core'
@@ -20,6 +20,8 @@ import {
 import { fauxChatModel } from './faux-model'
 
 import { AgentSession, VELA_SESSION_CONFIG } from '../agent-session'
+import type { DurableConversationSession } from '../agent-conversation-store'
+import { LLMHistoryRepository } from '../../repositories/llm-repository'
 import { extractAuthorMessageText } from '../agent-l1-context'
 import { ConfinedExecutionEnv } from '../confined-execution-env'
 import { LocalExecutionEnv } from '../local-execution-env'
@@ -54,7 +56,7 @@ const addTool: AgentTool<typeof AddSchema, { sum: number }> = {
 }
 
 /** Minimal DurableConversationSession backed by a temp pi-durable JSONL storage dir. */
-function fakeSession(storageDir: string, id = 'conv-1') {
+function fakeSession(storageDir: string, id = 'conv-1'): DurableConversationSession {
   const values = new Map<string, unknown>()
   return {
     id,
@@ -70,7 +72,7 @@ function fakeSession(storageDir: string, id = 'conv-1') {
       values.set(`${name.namespace}/${name.key}`, value)
     },
     close: async () => {},
-  }
+  } as unknown as DurableConversationSession
 }
 
 interface HarnessHandle {
@@ -87,6 +89,7 @@ async function buildSession(options: {
   systemPrompt?: string
   responses?: FauxResponseStep[]
   compactionSettings?: { enabled: boolean; reserveTokens: number; keepRecentTokens: number }
+  retrySettings?: { enabled?: boolean; maxRetries?: number; baseDelayMs?: number }
   contextWindow?: number
   withExecutionEnv?: boolean
   executionEnv?: ExecutionEnv
@@ -135,6 +138,7 @@ async function buildSession(options: {
     tools: (options.tools ?? [addTool]) as never,
     ...(options.confirmationToolNames ? { confirmationToolNames: options.confirmationToolNames } : {}),
     ...(options.compactionSettings ? { compactionSettings: options.compactionSettings } : {}),
+    ...(options.retrySettings ? { retrySettings: options.retrySettings } : {}),
     ...(options.thinkingLevel ? { thinkingLevel: options.thinkingLevel } : {}),
     ...(options.applySamplingThinking === undefined
       ? {}
@@ -660,4 +664,113 @@ describe('AgentSession (pi-durable)', () => {
     expect(events.some(event => event.type === 'error')).toBe(true)
     expect(faux.getPendingResponseCount()).toBe(1)
   }, 20000)
+
+  it('records one successful llm_calls row per model turn with its usage', async () => {
+    const logCall = vi.spyOn(LLMHistoryRepository, 'logCall').mockImplementation(() => {})
+    try {
+      const { session, events } = await buildSession({
+        confirmationToolNames: new Set(['add_numbers']),
+      })
+      await session.prompt('What is 12 + 7?')
+      await session.close()
+      expect(events.some(event => event.type === 'done')).toBe(true)
+      expect(logCall).toHaveBeenCalledTimes(2)
+      for (const call of logCall.mock.calls) {
+        expect(call[0]).toMatchObject({
+          purpose: 'agent',
+          success: true,
+          modelId: 'faux-model',
+          modelName: 'faux-model',
+        })
+        expect(call[0].totalTokens).toBeGreaterThanOrEqual(0)
+        expect(call[0].durationMs).toBeGreaterThanOrEqual(0)
+      }
+    } finally {
+      logCall.mockRestore()
+    }
+  })
+
+  it('surfaces a provider failure once and records it as a failed llm_calls row', async () => {
+    const logCall = vi.spyOn(LLMHistoryRepository, 'logCall').mockImplementation(() => {})
+    try {
+      const { session, events } = await buildSession({
+        tools: [],
+        confirmationToolNames: new Set(),
+        retrySettings: { enabled: false },
+        responses: [
+          fauxAssistantMessage('', { stopReason: 'error', errorMessage: 'provider exploded' }),
+        ],
+      })
+      await session.prompt('会失败的请求')
+      await session.close()
+      const errorEvent = events.find(event => event.type === 'error')
+      expect(errorEvent?.type).toBe('error')
+      if (errorEvent?.type === 'error') {
+        expect(errorEvent.message).toContain('provider exploded')
+      }
+      expect(events.some(event => event.type === 'done')).toBe(false)
+      expect(logCall).toHaveBeenCalledTimes(1)
+      expect(logCall.mock.calls[0][0]).toMatchObject({
+        purpose: 'agent',
+        success: false,
+      })
+      expect(String(logCall.mock.calls[0][0].errorMessage)).toContain('provider exploded')
+    } finally {
+      logCall.mockRestore()
+    }
+  }, 20000)
+
+  it('compacts old context through pi-durable and accounts for the summarization request', async () => {
+    const logCall = vi.spyOn(LLMHistoryRepository, 'logCall').mockImplementation(() => {})
+    try {
+      const { session, directory, events } = await buildSession({
+        tools: [],
+        confirmationToolNames: new Set(),
+        contextWindow: 300,
+        compactionSettings: { enabled: true, reserveTokens: 100, keepRecentTokens: 20 },
+        responses: [
+          fauxAssistantMessage('这是旧对话的压缩摘要。'),
+          fauxAssistantMessage('基于摘要的回答。'),
+        ],
+      })
+      await session.seedHistory([
+        { role: 'user', content: '旧问题一：' + '甲'.repeat(300) },
+        { role: 'assistant', content: '旧回答一：' + '乙'.repeat(300) },
+        { role: 'user', content: '旧问题二：' + '丙'.repeat(300) },
+        { role: 'assistant', content: '旧回答二：' + '丁'.repeat(300) },
+      ])
+      await session.prompt('现在的新问题')
+      await session.close()
+
+      expect(events.some(event => event.type === 'error')).toBe(false)
+      expect(events.some(event => event.type === 'done')).toBe(true)
+      const entries = await readDurableEntries(directory)
+      expect(entries.some(entry => entry.kind === 'pi.compaction')).toBe(true)
+
+      // 读取压缩后的生成请求上下文：系统摘要被带入，旧原文不再全部出现。
+      const generationContext = capturedContexts.at(-1)
+      expect(generationContext).toBeDefined()
+      const messages = generationContext?.messages ?? []
+      const flatten = (message: { content: unknown }): string =>
+        typeof message.content === 'string'
+          ? message.content
+          : Array.isArray(message.content)
+            ? message.content
+              .map(part => (part && typeof part === 'object' && 'text' in part ? String((part as { text: unknown }).text) : ''))
+              .join('')
+            : ''
+      const joined = messages.map(flatten).join('\n')
+      expect(joined).toContain('这是旧对话的压缩摘要。')
+      expect(joined).toContain('现在的新问题')
+      expect(joined).not.toContain('旧问题一')
+
+      // 两次成功请求：压缩摘要 + 最终生成回答。
+      expect(logCall).toHaveBeenCalledTimes(2)
+      for (const call of logCall.mock.calls) {
+        expect(call[0]).toMatchObject({ purpose: 'agent', success: true })
+      }
+    } finally {
+      logCall.mockRestore()
+    }
+  }, 30000)
 })

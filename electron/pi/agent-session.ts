@@ -10,6 +10,7 @@ import {
   hook,
   section,
   type Conversation,
+  type ConversationRetryPolicy,
   type ConversationView,
   type Extension,
   type Harness as DurableHarness,
@@ -111,6 +112,8 @@ export interface AgentSessionOptions {
   conversationId?: string
   /** 压缩阈值；默认与旧 harness 一致。 */
   compactionSettings?: AgentCompactionSettings
+  /** 生成重试策略；缺省沿用 pi-durable 的默认值。 */
+  retrySettings?: Partial<ConversationRetryPolicy>
   /** 采样参数：OpenAI 兼容走 `model.samplingParams`，Gemini 走 `beforeProviderRequest`。 */
   sampling?: ResolvedGenerationParameters
   /** 思考等级；缺省 `off`。 */
@@ -162,6 +165,7 @@ export class AgentSession {
   private readonly models: Models
   private readonly model: PiModelRuntime['model']
   private readonly compactionSettings: AgentCompactionSettings
+  private readonly retrySettings: Partial<ConversationRetryPolicy> | null
   private readonly emit: (event: PiAgentEvent) => void
   private readonly language: WritingLanguage
   private readonly conversationId: string | null
@@ -175,11 +179,13 @@ export class AgentSession {
   private readonly executionEnv: ExecutionEnv | null
   private readonly sampling: ResolvedGenerationParameters | null
   private readonly registry: Registry
+  private accountedModels: Models | null = null
 
   private domainTools: AnyAgentTool[]
   private systemPrompt: string
   private editorSnapshot: AgentEditorSnapshot | null = null
   private requestStartedAt: number | null = null
+  private failureRecordedForRun = false
   private readonly pendingConfirmations = new Map<string, PendingConfirmation>()
   private readonly toolCalls = new Map<string, PiToolCallInfo>()
   private readonly announcedToolCalls = new Set<string>()
@@ -202,6 +208,7 @@ export class AgentSession {
     this.models = options.models
     this.model = options.model
     this.compactionSettings = options.compactionSettings ?? DEFAULT_COMPACTION_SETTINGS
+    this.retrySettings = options.retrySettings ?? null
     this.emit = options.emit
     this.language = options.language
     this.conversationId = options.conversationId ?? null
@@ -236,10 +243,11 @@ export class AgentSession {
     const storage = await openNodeJsonlStorage(this.session.storageDir, BACKGROUND_CONTEXT)
     this.registry.install(this.buildExtension())
     this.harness = await Harness.open(storage, {
-      models: this.models,
+      models: this.accountingModels(),
       registry: this.registry,
       settings: {
         compaction: { ...this.compactionSettings },
+        ...(this.retrySettings ? { retry: { ...this.retrySettings } } : {}),
       },
       onReport: (report) => {
         if (report.kind === 'task_faulted' || report.kind === 'storage_failed') {
@@ -277,6 +285,37 @@ export class AgentSession {
     }
   }
 
+  /**
+   * pi-durable 的自动压缩用 `Models.completeSimple` 直连模型，不走 GenerationTask
+   * 的 `afterResponse` 钩子；这里包一层 Proxy，让压缩摘要请求的用量也进 `llm_calls`。
+   * 生成请求仍由 `afterResponse` 记账，避免重复。
+   */
+  private accountingModels(): Models {
+    if (this.accountedModels) return this.accountedModels
+    const target = this.models
+    this.accountedModels = new Proxy(target, {
+      get: (object, property, receiver) => {
+        if (property === 'completeSimple') {
+          return async (
+            model: Parameters<Models['completeSimple']>[0],
+            context: Parameters<Models['completeSimple']>[1],
+            options: Parameters<Models['completeSimple']>[2],
+          ) => {
+            const startedAt = Date.now()
+            const message = await target.completeSimple(model, context, options)
+            if (message.stopReason !== 'error' && message.stopReason !== 'aborted') {
+              recordAgentCall(this.modelIdentity, message.usage, startedAt, true)
+            }
+            return message
+          }
+        }
+        const value = Reflect.get(object, property, receiver)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+    return this.accountedModels
+  }
+
   // ===== 扩展：工具 / 系统提示 / 钩子 =====
 
   private buildExtension(): Extension {
@@ -288,8 +327,8 @@ export class AgentSession {
       tools: this.buildToolRegistrations(),
       hooks: [
         hook(ToolTask, {
-          beforeTool: async (call, _api, _context) => this.beforeTool(call),
-          afterTool: async (call, result, _api, _context) => this.afterTool(call, result),
+          beforeTool: async (call) => this.beforeTool(call),
+          afterTool: async (call, result) => this.afterTool(call, result),
         }),
         hook(GenerationTask, {
           beforeRequest: () => {
@@ -306,7 +345,7 @@ export class AgentSession {
             }
             return undefined
           },
-          afterResponse: (message, _api, _context) => {
+          afterResponse: (message) => {
             this.recordResponse(message)
             return undefined
           },
@@ -361,10 +400,13 @@ export class AgentSession {
     usage?: Usage
   }): void {
     if (message.stopReason === 'error' || message.stopReason === 'aborted') {
-      recordAgentFailure(
-        this.modelIdentity,
-        message.errorMessage || (message.stopReason === 'aborted' ? 'aborted' : '生成失败'),
-      )
+      if (!this.failureRecordedForRun) {
+        this.failureRecordedForRun = true
+        recordAgentFailure(
+          this.modelIdentity,
+          message.errorMessage || (message.stopReason === 'aborted' ? 'aborted' : '生成失败'),
+        )
+      }
       return
     }
     const startedAt = this.requestStartedAt ?? Date.now()
@@ -683,6 +725,8 @@ export class AgentSession {
     this.fullText = ''
     this.streamedText = ''
     this.streamAttemptKey = ''
+    this.requestStartedAt = null
+    this.failureRecordedForRun = false
     this.busy = true
     const envelope = buildAppContextEnvelope(this.editorSnapshot, this.language)
     const content = envelope ? composeUserMessageWithAppContext(input, envelope) : input
@@ -696,7 +740,7 @@ export class AgentSession {
         this.emit({ type: 'done', fullText: this.fullText })
       } else {
         const failure = await this.describeFailure(settled)
-        recordAgentFailure(this.modelIdentity, failure)
+        if (!this.failureRecordedForRun) recordAgentFailure(this.modelIdentity, failure)
         logFailure('Agent', 'run failed', undefined, {
           conversationId: this.conversationId,
           error: failure,
@@ -705,7 +749,7 @@ export class AgentSession {
       }
     } catch (error) {
       const messageText = error instanceof Error ? error.message : String(error)
-      recordAgentFailure(this.modelIdentity, messageText)
+      if (!this.failureRecordedForRun) recordAgentFailure(this.modelIdentity, messageText)
       logFailure('Agent', 'prompt rejected', undefined, {
         conversationId: this.conversationId,
         error: messageText,
@@ -728,9 +772,9 @@ export class AgentSession {
     } catch {
       // fall through to the settled record
     }
-    const record = settled as unknown as { reason?: string; detail?: string }
-    if (!reason && record.reason) reason = record.reason
-    if (!detail && record.detail) detail = record.detail
+    const record = settled as unknown as { reason?: unknown; detail?: unknown }
+    if (!reason && typeof record.reason === 'string') reason = record.reason
+    if (!detail && record.detail !== undefined) detail = failureDetailText(record.detail)
     if (reason === 'aborted') return this.language === 'en-US' ? 'Generation stopped' : '生成已中断'
     if (detail) return detail
     if (reason === 'turn_limit') return this.language === 'en-US' ? 'Too many tool rounds' : '工具轮次已达上限'
@@ -806,6 +850,22 @@ export class AgentSession {
       return false
     }
   }
+}
+
+/** 把 durable 的 failure detail（可能是字符串或 JSON）整理成可展示文本。 */
+function failureDetailText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'object') {
+    const message = (value as { message?: unknown }).message
+    if (typeof message === 'string') return message
+    try {
+      return JSON.stringify(value)
+    } catch {
+      return ''
+    }
+  }
+  return String(value)
 }
 
 /** 工具失败时给渲染层的原因文本（来自 durable ToolExecutionResult.output）。 */

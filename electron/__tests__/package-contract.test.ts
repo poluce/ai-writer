@@ -22,6 +22,8 @@ describe('release dependency contract', () => {
     expect(existsSync('package-lock.json')).toBe(false)
     expect(pkg.dependencies?.['@earendil-works/pi-ai']).toBeTruthy()
     expect(pkg.dependencies?.['@earendil-works/pi-agent-core']).toBeTruthy()
+    expect(pkg.dependencies?.['@earendil-works/pi-durable']).toBeTruthy()
+    expect(pkg.dependencies?.['@earendil-works/chord']).toBeTruthy()
     expect(pkg.dependencies?.['@modelcontextprotocol/sdk']).toBeTruthy()
   })
 
@@ -43,7 +45,7 @@ describe('release dependency contract', () => {
     expect(builder).not.toContain('node_modules/@earendil-works')
 
     const viteConfig = readFileSync('vite.config.ts', 'utf8')
-    expect(viteConfig).toContain('/^@earendil-works\\/pi-(ai|agent-core)(\\/|$)/')
+    expect(viteConfig).toContain('/^@earendil-works\\/(pi-(ai|agent-core|durable|schema|telemetry|codemode|images)|chord)(\\/|$)/')
     expect(viteConfig).toContain('/^@modelcontextprotocol\\/sdk(\\/|$)/')
 
     const safeFileSystem = readFileSync('electron/security/windows-safe-file-system.ts', 'utf8')

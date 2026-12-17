@@ -40,8 +40,8 @@ ai-writer（代号 Vela）是一个面向长篇小说严肃创作的**本地优�
   * 全局配置：`~/.vela/config.json`
   * 模型凭据：`~/.vela/models.json`
   * 最近工程：`~/.vela/recent-projects.json`
-  * 全局助手会话：`~/.vela/agent-sessions/`
-  * 项目内部：`<项目根>/.vela/vela.db`（SQLite 权威事实表）与 `<项目根>/.vela/agent-sessions/`（Pi Agent 原生会话事件日志）
+  * 项目内部：`<项目根>/.vela/vela.db`（SQLite 权威事实表）与 `<项目根>/.vela/agent-durable/`（pi-durable 会话 JSONL 存储与索引）
+  * 旧版助手会话存档（只读迁移源）：`<项目根>/.vela/agent-sessions/`
 
 ### 2. 分层架构概览
 
@@ -133,14 +133,14 @@ flowchart TD
 * 生成请求统一封装为 `GenerationCompletionRequest`（携带 `modelId`、`messages`、`plan`、`signal` 与 `submitTool`）；
 * 请求直接绑定标准的 Web 标准 `AbortSignal`；用户点击取消或组件卸载时立即触发中断，安全终止远程 HTTP 连接与本地流式响应，杜绝请求悬挂与资源泄漏。
 
-### 5. Pi Agent 内核与单一真实数据源（Single Source of Truth）
-* **深度复用 Pi Agent，拒绝盲目自研**：
-  * 助手对话的循环、工具执行与事件由 `@earendil-works/pi-agent-core` 的 `Agent` 承担，模型调用统一走 `@earendil-works/pi-ai`，基于标准 Function Calling；
-  * 当前依赖为 Pi `1.10.x`：该版本只保留 `Agent` 与工具循环，不再提供旧 `AgentHarness`/`SessionRepo`/`ExecutionEnv`/Skills 等实验性 harness API。Vela 在 `electron/pi/` 自持最小运行时：`agent-session.ts`（Agent 适配、钩子、压缩）、`agent-session-store.ts`（JSONL 会话仓储并兼容旧 v4 会话）、`execution-env.ts` + `local-execution-env.ts` + `execution-tools.ts`（执行环境与 read/write/edit/bash）、`agent-system-prompt.ts` + `electron/services/writing-skill-catalog.ts`（技能目录）。新增能力优先复用 Pi `Agent` 的钩子（`beforeToolCall`/`afterToolCall`/`transformContext`/`onPayload`）与 `pi-ai`，不要引入 Pi 旧 harness 导入。
+### 5. Pi Durable 内核与单一真实数据源（Single Source of Truth）
+* **深度复用 Pi Durable，拒绝盲目自研**：
+  * 助手对话的多轮循环、工具任务、重试、自动压缩与崩溃恢复由 `@earendil-works/pi-durable` 的 `Harness` 承担，模型与底层传输走 `@earendil-works/pi-ai`，基于标准 Function Calling；
+  * 当前依赖为 Pi `1.10.x`：`pi-agent-core` 只保留 `Agent` / 工具循环，旧的 `AgentHarness` / `SessionRepo` / `ExecutionEnv` / Skills 等实验性 harness API 已移除。Vela 在 `electron/pi/` 中通过 `agent-session.ts` 把领域工具、执行工具、确认钩子、系统提示与用量记账适配到 pi-durable 扩展；`execution-env.ts` + `local-execution-env.ts` + `execution-tools.ts` 仍是应用自有的执行环境与 read/write/edit/bash；`agent-system-prompt.ts` + `electron/services/writing-skill-catalog.ts` 是应用自有技能目录。新增能力优先复用 pi-durable 的扩展/钩子/watch API 与 `pi-ai`，不要引入已移除的 Pi 旧 harness 导入。
 * **物理仓储唯一真实数据源**：
   * 彻底废除前端 `agent-conversations.json` 双轨写盘与防抖定时器；
-  * 物理存储 100% 收归主进程应用自有的 JSONL 会话仓储（`.vela/agent-sessions/*.jsonl`），前端纯粹作为无状态视图层通过 `agent:list-conversations` 恢复会话；
-  * 新会话由 `PiSession` 以 `vela-agent-session` v1 JSONL 追加写入；旧的 Pi v4 会话可只读解析、追加兼容；会话标题通过 `session.setName()` 追加 `kind: "name"` 记录固化在 `.jsonl`。
+  * 每个 Vela 会话对应 `<项目>/.vela/agent-durable/<id>/` 下独立的 pi-durable JSONL storage（`main.jsonl` + 文档日志），由 `AgentConversationStore` + `DurableConversationSession`（`electron/pi/agent-conversation-store.ts` / `durable-conversation-store.ts`）管理；`.vela/agent-durable/index.json` 是应用侧元数据索引（标题、配置快照、legacy 来源）。
+  * 旧 `<项目>/.vela/agent-sessions/**/*.jsonl`（Pi v4 与上一版 vela-v1）在首次列出、打开或重命名时自动迁移进 pi-durable 存储；旧文件只读不改（删除会话时才清理），迁移记录写入索引，绝不重复导入。旧会话读取与折叠逻辑保留在 `agent-session-store.ts` / `durable-entry-mapping.ts`。
 * **双模态执行总开关**：
   * 边栏助手支持 `[ 计划 | 写作 ]` 双模态切换；
   * **写作模式**：创作工具调用全自动静默放行物理落盘，零弹窗阻断；
