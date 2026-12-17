@@ -119,7 +119,7 @@ export type CharacterRosterCommitIntent =
   | 'legacy_cards_adoption'
   /** 角色管理的完整手工快照；允许新增、改名、删除和空名单。 */
   | 'manual_edit'
-  /** 仿写导入产生的角色候选，保守合并到现有名单。 */
+  /** 资料导入或角色提取产生的角色候选，保守合并到现有名单。 */
   | 'novel_import'
   /** 已落盘的一批蓝图发现角色或结构化关系后的增量同步。 */
   | 'blueprint_sync'

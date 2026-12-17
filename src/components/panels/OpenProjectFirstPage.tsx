@@ -2,7 +2,6 @@ import { useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import {
   ArrowRight,
   BookOpen,
-  FileUp,
   FolderOpen,
   MoreHorizontal,
   Plus,
@@ -293,12 +292,10 @@ function LauncherStart({
   text,
   onNew,
   onOpen,
-  onDeconstruct,
 }: {
   text: Translate
   onNew: () => void
   onOpen: () => void
-  onDeconstruct: () => void
 }) {
   return (
     <div className="launcher-start">
@@ -313,10 +310,6 @@ function LauncherStart({
         {text('打开项目', 'Open project')}
         <span className="launcher-kbd" aria-hidden="true">{openProjectShortcut}</span>
       </button>
-      <button type="button" className="launcher-start-item focus-ring" onClick={onDeconstruct}>
-        <FileUp size={13} aria-hidden="true" />
-        {text('拆解参考小说', 'Study a reference novel')}
-      </button>
     </div>
   )
 }
@@ -325,12 +318,10 @@ function LauncherIntro({
   text,
   onNew,
   onOpen,
-  onDeconstruct,
 }: {
   text: Translate
   onNew: () => void
   onOpen: () => void
-  onDeconstruct: () => void
 }) {
   return (
     <section className="launcher-intro" aria-labelledby="launcher-intro-title">
@@ -354,9 +345,6 @@ function LauncherIntro({
         </button>
         <button type="button" className="launcher-secondary focus-ring" onClick={onOpen}>
           {text('打开已有项目', 'Open a project')}
-        </button>
-        <button type="button" className="launcher-secondary focus-ring" onClick={onDeconstruct}>
-          {text('拆解参考小说', 'Study a reference novel')}
         </button>
       </div>
       <div className="launcher-intro-points">
@@ -413,7 +401,6 @@ export function OpenProjectFirstPage({
   }, [others, query])
 
   const openNewProject = () => useLayoutStore.getState().openNewProject()
-  const openDeconstruction = () => useLayoutStore.getState().openNovelDeconstruction()
   const openSettings = () => useLayoutStore.getState().openSettings()
   const openProject = (projectPath: string) => {
     void useProjectStore.getState().openProject(projectPath)
@@ -535,12 +522,11 @@ export function OpenProjectFirstPage({
               />
             )
             : (
-              <LauncherIntro
-                text={text}
-                onNew={openNewProject}
-                onOpen={() => void pickProject()}
-                onDeconstruct={openDeconstruction}
-              />
+      <LauncherIntro
+        text={text}
+        onNew={openNewProject}
+        onOpen={() => void pickProject()}
+      />
             )}
 
           {latest
@@ -628,12 +614,11 @@ export function OpenProjectFirstPage({
             )}
 
           {latest && (
-            <LauncherStart
-              text={text}
-              onNew={openNewProject}
-              onOpen={() => void pickProject()}
-              onDeconstruct={openDeconstruction}
-            />
+      <LauncherStart
+        text={text}
+        onNew={openNewProject}
+        onOpen={() => void pickProject()}
+      />
           )}
         </div>
       </div>

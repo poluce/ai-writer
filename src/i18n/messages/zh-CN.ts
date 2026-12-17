@@ -40,8 +40,6 @@ export const zhCN = {
   'project.current': '当前项目：{name}',
   'project.currentLabel': '当前项目：',
   'project.export': '导出',
-  'project.imitation': '小说拆解与仿写',
-  'project.imitationShort': '拆解仿写',
   'project.new': '新建项目',
   'project.none': '未打开项目',
   'project.open': '打开项目',

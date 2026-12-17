@@ -19,7 +19,6 @@ describe('buildL1AgentContext', () => {
         bottomTab: 'tasks',
         settingsOpen: false,
         newProjectOpen: false,
-        importNovelOpen: false,
       },
     }, 'zh-CN')
 

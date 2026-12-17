@@ -41,12 +41,6 @@ export const BUILTIN_PROMPT_STRUCTURES: readonly BuiltinPromptStructure[] = [
     },
   },
   {
-    key: "analyze_writing_style",
-    variables: {
-      "sample_text": "正文采样文本（3-5章拼接）",
-    },
-  },
-  {
     key: "generate_chapter_notes",
     variables: {
       "chapter_content": "章节正文内容",
@@ -60,33 +54,6 @@ export const BUILTIN_PROMPT_STRUCTURES: readonly BuiltinPromptStructure[] = [
       "chapter_content": "章节正文内容",
       "chapter_number": "章节编号",
       "existing_cards_json": "现有角色卡 JSON 数组（包含 name/role 等基础信息）",
-    },
-  },
-  {
-    key: "infer_novel_config",
-    variables: {
-      "sample_content": "知识库代表性采样内容（开头+中段+结尾）",
-    },
-  },
-  {
-    key: "infer_single_chapter_blueprint",
-    variables: {
-      "chapter_content": "本章正文全文",
-      "chapter_number": "本章序号",
-      "chapter_title": "本章标题（来自拆章）",
-      "novel_config_summary": "全局配置脱水版",
-    },
-  },
-  {
-    key: "infer_novel_config_with_vectors",
-    variables: {
-      "sampled_worldview": "向量检索：世界观与力量体系相关片段",
-      "sampled_protagonist": "向量检索：主角设定与金手指相关片段",
-      "sampled_conflict": "向量检索：核心矛盾与敌对势力相关片段",
-      "sampled_style": "向量检索：写作风格与叙事视角相关片段",
-      "first_chapter": "第一章正文（开局风格参考）",
-      "latest_chapter": "最新一章正文（当前进度参考）",
-      "total_chapters": "已有总章数",
     },
   },
   {
@@ -142,12 +109,8 @@ export const BUILTIN_PROMPT_STRUCTURES: readonly BuiltinPromptStructure[] = [
 /** 允许用户自定义编辑的模板 Key 列表（其余为系统模板，不可编辑） */
 export const EDITABLE_PROMPT_KEYS: readonly string[] = [
   "generate_novel_config_field",
-  "analyze_writing_style",
   "generate_chapter_notes",
   "update_character_cards",
-  "infer_novel_config",
-  "infer_single_chapter_blueprint",
-  "infer_novel_config_with_vectors",
 ]
 
 /**
@@ -160,10 +123,6 @@ export const CORE_LOCALIZED_BUILTIN_PROMPT_KEYS: readonly string[] = [
   "consistency_check",
   "generate_chapter_notes",
   "update_character_cards",
-  "analyze_writing_style",
-  "infer_novel_config",
-  "infer_novel_config_with_vectors",
-  "infer_single_chapter_blueprint",
   "assistant_hard_rules",
   "assistant_writing_work_rules",
   "assistant_architect_identity",

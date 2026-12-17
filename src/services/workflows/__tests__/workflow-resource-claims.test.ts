@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { workflowResourceClaimsConflict } from '../../../shared/workflow-resource-claims'
-import type { ImportPurpose, ImportRunSnapshot } from '../../../shared/import-run'
+import type { ImportRunSnapshot } from '../../../shared/import-run'
 import { useProjectStore } from '../../../stores/project-store'
 import { useWorkflowStore } from '../../../stores/workflow-store'
 import { migrateLegacyCharacterRoster } from '../../character-roster-migration'
@@ -9,7 +9,7 @@ import {
   createFinalizeWorkflow,
   createRepairFinalizeWorkflow,
 } from '../chapter-workflow'
-import { createImportWorkflow } from '../import-workflow'
+import { createAuthorManuscriptImportWorkflow } from '../import-workflow'
 
 vi.mock('../commands/legacy-character-roster-repair.command', () => ({
   RepairLegacyCharacterRosterCommand: class {
@@ -48,15 +48,15 @@ function createFinalize(chapterNumber: number) {
   }, PROJECT_SESSION)
 }
 
-function createImportRun(purpose: ImportPurpose, totalChapters = 1): ImportRunSnapshot {
+function createAuthorImportRun(totalChapters: number): ImportRunSnapshot {
   return {
-    id: `import-${purpose}`,
-    purpose,
-    rootRunId: `import-${purpose}`,
-    effectNamespace: `import:${purpose}:import-${purpose}`,
+    id: 'import-author-manuscript',
+    purpose: 'author-manuscript',
+    rootRunId: 'import-author-manuscript',
+    effectNamespace: 'import:author-manuscript:import-author-manuscript',
     sourceDisplay: [{ displayName: 'novel.txt', mediaType: 'text/plain', size: 20 }],
     locale: 'en-US',
-    stage: purpose === 'author-manuscript' ? 'author-commit' : 'knowledge',
+    stage: 'author-commit',
     status: 'running',
     completedBatches: {},
     lastError: '',
@@ -70,21 +70,16 @@ function createImportRun(purpose: ImportPurpose, totalChapters = 1): ImportRunSn
     completedChapters: 0,
     createdAt: '2026-01-01',
     updatedAt: '2026-01-01',
-    ...(purpose === 'author-manuscript'
-      ? { authorityFingerprint: 'a'.repeat(64), manifestFingerprint: 'b'.repeat(64) }
-      : {}),
+    authorityFingerprint: 'a'.repeat(64),
+    manifestFingerprint: 'b'.repeat(64),
   }
 }
 
-function createImport(
-  purpose: ImportPurpose,
-  totalChapters = 1,
-  authorChapterNumbers?: readonly number[],
-) {
-  return createImportWorkflow({
+function createAuthorImport(totalChapters: number, authorChapterNumbers?: readonly number[]) {
+  return createAuthorManuscriptImportWorkflow({
     projectPath: PROJECT_PATH,
     projectSession: PROJECT_SESSION,
-    run: createImportRun(purpose, totalChapters),
+    run: createAuthorImportRun(totalChapters),
     executionOwner: 'resource-claim-test',
     authorChapterNumbers,
   })
@@ -129,22 +124,9 @@ describe('workflow factory resource claims', () => {
     expect(workflowResourceClaimsConflict(repair ?? {}, createFinalize(1))).toBe(true)
   })
 
-  it('serializes reference imports against every project-fact writer they overlap', () => {
-    setCurrentProject()
-    const referenceImport = createImport('reference')
-
-    expect(referenceImport.resourceKeys).toEqual([
-      'novel-config',
-      'architecture',
-      'character-roster',
-      'blueprints',
-    ])
-    expect(workflowResourceClaimsConflict(referenceImport, createFinalize(1))).toBe(true)
-  })
-
   it('serializes author imports on finalized facts', () => {
     setCurrentProject()
-    const authorImport = createImport('author-manuscript', 2, [2, 7])
+    const authorImport = createAuthorImport(2, [2, 7])
 
     expect(authorImport.resourceKeys).toEqual([
       'chapter:2',

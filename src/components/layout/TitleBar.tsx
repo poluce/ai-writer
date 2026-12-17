@@ -5,7 +5,6 @@ import {
   FilePlus2,
   FileText,
   FolderOpen,
-  Import,
   LogOut,
   Menu,
   MessageSquare,
@@ -72,7 +71,6 @@ export default function TitleBar() {
   const openNewProject = useLayoutStore(s => s.openNewProject)
   const openExport = useLayoutStore(s => s.openExport)
   const openAuthorManuscriptImport = useLayoutStore(s => s.openAuthorManuscriptImport)
-  const openNovelDeconstruction = useLayoutStore(s => s.openNovelDeconstruction)
   const aiPanelOpen = useLayoutStore(s => s.aiPanelOpen)
   const toggleAIPanel = useLayoutStore(s => s.toggleAIPanel)
   const { locale, setLocale, t, text } = useLocaleStore()
@@ -298,11 +296,6 @@ export default function TitleBar() {
                 label={text('导入原稿…', 'Import manuscript…')}
                 icon={<FileText size={13} />}
                 onClick={() => { setShowMainMenu(false); openAuthorManuscriptImport() }}
-              />
-              <MenuItem
-                label={t('project.imitationShort')}
-                icon={<Import size={13} />}
-                onClick={() => { setShowMainMenu(false); openNovelDeconstruction() }}
               />
               <MenuItem
                 label={t('common.export')}

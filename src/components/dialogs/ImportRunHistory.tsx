@@ -28,7 +28,7 @@ interface ImportRunHistoryProps {
 /**
  * 导入历史管理：导入运行记录只增不减会让项目库持续膨胀，这里提供可视化的
  * 查看与删除入口。删除仅清理运行记录/章节快照/收据，不删除已导入到项目里的
- * 知识文档、蓝图或原稿，也不会删除跨运行的来源映射（避免重复导入）。
+ * 原稿，也不会删除跨运行的来源映射（避免重复导入）。
  */
 export default function ImportRunHistory({ purpose, onDeleted }: ImportRunHistoryProps) {
   const text = useLocaleStore(s => s.text)
@@ -65,8 +65,8 @@ export default function ImportRunHistory({ purpose, onDeleted }: ImportRunHistor
     if (!session || !isProjectSessionCurrent(session)) return
     const confirmed = await confirm(
       text(
-        '确认删除这条导入记录？\n只删除运行记录、章节快照与收据；已导入到项目里的知识库、蓝图和原稿不会删除。进行中的导入需要先取消。',
-        'Delete this import record?\nOnly the run record, chapter snapshots, and receipts are removed. Knowledge documents, blueprints, and manuscripts already imported stay untouched. Cancel a running import first.',
+        '确认删除这条导入记录？\n只删除运行记录、章节快照与收据；已导入到项目里的原稿不会删除。进行中的导入需要先取消。',
+        'Delete this import record?\nOnly the run record, chapter snapshots, and receipts are removed. Manuscripts already imported stay untouched. Cancel a running import first.',
       ),
       {
         title: text('删除导入记录', 'Delete import record'),

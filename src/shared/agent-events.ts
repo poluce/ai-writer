@@ -116,7 +116,6 @@ export interface AgentLayoutSnapshot {
   bottomTab: string
   settingsOpen: boolean
   newProjectOpen: boolean
-  importNovelOpen: boolean
 }
 
 export interface AgentAppChange {

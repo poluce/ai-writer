@@ -15,7 +15,6 @@ describe('captureAgentEditorSnapshot', () => {
       bottomTab: 'tasks',
       settingsOpen: false,
       newProjectOpen: false,
-      importNovelOpen: false,
     })
   })
 

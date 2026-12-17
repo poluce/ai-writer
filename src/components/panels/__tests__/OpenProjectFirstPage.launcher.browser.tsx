@@ -87,9 +87,10 @@ describe('OpenProjectFirstPage launcher', () => {
     await expect.element(page.getByRole('button', { name: /^雾城档案/ })).toBeVisible()
     await expect.element(page.getByText('第 89 章', { exact: false })).toBeVisible()
 
-    // 开始面板：新建 / 打开 / 拆解三条入口，以及模型就绪状态
+    // 开始面板：新建 / 打开两条入口，以及模型就绪状态
     await expect.element(page.getByRole('button', { name: '新建项目', exact: true })).toBeVisible()
     await expect.element(page.getByRole('button', { name: '打开项目', exact: true })).toBeVisible()
+    expect(page.getByRole('button', { name: '拆解参考小说', exact: true }).query()).toBeNull()
     await expect.element(page.getByText('模型已就绪')).toBeVisible()
     await expect.element(page.getByText('DeepSeek V4.1')).toBeVisible()
   })

@@ -1,32 +1,25 @@
-/** Persisted, resumable reference-import workflow. */
+/** Persisted, resumable author-manuscript import workflow. */
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import {
   assertImportRunEffectReceiptMetadata,
-  type ImportRunChapterSnapshot,
   type ImportRunSnapshot,
   type ImportRunStage,
   type ImportRunExecutionLease,
 } from '../../shared/import-run'
-import type { ImportGlobalFactsReceipt } from '../../shared/import-global-facts'
-import type { BlueprintRangeCommitReceipt } from '../../shared/contracts/blueprint-commit'
 import type { FinalizedDraftImportReceipt } from '../../shared/finalized-draft-import'
 import { sameProjectSessionContext, projectSessionContextFromProject } from '../../shared/project-session-context'
 import { ipc } from '../ipc-client'
 import { useProjectStore } from '../../stores/project-store'
 import { workflowResourceKey, type StepCallbacks, type WorkflowContext, type WorkflowDefinition, type WorkflowStep } from '../../stores/workflow-store'
 import {
-  IMPORT_CHAPTER_PAGE_SIZE,
-  NovelStudyOrchestrator,
-  type NovelStudyOrchestratorDependencies,
   AuthorManuscriptImportOrchestrator,
   type AuthorManuscriptImportOrchestratorDependencies,
-} from './import-run-orchestrator'
-import type { BaseLeaseBatchDependencies } from './lease-batch-orchestrator'
+} from './author-manuscript-import-orchestrator'
+import {
+  IMPORT_CHAPTER_PAGE_SIZE,
+  type BaseLeaseBatchDependencies,
+} from './lease-batch-orchestrator'
 import { refreshImportDerivedFileTreeBestEffort } from './import-derived-refresh'
-import { promptLanguageText } from '../prompt-language'
-import { retryDirectoryCharacterSync } from './directory-character-sync-recovery'
-import type { WritingLanguage } from '../../shared/writing-language'
-import { countDraftUnits } from '../../shared/draft-units'
 import { FINALIZATION_SHARED_WRITE_RESOURCE_KINDS } from '../../shared/workflow-resource-claims'
 
 export interface ImportWorkflowParams {
@@ -97,28 +90,6 @@ export async function loadAuthorImportChapterNumbers(
     afterChapterNumber = nextAfterChapterNumber
   }
   return normalizeAuthorChapterNumbers(run, chapterNumbers)
-}
-
-function importedChapter(chapter: ImportRunChapterSnapshot) {
-  return {
-    number: chapter.number,
-    title: chapter.title,
-    content: chapter.content,
-    wordCount: countDraftUnits(chapter.content),
-  }
-}
-
-function currentNovelConfigSummary(writingLanguage: WritingLanguage): string {
-  const config = useProjectStore.getState().currentProject?.novelConfig
-  if (!config) return promptLanguageText(
-    writingLanguage, '（配置概要不可用）', '(configuration summary unavailable)',
-  )
-  const none = promptLanguageText(writingLanguage, '（无）', '(none)')
-  return promptLanguageText(
-    writingLanguage,
-    `类型: ${config.genre || none}\n大纲: ${config.coreOutline || none}\n世界观: ${config.worldSetting || none}\n主角: ${config.protagonistProfile || none}`,
-    `Genre: ${config.genre || none}\nOutline: ${config.coreOutline || none}\nWorld: ${config.worldSetting || none}\nProtagonist: ${config.protagonistProfile || none}`,
-  )
 }
 
 function commonDependencies(
@@ -194,18 +165,6 @@ function commonDependencies(
       }
       assertImportRunEffectReceiptMetadata(durableReceipt, run)
       if (durableReceipt.state !== 'committed') throw new Error('Prepared import effects cannot be replayed.')
-      if (durableReceipt.kind === 'chapter-blueprint-range') {
-        const committed = durableReceipt.effectReceipt as BlueprintRangeCommitReceipt | undefined
-        if (!committed?.characterSyncOperation?.operationId) {
-          throw new Error('Committed blueprint import receipt is incomplete.')
-        }
-        await retryDirectoryCharacterSync(
-          committed.characterSyncOperation.operationId,
-          projectPath,
-          session,
-        )
-        return
-      }
       if (durableReceipt.kind === 'author-finalized-batch') {
         const authorReceipt = durableReceipt.effectReceipt as FinalizedDraftImportReceipt | undefined
         if (
@@ -215,34 +174,7 @@ function commonDependencies(
         ) throw new Error('Committed author-manuscript receipt is incomplete.')
         return
       }
-      const core = await ipc.invokeWithProjectSession(session, 'db:project-core-get', projectPath)
-      const current = useProjectStore.getState().currentProject
-      if (!core || !current || !sameProjectSessionContext(
-        session,
-        projectSessionContextFromProject(current),
-      )) throw new Error('The project changed before the committed import effect could be restored.')
-      useProjectStore.setState({
-        currentProject: {
-          ...current,
-          novelConfig: {
-            ...current.novelConfig,
-            genre: core.genre,
-            subGenre: core.subGenre,
-            targetAudience: core.targetAudience,
-            totalChapters: core.totalChapters,
-            wordsPerChapter: core.wordsPerChapter,
-            plotStructure: core.plotStructure as typeof current.novelConfig.plotStructure,
-            narrativePOV: core.narrativePov as typeof current.novelConfig.narrativePOV,
-            writingStyle: core.writingStyle,
-            globalGuidance: core.globalGuidance,
-            goldenFinger: core.goldenFinger,
-            coreOutline: core.coreOutline,
-            worldSetting: core.worldSetting,
-            protagonistProfile: core.protagonistProfile,
-          },
-        },
-      })
-      context.data.novelConfigSummary = currentNovelConfigSummary(context.writingLanguage)
+      throw new Error('Unsupported import effect receipt kind.')
     },
     listChapters: (runId, after, limit) => ipc.invokeWithProjectSession(
       session, 'db:import-run-list-chapters', runId, after, limit, projectPath,
@@ -390,66 +322,6 @@ function authorProductionDependencies(
   }
 }
 
-function studyProductionDependencies(
-  context: WorkflowContext,
-  callbacks: StepCallbacks,
-): NovelStudyOrchestratorDependencies {
-  const session = context.projectSession
-  return {
-    ...commonDependencies(context, callbacks),
-    importReference: async (chapter, run, executionAuthority) => {
-      const result = await ipc.invokeWithProjectSession(
-        session,
-        'kb:import-reference-text',
-        chapter.number,
-        run.id,
-        executionAuthority,
-      )
-      if (!result.success) throw new Error(result.error || textForLocale(
-        run.locale,
-        `第 ${chapter.number} 章参照文本未能写入知识库`,
-        `Reference Chapter ${chapter.number} could not be written to the knowledge base.`,
-      ))
-      callbacks.log(textForLocale(
-        run.locale,
-        `参照章节 ${chapter.number} 已进入知识库${result.idempotent ? '（已存在）' : ''}`,
-        `Reference Chapter ${chapter.number} is in the knowledge base${result.idempotent ? ' (already present)' : ''}.`,
-      ))
-    },
-    inferGlobal: async (chapters, stats, _run, commit) => {
-      context.data.chapters = chapters.map(importedChapter)
-      context.data.importRunTotalChapters = stats.totalChapters
-      context.data.importRunTotalWords = stats.totalWords
-      const { InferGlobalSettingsCommand } = await import('./commands/import-novel.command')
-      await new InferGlobalSettingsCommand(undefined, async request => (
-        await commit(request)
-      ) as ImportGlobalFactsReceipt).execute({ step: {} as never, context, callbacks })
-    },
-    analyzeStyle: async (chapters, _run, commit) => {
-      const { AnalyzeWritingStyleCommand } = await import('./commands/analyze-style.command')
-      const style = await new AnalyzeWritingStyleCommand(
-        { chapters: chapters.map(importedChapter) },
-        undefined,
-        async writingStyle => { await commit({ writingStyle }) },
-      )
-        .execute({ step: {} as never, context, callbacks })
-      if (!style.trim()) throw new Error(textForLocale(
-        context.uiLocale,
-        '未提取到可用文风，无法继续建立仿写约束',
-        'No usable writing style was extracted, so imitation guidance cannot be created.',
-      ))
-    },
-    inferBlueprints: async (chapters, _checkpoint, _run, commit) => {
-      context.data.chapters = chapters.map(importedChapter)
-      context.data.novelConfigSummary = currentNovelConfigSummary(context.writingLanguage)
-      const { InferBlueprintsPerChapterCommand } = await import('./commands/import-novel.command')
-      await new InferBlueprintsPerChapterCommand(undefined, async request => (
-        await commit(request)
-      ) as BlueprintRangeCommitReceipt).execute({ step: {} as never, context, callbacks })
-    },
-  }
-}
-
 function authorImportStep(
   run: ImportRunSnapshot,
   executionOwner: string,
@@ -462,23 +334,6 @@ function authorImportStep(
     description: textForLocale(run.locale, ...description),
     executor: async (_step: WorkflowStep, context: WorkflowContext, callbacks: StepCallbacks) => {
       await new AuthorManuscriptImportOrchestrator(authorProductionDependencies(context, callbacks))
-        .executeStage(run.id, stage, executionOwner, context, callbacks)
-    },
-  }
-}
-
-function novelStudyStep(
-  run: ImportRunSnapshot,
-  executionOwner: string,
-  stage: Exclude<ImportRunStage, 'completed'>,
-  name: [string, string],
-  description: [string, string],
-) {
-  return {
-    name: textForLocale(run.locale, ...name),
-    description: textForLocale(run.locale, ...description),
-    executor: async (_step: WorkflowStep, context: WorkflowContext, callbacks: StepCallbacks) => {
-      await new NovelStudyOrchestrator(studyProductionDependencies(context, callbacks))
         .executeStage(run.id, stage, executionOwner, context, callbacks)
     },
   }
@@ -586,7 +441,7 @@ export function createAuthorManuscriptImportWorkflow(params: ImportWorkflowParam
         ['按持久检查点发布正文文件；失败后可安全重试', 'Publish manuscript files with durable checkpoints and safe retries.']),
       authorImportStep(params.run, params.executionOwner, 'author-postprocess',
         ['更新连续性事实', 'Update continuity facts'],
-        ['从权威定稿更新章节事实与角色状态，不导入参照语料', 'Update chapter facts and character state from authoritative text without importing reference prose.']),
+        ['从权威定稿更新章节事实与角色状态', 'Update chapter facts and character state from authoritative finalized text.']),
       authorImportStep(params.run, params.executionOwner, 'refresh',
         ['刷新项目状态', 'Refresh project state'],
         ['刷新正文树、角色卡与定稿状态', 'Refresh the manuscript tree, character cards, and finalized status.']),
@@ -599,91 +454,5 @@ export function createAuthorManuscriptImportWorkflow(params: ImportWorkflowParam
         'The manuscript is now authoritative finalized text. You can continue from the next chapter.',
       ),
     },
-  }
-}
-
-export function createNovelStudyWorkflow(params: ImportWorkflowParams): WorkflowDefinition {
-  const project = useProjectStore.getState().currentProject
-  if (!project || !sameProjectSessionContext(params.projectSession, projectSessionContextFromProject(project))) {
-    throw new Error(textForLocale(
-      params.run.locale,
-      '当前项目已切换，无法启动导入工作流',
-      'The project changed, so the import workflow cannot start.',
-    ))
-  }
-  const session = Object.freeze({ ...params.projectSession })
-  const count = params.run.totalChapters
-  const chapterCountEn = `${count} ${count === 1 ? 'chapter' : 'chapters'}`
-  return {
-    runId: params.run.id,
-    type: 'novel_import',
-    title: textForLocale(
-      params.run.locale,
-      `小说拆解与仿写（${count} 章）`,
-      `Novel analysis and style study (${chapterCountEn})`,
-    ),
-    projectPath: params.projectPath,
-    projectSession: session,
-    uiLocale: params.run.locale,
-    resourceKeys: [
-      workflowResourceKey('novel-config'),
-      workflowResourceKey('architecture'),
-      workflowResourceKey('character-roster'),
-      workflowResourceKey('blueprints'),
-    ],
-    ...createDurableCancelHooks(params, session),
-    steps: [
-      novelStudyStep(params.run, params.executionOwner, 'knowledge',
-        ['导入参照文本与构建知识库', 'Import reference text and build the knowledge base'],
-        [`按有界批次导入 ${count} 章参照文本，不写入草稿或正文`, `Import ${chapterCountEn} of reference text in bounded batches without creating drafts or manuscript text`]),
-      novelStudyStep(params.run, params.executionOwner, 'global',
-        ['AI 推演全局配置与架构', 'AI infers global configuration and architecture'],
-        ['从有界样本推演小说配置、故事架构与角色卡', 'Infer the novel configuration, architecture, and character cards from bounded samples.']),
-      novelStudyStep(params.run, params.executionOwner, 'style',
-        ['AI 拆解文风与仿写指南', 'AI analyzes writing style and imitation guidance'],
-        ['从有界样本提取文风与仿写约束', 'Extract a style profile and imitation guidance from bounded samples.']),
-      novelStudyStep(params.run, params.executionOwner, 'blueprints',
-        ['AI 分批推演章节细纲', 'AI infers chapter blueprints in batches'],
-        [`以最多 5 章一批生成 ${count} 章蓝图`, `Infer ${chapterCountEn} of blueprints in batches of at most five.`]),
-      novelStudyStep(params.run, params.executionOwner, 'refresh',
-        ['刷新项目状态', 'Refresh project state'],
-        ['刷新项目树、角色卡与蓝图', 'Refresh the project tree, character cards, and blueprints.']),
-    ],
-    onComplete: {
-      mode: 'silent',
-      message: textForLocale(
-        params.run.locale,
-        '小说拆解与仿写准备完成，全部结构化数据已生成，可以开始续写。',
-        'Novel analysis and style study is ready. You can start writing.',
-      ),
-    },
-  }
-}
-
-export function createImportWorkflow(params: ImportWorkflowParams): WorkflowDefinition {
-  if (params.run.purpose === 'author-manuscript') {
-    return createAuthorManuscriptImportWorkflow(params)
-  }
-  return createNovelStudyWorkflow(params)
-}
-
-export function estimateImportCost(_totalWords: number, chapterCount: number): {
-  estimatedTokens: number
-  estimatedMinutes: number
-  breakdown: string
-} {
-  const globalInferTokens = 15_000
-  const blueprintTokensPerChapter = 4_000
-  const totalBlueprintTokens = blueprintTokensPerChapter * chapterCount
-  const estimatedTokens = globalInferTokens + totalBlueprintTokens
-  const estimatedMinutes = Math.ceil((1 + Math.ceil(chapterCount / 5)) * 12 / 60)
-  return {
-    estimatedTokens,
-    estimatedMinutes,
-    breakdown: [
-      `· 全局推演：~${(globalInferTokens / 1_000).toFixed(0)}K tokens`,
-      `· 蓝图推演：~${(totalBlueprintTokens / 1_000).toFixed(0)}K tokens`,
-      `· 总计：~${(estimatedTokens / 1_000).toFixed(0)}K tokens`,
-    ].join('\n'),
   }
 }

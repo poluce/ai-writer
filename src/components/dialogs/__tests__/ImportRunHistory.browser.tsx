@@ -29,7 +29,7 @@ const project: ProjectData = {
 function run(id: string, overrides: Partial<ImportRunSnapshot> = {}): ImportRunSnapshot {
   return {
     id,
-    purpose: 'reference',
+    purpose: 'author-manuscript',
     rootRunId: id,
     effectNamespace: 'test',
     sourceDisplay: [{ displayName: `${id}.txt`, mediaType: 'text/plain', size: 42 }],
@@ -110,7 +110,7 @@ afterEach(async () => {
 
 async function renderHistory(): Promise<void> {
   await act(async () => {
-    root?.render(<ImportRunHistory purpose="reference" />)
+    root?.render(<ImportRunHistory purpose="author-manuscript" />)
   })
 }
 

@@ -38,8 +38,6 @@ export const enUS = {
   'project.current': 'Current project: {name}',
   'project.currentLabel': 'Current project:',
   'project.export': 'Export',
-  'project.imitation': 'Analyze and imitate a novel',
-  'project.imitationShort': 'Analyze & imitate',
   'project.new': 'New project',
   'project.none': 'No project open',
   'project.open': 'Open project',

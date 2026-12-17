@@ -18,7 +18,6 @@ interface PreviousAppSurface {
   rightView: string
   settingsOpen: boolean
   newProjectOpen: boolean
-  importNovelOpen: boolean
 }
 
 let previousSurface: PreviousAppSurface | null = null
@@ -48,11 +47,9 @@ function diffSurface(previous: PreviousAppSurface | null, next: PreviousAppSurfa
   }
   const previousDialog = [
     previous.newProjectOpen && 'new_project',
-    previous.importNovelOpen && 'import_novel',
   ].filter(Boolean).join(',') || 'none'
   const nextDialog = [
     next.newProjectOpen && 'new_project',
-    next.importNovelOpen && 'import_novel',
   ].filter(Boolean).join(',') || 'none'
   if (previousDialog !== nextDialog) {
     changes.push({ kind: 'dialog', from: previousDialog, to: nextDialog })
@@ -101,7 +98,6 @@ export function captureAgentEditorSnapshot(options?: { commitSurface?: boolean }
     bottomTab: layoutState.bottomTab,
     settingsOpen: layoutState.settingsOpen,
     newProjectOpen: layoutState.newProjectOpen,
-    importNovelOpen: layoutState.importNovelOpen,
   }
 
   const mcpState = useMCPStore.getState()
@@ -116,7 +112,6 @@ export function captureAgentEditorSnapshot(options?: { commitSurface?: boolean }
     rightView: layout.rightView,
     settingsOpen: layout.settingsOpen,
     newProjectOpen: layout.newProjectOpen,
-    importNovelOpen: layout.importNovelOpen,
   }
   const changes = diffSurface(previousSurface, surface)
   if (options?.commitSurface !== false) previousSurface = surface

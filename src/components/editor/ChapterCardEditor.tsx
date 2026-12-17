@@ -642,7 +642,7 @@ export default function ChapterCardEditor({
   }
 
   /**
-   * 旧版“小说拆解与仿写”曾把参考原文误写为草稿和定稿；此处只给用户一个
+   * 旧版导入功能曾把参考原文误写为草稿和定稿；此处只给用户一个
    * 明确确认后的恢复入口，不尝试自动判定或删除任何项目内容。
    */
   async function handleClearLegacyImportedText(): Promise<void> {
@@ -651,8 +651,8 @@ export default function ChapterCardEditor({
     if (!projectSession) return
 
     const ok = await confirm(text(
-      '仅当当前草稿和正文来自旧版“小说拆解与仿写”导入时，才继续清除。\n\n此操作会永久清除草稿、定稿、审稿和摘要等正文产物；会保留角色、故事架构、章节细纲与知识库。若只是尚未生成下一章细纲，请取消并先补充细纲。',
-      'Continue only if the current drafts and manuscript text came from a legacy “Novel analysis and imitation” import.\n\nThis permanently clears drafts, final manuscript text, reviews, and summaries. Characters, story architecture, chapter blueprints, and the knowledge base are kept. If the next blueprint is simply missing, cancel and add that blueprint first.',
+      '仅当当前草稿和正文来自旧版导入功能时，才继续清除。\n\n此操作会永久清除草稿、定稿、审稿和摘要等正文产物；会保留角色、故事架构、章节细纲与知识库。若只是尚未生成下一章细纲，请取消并先补充细纲。',
+      'Continue only if the current drafts and manuscript text came from the legacy import feature.\n\nThis permanently clears drafts, final manuscript text, reviews, and summaries. Characters, story architecture, chapter blueprints, and the knowledge base are kept. If the next blueprint is simply missing, cancel and add that blueprint first.',
     ), {
       title: text('清除误导入正文', 'Clear incorrectly imported text'),
       confirmText: text('清除误导入正文', 'Clear incorrectly imported text'),
@@ -963,8 +963,8 @@ export default function ChapterCardEditor({
               <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--color-warning)' }} />
               <p className="max-w-3xl leading-5">
                 {text(
-                  `检测到后续正文但第 ${legacyImportedTextRecoveryChapter} 章尚未写作，可能是旧版“小说拆解与仿写”误导入的参考原文。系统不会自动清除任何内容；确认“清除误导入正文”后会保留角色、故事架构、章节细纲与知识库，并可从第 ${legacyImportedTextRecoveryChapter} 章开始写作。`,
-                  `Later manuscript text exists while Chapter ${legacyImportedTextRecoveryChapter} has not been written. This may be reference text incorrectly imported by a legacy “Novel analysis and imitation” workflow. Nothing is cleared automatically; after you confirm “Clear incorrectly imported text”, characters, story architecture, chapter blueprints, and the knowledge base are kept, and you can start writing from Chapter ${legacyImportedTextRecoveryChapter}.`,
+                  `检测到后续正文但第 ${legacyImportedTextRecoveryChapter} 章尚未写作，可能是旧版导入功能误导入的参考原文。系统不会自动清除任何内容；确认“清除误导入正文”后会保留角色、故事架构、章节细纲与知识库，并可从第 ${legacyImportedTextRecoveryChapter} 章开始写作。`,
+                  `Later manuscript text exists while Chapter ${legacyImportedTextRecoveryChapter} has not been written. This may be reference text incorrectly imported by a legacy import feature. Nothing is cleared automatically; after you confirm “Clear incorrectly imported text”, characters, story architecture, chapter blueprints, and the knowledge base are kept, and you can start writing from Chapter ${legacyImportedTextRecoveryChapter}.`,
                 )}
               </p>
             </div>

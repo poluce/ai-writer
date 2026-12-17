@@ -44,11 +44,6 @@ import type {
 import type { DraftSourceDependency } from './draft-source-dependency'
 import type { ConsistencyExemption } from './consistency-preflight'
 import type {
-  NovelStudyDossier,
-  NovelStudyProjectionOptions,
-  NovelStudyProjectionReceipt,
-} from './novel-study'
-import type {
   NarrativeThreadEvent,
   NarrativeThreadEventInput,
   NarrativeThreadChapterContext,
@@ -80,7 +75,6 @@ import type {
   ImportRunChapterSnapshot,
   ImportRunEffectCommitResult,
   ImportRunEffectReceipt,
-  ImportRunExecutionAuthority,
   ImportRunExecutionLease,
   ImportInspectionSummary,
   ImportPurpose,
@@ -614,10 +608,6 @@ export interface DatabaseChannels {
     args: [inspectionId: string, expectedProjectPath: string]
     return: AuthorManuscriptImportPreview
   }
-  'db:import-run-finalize-parsing': {
-    args: [runId: string, expectedProjectPath: string]
-    return: { success: boolean; preparation?: ImportRunPreparationResult; error?: string }
-  }
   'db:import-run-get': { args: [runId: string, expectedProjectPath: string]; return: ImportRunSnapshot | null }
   'db:import-run-list-resumable': { args: [expectedProjectPath: string]; return: ImportRunSnapshot[] }
   /** 最近导入运行（含已完成/取消/失败），用于导入历史管理。 */
@@ -645,7 +635,6 @@ export interface DatabaseChannels {
   }
   'db:import-run-start-resume': { args: [runId: string, owner: string, expectedProjectPath: string]; return: { success: boolean; start?: ImportRunStartResult; error?: string } }
   'db:import-run-renew-execution': { args: [runId: string, execution: ImportRunExecutionLease, expectedProjectPath: string]; return: { success: boolean; execution?: ImportRunExecutionLease; error?: string } }
-  'db:import-run-restart': { args: [runId: string, nextRunId: string, expectedProjectPath: string]; return: { success: boolean; run?: ImportRunSnapshot; error?: string } }
   'db:import-run-request-cancel': { args: [runId: string, execution: ImportRunExecutionLease, expectedProjectPath: string]; return: { success: boolean; run?: ImportRunSnapshot; error?: string } }
   'db:import-run-cancel-at-boundary': { args: [runId: string, execution: ImportRunExecutionLease, expectedProjectPath: string]; return: { success: boolean; run?: ImportRunSnapshot; error?: string } }
   'db:import-run-complete-batch': {
@@ -661,17 +650,6 @@ export interface DatabaseChannels {
     return: { success: boolean; run?: ImportRunSnapshot; error?: string }
   }
   'db:import-run-complete': { args: [runId: string, execution: ImportRunExecutionLease, expectedProjectPath: string]; return: { success: boolean; run?: ImportRunSnapshot; error?: string } }
-
-  // study-dossiers
-  'db:study-dossier-save': { args: [dossier: NovelStudyDossier, expectedProjectPath: string]; return: { success: boolean; error?: string } }
-  'db:study-dossier-get': { args: [id: string, expectedProjectPath: string]; return: NovelStudyDossier | null }
-  'db:study-dossier-get-by-run': { args: [runId: string, expectedProjectPath: string]; return: NovelStudyDossier | null }
-  'db:study-dossier-list': { args: [expectedProjectPath: string]; return: NovelStudyDossier[] }
-  'db:study-dossier-delete': { args: [id: string, expectedProjectPath: string]; return: { success: boolean; error?: string } }
-  'db:study-dossier-apply': {
-    args: [options: NovelStudyProjectionOptions, expectedProjectPath: string]
-    return: { success: boolean; receipt?: NovelStudyProjectionReceipt; error?: string }
-  }
 
   // 2. blueprints
   'db:blueprint-get-all': { args: [expectedProjectPath: string]; return: BlueprintData[] }
@@ -898,16 +876,7 @@ export interface DatabaseChannels {
 export interface KnowledgeBaseChannels {
   'kb:import-text': { args: [text: string, fileName: string, expectedProjectPath: string]; return: { success: boolean; docId?: string; chunkCount?: number; error?: string; errorCode?: AppErrorCode } }
   'kb:import-planning-text': { args: [text: string, fileName: string, expectedProjectPath: string]; return: { success: boolean; docId?: string; chunkCount?: number; error?: string; errorCode?: AppErrorCode } }
-  'kb:import-reference-text': {
-    args: [
-      chapterNumber: number,
-      runId: string,
-      executionAuthority: ImportRunExecutionAuthority,
-    ]
-    return: { success: boolean; docId?: string; chunkCount?: number; idempotent?: boolean; error?: string; errorCode?: AppErrorCode }
-  }
   'kb:search': { args: [query: string, topK: number | undefined, expectedProjectPath: string]; return: AppResult<Array<{ text: string; score: number; fileName: string }>> }
-  'kb:search-writing-context': { args: [query: string, topK: number | undefined, expectedProjectPath: string]; return: AppResult<Array<{ text: string; score: number; fileName: string }>> }
   'kb:list-documents': { args: [expectedProjectPath: string]; return: AppResult<Array<{ id: string; fileName: string; importedAt: string; chunkCount: number; filePath: string }>> }
   'kb:remove-document': { args: [docId: string, expectedProjectPath: string]; return: { success: boolean; error?: string } }
   'kb:clear-all': { args: [expectedProjectPath: string]; return: { success: boolean; error?: string } }

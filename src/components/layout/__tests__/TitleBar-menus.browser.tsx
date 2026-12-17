@@ -81,9 +81,10 @@ describe('TitleBar menus', () => {
     await act(async () => trigger.click())
 
     const mainMenu = page.getByRole('menu', { name: '主菜单' })
-    for (const name of [/^新建项目/, /^打开项目/, /^导入原稿/, /^拆解仿写/, /^导出/, /^备份/, /^退出/]) {
+    for (const name of [/^新建项目/, /^打开项目/, /^导入原稿/, /^导出/, /^备份/, /^退出/]) {
       await expect.element(mainMenu.getByRole('button', { name })).toBeVisible()
     }
+    expect(mainMenu.getByRole('button', { name: /^拆解仿写/ }).query()).toBeNull()
     // 主菜单不再重复设置入口
     expect(mainMenu.getByRole('button', { name: '设置' }).query()).toBeNull()
   })

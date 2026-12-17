@@ -7,20 +7,8 @@ const expectedPromptVariables: Record<string, string[]> = {
   assistant_writing_identity: ['mode_instruction'],
   generate_novel_config_field: ['existing_config', 'field_label', 'field_requirements'],
   consistency_check: ['chapter_content', 'character_states', 'global_summary', 'world_building', 'review_focus'],
-  analyze_writing_style: ['sample_text'],
   generate_chapter_notes: ['chapter_content', 'chapter_number', 'chapter_title'],
   update_character_cards: ['chapter_content', 'chapter_number', 'existing_cards_json'],
-  infer_novel_config: ['sample_content'],
-  infer_single_chapter_blueprint: ['chapter_content', 'chapter_number', 'chapter_title', 'novel_config_summary'],
-  infer_novel_config_with_vectors: [
-    'sampled_worldview',
-    'sampled_protagonist',
-    'sampled_conflict',
-    'sampled_style',
-    'first_chapter',
-    'latest_chapter',
-    'total_chapters',
-  ],
   assistant_hard_rules: [],
   assistant_writing_work_rules: [],
   assistant_architect_identity: ['mode_instruction'],
@@ -46,49 +34,6 @@ const expectedJsonFields: Record<string, string[]> = {
     'keyItems',
     'recentEvents',
     'updatedAtChapter',
-  ],
-  infer_novel_config: [
-    'novelConfig',
-    'architectureFiles',
-    'characterCards',
-    'genre',
-    'targetAudience',
-    'subGenre',
-    'coreOutline',
-    'worldSetting',
-    'goldenFinger',
-    'protagonistProfile',
-    'globalGuidance',
-    'premise',
-    'characters',
-    'worldbuilding',
-    'synopsis',
-    'target',
-    'relation',
-    'currentState',
-  ],
-  infer_single_chapter_blueprint: ['chapterNumber', 'title', 'role', 'purpose', 'characters', 'keyEvents', 'suspenseHook'],
-  infer_novel_config_with_vectors: [
-    'novelConfig',
-    'architectureFiles',
-    'characterCards',
-    'plotStructure',
-    'narrativePOV',
-    'genre',
-    'targetAudience',
-    'subGenre',
-    'coreOutline',
-    'worldSetting',
-    'goldenFinger',
-    'protagonistProfile',
-    'globalGuidance',
-    'premise',
-    'characters',
-    'worldbuilding',
-    'synopsis',
-    'target',
-    'relation',
-    'currentState',
   ],
 }
 
@@ -210,24 +155,6 @@ describe('built-in model-neutral prompt contract', () => {
       for (const fact of Object.values(variables).filter(Boolean)) {
         expect(rendered.split(fact)).toHaveLength(2)
       }
-    }
-  })
-
-  it('keeps import and imitation prompts focused on style extraction and reference imitation', () => {
-    const stylePrompt = promptText('analyze_writing_style')
-    expect(stylePrompt).toContain('风格档案')
-    expect(stylePrompt).toContain('仿写指南')
-    expect(stylePrompt).not.toMatch(/Qwen|量化模型/i)
-    expect(stylePrompt).toContain('禁止复述')
-    expect(stylePrompt).toContain('不要复制')
-
-    for (const key of ['infer_novel_config', 'infer_novel_config_with_vectors', 'infer_single_chapter_blueprint']) {
-      const text = promptText(key)
-      expect(text, `${key} should use the import workflow`).toMatch(/已有小说|已有章节|关键片段/)
-      if (key !== 'infer_single_chapter_blueprint') {
-        expect(text, `${key} should mark unknown fields`).toContain('待确认')
-      }
-      expect(text, `${key} should preserve structured output`).toMatch(/JSON|chapterNumber/)
     }
   })
 

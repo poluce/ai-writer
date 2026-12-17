@@ -250,7 +250,7 @@ export default function AuthorManuscriptImportDialog({ open, onClose }: AuthorMa
           </DialogTitle>
           <DialogDescription>
             {text(
-              '选择我的原稿文件，按章节号导入为当前项目的不可变权威定稿；不会进入参考语料或触发仿写拆解。',
+                  '选择我的原稿文件，按章节号导入为当前项目的不可变权威定稿。',
               'Import your manuscript files by chapter number as immutable authoritative finalized chapters.',
             )}
           </DialogDescription>

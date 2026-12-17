@@ -168,8 +168,6 @@ function installRealRepositoryIpc(): void {
             return []
           case 'db:continuity-list-before':
             return SummaryRepository.listFinalizedContinuityBefore(Number(args[0]))
-          case 'kb:search-writing-context':
-            return { success: true, value: [] }
           case 'db:blueprint-get':
             return null
           case 'db:draft-get-finalized':

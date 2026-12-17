@@ -58,12 +58,8 @@ interface LayoutState {
   newProjectOpen: boolean
   /** 导出对话框是否打开 */
   exportOpen: boolean
-  /** 导入小说对话框是否打开 */
-  importNovelOpen: boolean
   /** 作者原稿导入对话框是否打开 */
   authorManuscriptImportOpen: boolean
-  /** 小说拆解研习对话框是否打开 */
-  novelDeconstructionOpen: boolean
 
   // ===== Actions =====
   toggleSidebar: () => void
@@ -90,12 +86,8 @@ interface LayoutState {
   closeNewProject: () => void
   openExport: () => void
   closeExport: () => void
-  openImportNovel: () => void
-  closeImportNovel: () => void
   openAuthorManuscriptImport: () => void
   closeAuthorManuscriptImport: () => void
-  openNovelDeconstruction: () => void
-  closeNovelDeconstruction: () => void
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -121,10 +113,6 @@ function nextPanelOpen(sameButton: boolean, currentlyOpen: boolean): boolean {
   return true
 }
 
-function novelImportState(open: boolean): Pick<LayoutState, 'importNovelOpen' | 'novelDeconstructionOpen'> {
-  return { importNovelOpen: open, novelDeconstructionOpen: open }
-}
-
 export const useLayoutStore = create<LayoutState>()((set) => ({
   // 默认值
   sidebarOpen: true,
@@ -146,9 +134,7 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
   settingsReturnRailItem: 'project',
   newProjectOpen: false,
   exportOpen: false,
-  importNovelOpen: false,
   authorManuscriptImportOpen: false,
-  novelDeconstructionOpen: false,
 
   // Actions
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
@@ -199,10 +185,6 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
   closeNewProject: () => set({ newProjectOpen: false }),
   openExport: () => set({ exportOpen: true }),
   closeExport: () => set({ exportOpen: false }),
-  openImportNovel: () => set(novelImportState(true)),
-  closeImportNovel: () => set(novelImportState(false)),
   openAuthorManuscriptImport: () => set({ authorManuscriptImportOpen: true }),
   closeAuthorManuscriptImport: () => set({ authorManuscriptImportOpen: false }),
-  openNovelDeconstruction: () => set(novelImportState(true)),
-  closeNovelDeconstruction: () => set(novelImportState(false)),
 }))

@@ -34,12 +34,8 @@ type PromptSource = keyof typeof SOURCE_CONFIG
 
 const PROMPT_META_EN: Record<string, { name: string; description: string }> = {
   generate_novel_config_field: { name: 'Single configuration field', description: 'Complete one novel setting from existing author facts' },
-  analyze_writing_style: { name: 'Style analysis', description: 'Extract an actionable style profile from sample text' },
   generate_chapter_notes: { name: 'Chapter notes', description: 'Extract continuity notes from a completed chapter' },
   update_character_cards: { name: 'Character state update', description: 'Update character records from chapter facts' },
-  infer_novel_config: { name: 'Infer novel configuration', description: 'Infer a configuration from imported prose' },
-  infer_single_chapter_blueprint: { name: 'Infer chapter blueprint', description: 'Infer a chapter blueprint from existing prose' },
-  infer_novel_config_with_vectors: { name: 'Infer configuration from samples', description: 'Infer a configuration from retrieved source excerpts' },
 }
 
 function resolveEditGuidance(template: PromptTemplate, source: PromptSource): string {
