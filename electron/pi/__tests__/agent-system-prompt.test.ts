@@ -125,6 +125,32 @@ describe('buildAssistantSystemPrompt', () => {
     expect(prompt).not.toContain('<available_skills>')
     expect(prompt).not.toContain('internal-only')
   })
+
+  it('renders the Pi-compatible skill listing XML and escapes special characters', () => {
+    const blocks = resolveAssistantPromptBlocks('general', 'zh-CN')
+    const prompt = buildAssistantSystemPrompt(blocks, core(), [
+      {
+        name: 'scene&craft',
+        description: 'Use <brackets> & "quotes"',
+        location: '/home/me/.vela/skills/a&b/SKILL.md',
+        source: 'user',
+      },
+    ])
+
+    expect(prompt).toContain([
+      'The following skills provide specialized instructions for specific tasks.',
+      'Read the full skill file when the task matches its description.',
+      'When a skill file references a relative path, resolve it against the skill directory (parent of SKILL.md / dirname of the path) and use that absolute path in tool commands.',
+      '',
+      '<available_skills>',
+      '  <skill>',
+      '    <name>scene&amp;craft</name>',
+      '    <description>Use &lt;brackets&gt; &amp; &quot;quotes&quot;</description>',
+      '    <location>/home/me/.vela/skills/a&amp;b/SKILL.md</location>',
+      '  </skill>',
+      '</available_skills>',
+    ].join('\n'))
+  })
 })
 
 describe('sub-assistant default modules', () => {

@@ -1,5 +1,3 @@
-import { formatSkillsForSystemPrompt, type Skill } from '@earendil-works/pi-agent-core'
-
 import {
   AGENT_SKILL_DESCRIPTION_MAX_CHARS,
   type AgentSkillCatalogEntry,
@@ -11,6 +9,18 @@ import {
 } from '../../src/shared/novel-config-generation'
 import { writingLanguageText, type WritingLanguage } from '../../src/shared/writing-language'
 import type { ProjectCoreData } from '../repositories/project-core-repository'
+
+/**
+ * 技能清单条目的最小形态（与 Pi 旧 `Skill` 契约对齐）。
+ * Pi 1.10 移除了实验性 harness，因此清单装配与格式化由应用自己维护。
+ */
+interface Skill {
+  name: string
+  description: string
+  content: string
+  filePath: string
+  disableModelInvocation?: boolean
+}
 
 /** 助手系统提示的三个可编辑块；项目信息与技能目录由系统自动装配。 */
 export interface AssistantPromptBlocks {
@@ -44,9 +54,9 @@ export function buildAssistantSystemPrompt(
 }
 
 /**
- * Pi's own skill listing (name / description / location) plus the two facts
- * Pi cannot know: in this app skills are not read by the assistant, they take
- * effect through `/技能名` and workflow stage bindings only.
+ * The skill listing (name / description / location) plus the two facts the
+ * listing cannot know: in this app skills are not read by the assistant, they
+ * take effect through `/技能名` and workflow stage bindings only.
  */
 export function buildAssistantSkillCatalogBlock(
   skills: readonly AgentSkillCatalogEntry[] | undefined,
@@ -56,6 +66,41 @@ export function buildAssistantSkillCatalogBlock(
   const block = formatSkillsForSystemPrompt(skills.map(toPiSkill))
   if (!block) return null
   return `${block}\n\n${skillInvocationNote(language)}`
+}
+
+/**
+ * 格式化模型可见的技能清单（name / description / location）。
+ * 保持与 Pi 0.99 harness 的 `<available_skills>` 文本格式一致；
+ * `disableModelInvocation` 的技能不进入清单。
+ */
+function formatSkillsForSystemPrompt(skills: readonly Skill[]): string {
+  const visibleSkills = skills.filter(skill => !skill.disableModelInvocation)
+  if (visibleSkills.length === 0) return ''
+  const lines = [
+    'The following skills provide specialized instructions for specific tasks.',
+    'Read the full skill file when the task matches its description.',
+    'When a skill file references a relative path, resolve it against the skill directory (parent of SKILL.md / dirname of the path) and use that absolute path in tool commands.',
+    '',
+    '<available_skills>',
+  ]
+  for (const skill of visibleSkills) {
+    lines.push('  <skill>')
+    lines.push(`    <name>${escapeXml(skill.name)}</name>`)
+    lines.push(`    <description>${escapeXml(skill.description)}</description>`)
+    lines.push(`    <location>${escapeXml(skill.filePath)}</location>`)
+    lines.push('  </skill>')
+  }
+  lines.push('</available_skills>')
+  return lines.join('\n')
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
 }
 
 function toPiSkill(entry: AgentSkillCatalogEntry): Skill {

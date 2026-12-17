@@ -196,4 +196,117 @@ Run scripts/install.js before writing.`)
     const catalog = await loadWritingSkillCatalog({ userRoot: link })
     expect(catalog.skills).toEqual([])
   })
+
+  it('honours .ignore and .fdignore, including ignore files in nested skill directories', async () => {
+    const root = userRoot()
+    writeSkill(root, 'kept-skill', '---\nname: kept-skill\ndescription: 保留。\n---\n正文。')
+    writeSkill(root, 'ignored-by-ignore', '---\nname: ignored-by-ignore\ndescription: 被 .ignore 忽略。\n---\n正文。')
+    writeSkill(root, 'ignored-by-fdignore', '---\nname: ignored-by-fdignore\ndescription: 被 .fdignore 忽略。\n---\n正文。')
+    const group = path.join(root, 'group')
+    writeSkill(group, 'nested-kept', '---\nname: nested-kept\ndescription: 嵌套保留。\n---\n正文。')
+    writeSkill(group, 'nested-ignored', '---\nname: nested-ignored\ndescription: 嵌套忽略。\n---\n正文。')
+    fs.writeFileSync(path.join(root, '.ignore'), 'ignored-by-ignore/\n', 'utf8')
+    fs.writeFileSync(path.join(root, '.fdignore'), 'ignored-by-fdignore/\n', 'utf8')
+    fs.writeFileSync(path.join(group, '.ignore'), 'nested-ignored/\n', 'utf8')
+
+    const names = (await loadWritingSkillCatalog({ userRoot: root })).skills.map(skill => skill.name).sort()
+    expect(names).toEqual(['kept-skill', 'nested-kept'])
+  })
+
+  it('applies negated ignore rules in order', async () => {
+    const root = userRoot()
+    writeSkill(root, 'kept-skill', '---\nname: kept-skill\ndescription: 保留。\n---\n正文。')
+    writeSkill(root, 'dropped-skill', '---\nname: dropped-skill\ndescription: 忽略。\n---\n正文。')
+    fs.writeFileSync(path.join(root, '.gitignore'), '*.md\n!kept-skill/SKILL.md\n', 'utf8')
+
+    const names = (await loadWritingSkillCatalog({ userRoot: root })).skills.map(skill => skill.name)
+    expect(names).toEqual(['kept-skill'])
+  })
+
+  it('skips node_modules and dot directories at every level', async () => {
+    const root = userRoot()
+    writeSkill(root, 'visible-skill', '---\nname: visible-skill\ndescription: 可见。\n---\n正文。')
+    writeSkill(path.join(root, 'node_modules'), 'vendored-skill', '---\nname: vendored-skill\ndescription: 依赖包。\n---\n正文。')
+    writeSkill(path.join(root, 'group', '.hidden'), 'hidden-skill', '---\nname: hidden-skill\ndescription: 点目录。\n---\n正文。')
+
+    const names = (await loadWritingSkillCatalog({ userRoot: root })).skills.map(skill => skill.name)
+    expect(names).toEqual(['visible-skill'])
+  })
+
+  it('stops descending once a directory declares its own SKILL.md', async () => {
+    const root = userRoot()
+    writeSkill(root, 'parent-skill', '---\nname: parent-skill\ndescription: 父技能。\n---\n正文。')
+    writeSkill(path.join(root, 'parent-skill'), 'child-skill', '---\nname: child-skill\ndescription: 子技能。\n---\n正文。')
+
+    const names = (await loadWritingSkillCatalog({ userRoot: root })).skills.map(skill => skill.name)
+    expect(names).toEqual(['parent-skill'])
+  })
+
+  it('reports malformed SKILL.md and skips root markdown without a description', async () => {
+    const root = userRoot()
+    writeSkill(root, 'broken-skill', '---\nname: broken-skill\ndescription: "unterminated\n---\n正文。')
+    writeSkill(root, 'unquoted-colon', '---\nname: unquoted-colon\ndescription: 描述: 未加引号\n---\n正文。')
+    writeSkill(root, 'missing-description', '---\nname: missing-description\n---\n正文。')
+    fs.writeFileSync(path.join(root, 'notes.md'), '只是随手记的笔记，不是技能。\n', 'utf8')
+    fs.writeFileSync(path.join(root, 'loose-without-description.md'), '---\nname: loose-without-description\n---\n正文。', 'utf8')
+
+    const catalog = await loadWritingSkillCatalog({ userRoot: root })
+    expect(catalog.skills).toEqual([])
+    expect(catalog.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'parse_failed', path: path.join(root, 'broken-skill', 'SKILL.md') }),
+      expect.objectContaining({ code: 'parse_failed', path: path.join(root, 'unquoted-colon', 'SKILL.md') }),
+      expect.objectContaining({
+        code: 'invalid_metadata',
+        path: path.join(root, 'missing-description', 'SKILL.md'),
+        message: expect.stringContaining('description is required'),
+      }),
+    ]))
+    expect(catalog.diagnostics.some(diagnostic => diagnostic.path.endsWith('notes.md'))).toBe(false)
+    expect(catalog.diagnostics.some(diagnostic => diagnostic.path.endsWith('loose-without-description.md'))).toBe(false)
+  })
+
+  it('parses literal and folded block scalars with chomping indicators', async () => {
+    const root = userRoot()
+    writeSkill(root, 'literal-skill', `---
+name: 'literal-skill'
+description: |
+  First line.
+  Second line.
+---
+正文。`)
+    writeSkill(root, 'stripped-skill', `---
+name: stripped-skill
+description: >-
+  A folded description
+  without trailing newline
+---
+正文。`)
+
+    const catalog = await loadWritingSkillCatalog({ userRoot: root })
+    const byName = new Map(catalog.skills.map(skill => [skill.name, skill]))
+    expect(byName.get('literal-skill')?.description).toBe('First line.\nSecond line.\n')
+    expect(byName.get('stripped-skill')?.description).toBe('A folded description without trailing newline')
+    expect(catalog.diagnostics).toEqual([])
+  })
+
+  it('parses quoted values, inline comments and folded plain scalars', async () => {
+    const root = userRoot()
+    writeSkill(root, 'comment-skill', `---
+name: "comment-skill"
+description: 带注释的描述。 # 行内注释不算正文
+---
+正文。`)
+    writeSkill(root, 'multiline-skill', `---
+name: multiline-skill
+description: first line
+  second line
+---
+正文。`)
+
+    const catalog = await loadWritingSkillCatalog({ userRoot: root })
+    const byName = new Map(catalog.skills.map(skill => [skill.name, skill]))
+    expect(byName.get('comment-skill')?.description).toBe('带注释的描述。')
+    expect(byName.get('multiline-skill')?.description).toBe('first line second line')
+    expect(catalog.diagnostics).toEqual([])
+  })
 })

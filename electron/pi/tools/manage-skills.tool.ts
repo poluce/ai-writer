@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { formatSkillInvocation, type AgentTool } from '@earendil-works/pi-agent-core'
-import { Type, StringEnum } from '@earendil-works/pi-ai'
+import { type AgentTool } from '@earendil-works/pi-agent-core'
+import { StringEnum as piStringEnum } from '@earendil-works/pi-ai'
+import { Type, type TUnsafe } from 'typebox'
 
 
 import {
@@ -39,6 +40,22 @@ export const MANAGE_SKILLS_ACTIONS = [
 ] as const
 
 export type ManageSkillsAction = typeof MANAGE_SKILLS_ACTIONS[number]
+
+/**
+ * Pi 1.10 的 `StringEnum` 返回类型来自 `@earendil-works/pi-schema`，不是 TypeBox
+ * schema；直接交给 `Type.Optional` 会被当成必填，并把 `~optional` 泄漏进 JSON Schema。
+ * 用 `Type.Unsafe` 包一层后，运行时仍输出 `{ type: 'string', enum: [...] }`，
+ * TypeBox 也能正确推断字面量联合类型与可选修饰。
+ *
+ * 注：pi-tools 已抽出 `electron/pi/tools/string-enum.ts`；合并后应改为从
+ * `./string-enum` 导入并删除这段本地包装。
+ */
+function StringEnum<T extends readonly string[]>(
+  values: T,
+  options?: { description?: string; default?: T[number] },
+): TUnsafe<T[number]> {
+  return Type.Unsafe<T[number]>(piStringEnum(values, options))
+}
 
 const StageEnum = StringEnum(WRITING_SKILL_STAGES, {
   description: '技能适用的写作阶段："planning"（架构/蓝图）、"drafting"（正文起草）、"review"（审稿）、"refinement"（润色）。未提供时按创建者助手默认。',
@@ -367,4 +384,32 @@ function isContainedPath(root: string, candidate: string): boolean {
     relative.startsWith(`..${path.sep}`) ||
     path.isAbsolute(relative)
   )
+}
+
+interface SkillInvocation {
+  name: string
+  description: string
+  content: string
+  filePath: string
+  disableModelInvocation?: boolean
+}
+
+/**
+ * 格式化技能调用正文（从 Pi 0.99 harness 移植的 `<skill>` 块）。
+ * Pi 1.10 移除了 `formatSkillInvocation`，应用保留相同的提示词形状。
+ */
+function formatSkillInvocation(skill: SkillInvocation, additionalInstructions?: string): string {
+  const skillBlock =
+    `<skill name="${skill.name}" location="${skill.filePath}">\n` +
+    `References are relative to ${dirnameEnvPath(skill.filePath)}.\n\n` +
+    `${skill.content}\n</skill>`
+  return additionalInstructions ? `${skillBlock}\n\n${additionalInstructions}` : skillBlock
+}
+
+/** 与 Pi 旧实现一致的路径 dirname：Windows 盘符根目录保留反斜杠。 */
+function dirnameEnvPath(filePath: string): string {
+  const normalized = filePath.replace(/[\\/]+$/, '')
+  const separatorIndex = Math.max(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'))
+  if (separatorIndex === 2 && normalized[1] === ':') return normalized.slice(0, 3)
+  return separatorIndex <= 0 ? '/' : normalized.slice(0, separatorIndex)
 }
