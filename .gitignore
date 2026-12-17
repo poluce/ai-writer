@@ -4,7 +4,7 @@ node_modules
 # 构建输出
 dist
 dist-electron
-release
+/release/
 
 # 日志
 logs

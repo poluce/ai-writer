@@ -1,0 +1,258 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { StepCallbacks, WorkflowContext } from '../../../../../src/stores/workflow-store'
+import {
+  createGenerationRuntime,
+  type CreateGenerationRuntimeOptions,
+  type GenerationRuntime,
+  type GenerationRuntimeEnvironment,
+} from '../../../../../src/services/generation/generation-runtime'
+import {
+  BaseWorkflowCommand,
+  type CommandExecuteParams,
+  type WorkflowGenerationRuntimeDependencies,
+} from '../../../../../src/services/workflows/commands/base-command'
+
+type ProbeStep =
+  | { kind: 'single' }
+  | { kind: 'bounded'; contaminateOptions?: boolean }
+
+class CompletionProbeCommand extends BaseWorkflowCommand<string> {
+  constructor(dependencies: WorkflowGenerationRuntimeDependencies) {
+    super(dependencies)
+  }
+
+  async execute(params: CommandExecuteParams): Promise<string> {
+    const step = params.step as ProbeStep
+    return this.executeWithGenerationRuntime(params, async () => {
+      if (step.kind === 'single') {
+        return this.callLLM(
+          '普通 JSON 工作流',
+          'system',
+          params.callbacks,
+          { responseFormat: { type: 'json_object' } },
+          params.context,
+        )
+      }
+      if (step.kind === 'bounded') {
+        const options = step.contaminateOptions
+          ? ({
+              responseFormat: { type: 'json_object' },
+              temperature: 0.01,
+              maxTokens: 999_999,
+            } as unknown as { responseFormat: { type: string } })
+          : { responseFormat: { type: 'json_object' } }
+        return this.callLLMWithBoundedCompletion(
+          '返回目录 JSON',
+          'system',
+          params.callbacks,
+          { mode: 'replace-structured-output', maxContinuations: 2 },
+          options,
+          params.context,
+        )
+      }
+
+      return 'committed'
+    })
+  }
+}
+
+const context: WorkflowContext = {
+  runId: 'completion-probe',
+  projectPath: 'C:\\novels\\probe',
+  projectSession: { projectId: 'probe', projectPath: 'C:\\novels\\probe' },
+  writingLanguage: 'zh-CN',
+  uiLocale: 'zh-CN',
+  data: {},
+  cancelled: false,
+}
+
+const callbacks: StepCallbacks = {
+  log: vi.fn(),
+  setProgress: vi.fn(),
+  appendText: vi.fn(),
+}
+
+function dependenciesFor(environment: GenerationRuntimeEnvironment): WorkflowGenerationRuntimeDependencies {
+  return {
+    createRuntime: (options: CreateGenerationRuntimeOptions): Promise<GenerationRuntime> => (
+      createGenerationRuntime(options, environment)
+    ),
+  }
+}
+
+describe('BaseWorkflowCommand completion boundary', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    { leasedCap: 16_384, expectedRequest: 16_384 },
+    { leasedCap: 8192, expectedRequest: 8192 },
+  ])('keeps ordinary structured requests at $expectedRequest for a $leasedCap-capability lease', async ({ leasedCap, expectedRequest }) => {
+    const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
+      .mockResolvedValue({ content: '{"ok":true}', finishReason: 'stop' })
+    const environment: GenerationRuntimeEnvironment = {
+      snapshotModel: (modelId: string) => ({
+        id: modelId, name: modelId, provider: 'custom' as const, protocol: 'openai' as const,
+        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: leasedCap,
+      } as never),
+      snapshotDefaultModelId: () => 'model-a',
+      complete,
+    }
+
+    await expect(new CompletionProbeCommand(dependenciesFor(environment)).execute({
+      step: { kind: 'single' } satisfies ProbeStep,
+      context,
+      callbacks,
+    })).resolves.toBe('{"ok":true}')
+
+    expect(complete.mock.calls[0]?.[0].plan.maxOutputTokens).toBe(expectedRequest)
+  })
+
+  it.each([
+    { leasedCap: 16_384, expectedRequest: 16_384 },
+    { leasedCap: 8192, expectedRequest: 8192 },
+  ])('uses the bounded character-architecture policy without exceeding a $leasedCap-capability lease', async ({ leasedCap, expectedRequest }) => {
+    const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
+      .mockResolvedValue({ content: '{"ok":true}', finishReason: 'stop' })
+    const environment: GenerationRuntimeEnvironment = {
+      snapshotModel: (modelId: string) => ({
+        id: modelId, name: modelId, provider: 'custom' as const, protocol: 'openai' as const,
+        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: leasedCap,
+      } as never),
+      snapshotDefaultModelId: () => 'model-a',
+      complete,
+    }
+
+    await new CompletionProbeCommand(dependenciesFor(environment)).execute({
+      step: { kind: 'single' } satisfies ProbeStep,
+      context,
+      callbacks,
+    })
+
+    expect(complete.mock.calls[0]?.[0].plan.maxOutputTokens).toBe(expectedRequest)
+  })
+
+  it('keeps ordinary generation single-shot and fail-closed while an unknown model uses its leased cap', async () => {
+    const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
+      .mockResolvedValue({ content: '半截结果', finishReason: 'length' })
+    const environment: GenerationRuntimeEnvironment = {
+      snapshotModel: (modelId: string) => ({
+        id: modelId, name: modelId, provider: 'custom' as const, protocol: 'openai' as const,
+        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: 2048,
+      } as never),
+      snapshotDefaultModelId: () => 'model-a',
+      complete,
+    }
+
+    await expect(new CompletionProbeCommand(dependenciesFor(environment)).execute({
+      step: { kind: 'single' } satisfies ProbeStep,
+      context,
+      callbacks,
+    })).rejects.toThrow('AI 输出达到模型最大长度，结果不完整')
+
+    expect(complete).toHaveBeenCalledOnce()
+    expect(complete.mock.calls[0]?.[0].plan.maxOutputTokens).toBe(2048)
+  })
+
+  it('keeps a protocol-error candidate visible while rejecting it as a completed workflow result', async () => {
+    const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
+      .mockResolvedValue({ content: '可恢复候选正文', finishReason: 'error' })
+    const environment: GenerationRuntimeEnvironment = {
+      snapshotModel: (modelId: string) => ({
+        id: modelId, name: modelId, provider: 'custom' as const, protocol: 'openai' as const,
+        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: 8192,
+      } as never),
+      snapshotDefaultModelId: () => 'model-a',
+      complete,
+    }
+    const appendText = vi.fn()
+
+    await expect(new CompletionProbeCommand(dependenciesFor(environment)).execute({
+      step: { kind: 'single' } satisfies ProbeStep,
+      context,
+      callbacks: { ...callbacks, appendText },
+    })).rejects.toThrow()
+
+    expect(appendText).toHaveBeenCalledWith('可恢复候选正文')
+    expect(complete).toHaveBeenCalledOnce()
+  })
+
+  it('uses the frozen UI locale for an ordinary terminal failure', async () => {
+    const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
+      .mockResolvedValue({ content: '半截结果', finishReason: 'length' })
+    const environment: GenerationRuntimeEnvironment = {
+      snapshotModel: (modelId: string) => ({
+        id: modelId, name: modelId, provider: 'custom' as const, protocol: 'openai' as const,
+        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: 8192,
+      } as never),
+      snapshotDefaultModelId: () => 'model-a',
+      complete,
+    }
+
+    await expect(new CompletionProbeCommand(dependenciesFor(environment)).execute({
+      step: { kind: 'single' } satisfies ProbeStep,
+      context: { ...context, uiLocale: 'en-US', writingLanguage: 'zh-CN' },
+      callbacks,
+    })).rejects.toThrow('AI output reached the model maximum length and is incomplete')
+  })
+
+  it('shares one frozen lease and budget across a structured continuation after the default changes', async () => {
+    let defaultModelId: string | null = 'model-a'
+    const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
+      .mockImplementation(async () => {
+        const call = complete.mock.calls.length
+        defaultModelId = 'model-b'
+        return call === 1
+          ? { content: '{"blueprints":[', finishReason: 'length' }
+          : { content: '{"blueprints":[]}', finishReason: 'stop' }
+      })
+    const environment: GenerationRuntimeEnvironment = {
+      snapshotDefaultModelId: () => defaultModelId,
+      snapshotModel: (modelId) => ({
+        id: modelId, name: modelId, provider: 'custom', protocol: 'openai',
+        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: 8192,
+      } as never),
+      complete,
+    }
+
+    await expect(new CompletionProbeCommand(dependenciesFor(environment)).execute({
+      step: { kind: 'bounded' } satisfies ProbeStep,
+      context,
+      callbacks,
+    })).resolves.toBe('{"blueprints":[]}')
+
+    expect(complete).toHaveBeenCalledTimes(2)
+    expect(complete.mock.calls.map(([request]) => request.modelId))
+      .toEqual(['model-a', 'model-a'])
+  })
+
+  it('ignores forged physical request controls at the semantic command boundary', async () => {
+    const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
+      .mockResolvedValueOnce({ content: '{"blueprints":[', finishReason: 'length' })
+      .mockResolvedValueOnce({ content: '{"blueprints":[]}', finishReason: 'stop' })
+    const environment: GenerationRuntimeEnvironment = {
+      snapshotModel: (modelId: string) => ({
+        id: modelId, name: modelId, provider: 'custom' as const, protocol: 'openai' as const,
+        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: 2048,
+      } as never),
+      snapshotDefaultModelId: () => 'model-a',
+      complete,
+    }
+
+    await new CompletionProbeCommand(dependenciesFor(environment)).execute({
+      step: { kind: 'bounded', contaminateOptions: true } satisfies ProbeStep,
+      context,
+      callbacks,
+    })
+
+    for (const [request] of complete.mock.calls) {
+      expect(request.plan.maxOutputTokens).toBe(2048)
+      expect(request).not.toHaveProperty('temperature')
+      expect(request).not.toHaveProperty('maxTokens')
+    }
+  })
+
+
+})

@@ -221,7 +221,7 @@ jobs:
           merge-multiple: true
 
       - name: Check destructive cleanup safety boundaries
-        run: node --test .release/scripts/release-artifact-retention.test.mjs
+        run: node --test tests/release/release-artifact-retention.node-test.mjs
 
       - name: Delete only published source artifacts after fresh readback
         run: node .release/scripts/release-artifact-retention.mjs cleanup release-provenance/release-provenance.json

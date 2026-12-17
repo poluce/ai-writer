@@ -17,8 +17,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(packageJson.version),
   },
   test: {
-    include: ['src/**/*.browser.tsx'],
-    setupFiles: ['test/setup-locale.ts'],
+    include: ['tests/**/*.browser.tsx'],
+    setupFiles: ['tests/setup-locale.ts'],
     browser: {
       enabled: true,
       // 63315 is frequently reserved by Windows/HNS. Keep this overridable

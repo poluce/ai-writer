@@ -17,6 +17,7 @@
 2. **保持单一**：一个 PR 只解决一个问题。不要混入无关重构、依赖升级、格式化或生成文件。
 3. **核验改动**：使用 Windows x64、Node.js 22.19+（当前 24.x）和仓库指定的 pnpm 11.21.0（`packageManager` 锁定）。首次在仓库根目录执行 `corepack enable` 与 `pnpm install`；之后所有 `pnpm` 命令都在 Windows 终端运行。至少运行与改动相关的检查，并保留实际命令、人工步骤和结果。常用命令见 `package.json`，包括 `pnpm run typecheck`、`pnpm test`、`pnpm run lint` 和 `pnpm run check:i18n`。
    - `better-sqlite3` 为 Electron 和 Node 准备了两份原生二进制，互不覆盖。`pnpm test` / `pnpm test:node` 会准备 Node 旁路并直接跑套件，不必关掉应用，也不必再切回 Electron。应用仍走包内 `build/Release`（`pnpm dev` 的 `predev` 负责）。
+   - 全部测试与测试辅助文件统一放在 `tests/`，按 `tests/src`、`tests/electron`、`tests/scripts` 镜像源码目录；不要在 `src/`、`electron/`、`scripts/` 下新增 `__tests__` 或共置测试。约定与守护规则见 [AGENTS.md](AGENTS.md) 与 [tests/test-placement-contract.test.ts](tests/test-placement-contract.test.ts)。
 4. **如实填写 PR**：说明用户可见变化、实现范围、测试证据和未运行检查的原因。只有在 PR 确实会关闭 Issue 时才使用 `Closes #123`。
 
 ## AI / Agent 辅助贡献

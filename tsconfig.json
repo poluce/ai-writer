@@ -21,7 +21,8 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "electron"],
-  "exclude": ["src/stories"],
+  "include": ["src", "electron", "tests"],
+  // tests/scripts 与 scripts/ 一样属于脚本侧测试，不纳入应用 TypeScript 工程。
+  "exclude": ["src/stories", "tests/scripts", "tests/release"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

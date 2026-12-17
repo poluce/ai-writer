@@ -68,8 +68,10 @@ export default defineConfig({
     entries: ['index.html', 'src/**/*.{ts,tsx}']
   },
   test: {
+    // 全部测试集中在 tests/；Node 套件只发现 *.test.ts / *.test.tsx。
+    include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
     // Test copy must not follow the operating-system locale of a CI runner.
-    setupFiles: ['test/setup-vela-home.ts', 'test/setup-locale.ts', 'test/setup-better-sqlite3.ts'],
+    setupFiles: ['tests/setup-vela-home.ts', 'tests/setup-locale.ts', 'tests/setup-better-sqlite3.ts'],
     alias: {
       // Node 套件走旁路 .node，不覆盖 Electron 用的 build/Release。
       'better-sqlite3': path.resolve(__dirname, 'scripts/better-sqlite3-node.cjs'),
@@ -83,7 +85,6 @@ export default defineConfig({
       '**/.pnpm-store/**',
       '**/.workbuddy/**',
       '**/.runtime/**',
-      '**/.release/scripts/release-artifact-retention.test.mjs',
     ],
   },
   build: {

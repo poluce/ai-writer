@@ -24,6 +24,12 @@
 * 设置项变动（模型、思考强度、预设、外观等）必须在发生改变时立即自动持久化保存到磁盘（`~/.vela/config.json` 或项目文件）；
 * 坚决避免强迫用户修改后四处寻找并点击“保存”按钮的过时交互体验。
 
+### 5. 测试集中放置（Centralized Tests）
+* 全部测试与测试辅助文件统一放在仓库根 `tests/`；`src/`、`electron/`、`scripts/`、`.release/` 下不得出现 `__tests__` 目录或共置测试文件，旧根目录 `test/` 不再保留。
+* 模块测试与测试夹具镜像生产目录：`tests/src/**`、`tests/electron/**`、`tests/scripts/**`、`tests/scripts/lib/**`；脚本侧浏览器交互夹具放 `tests/scripts/browser-fixtures/`；发布脚本测试在 `tests/release/`。命名边界：`*.test.ts` / `*.test.tsx` 由 Node 套件运行，`*.browser.tsx` 由真实浏览器套件运行，`*.node-test.mjs` 由显式 `node --test` 运行。
+* `tests/` 根只放运行基础设施与跨模块契约：`setup-*.ts`、`source-contract.ts`、`helpers/`、`layering-contract.test.ts`、`source-contract.test.ts`、`test-placement-contract.test.ts`。
+* `tests/test-placement-contract.test.ts` 守护测试唯一目录、禁止 `__tests__`、命名边界与配置接线；新增、移动或删除测试时必须保持全绿。
+
 ---
 
 ## 项目全景与技术架构
@@ -75,7 +81,7 @@ flowchart TD
   Runtime --> MainProcess
 ```
 
-### 分层硬性规则（由 test/layering-contract.test.ts 守护，违规即测试红灯）
+### 分层硬性规则（由 tests/layering-contract.test.ts 守护，违规即测试红灯）
 
 1. **Store/Service/Shared 严禁依赖 components 视图层**（静态与动态 `import()` 均算违规）；
 2. **src/shared 契约层是叶子**：不得依赖 stores/services/components（含 `import type`）；
@@ -176,11 +182,15 @@ flowchart TD
   ```
 * **运行单元测试 (Unit Tests)**：
   ```powershell
-  pnpm test -- <test-file-path>
+  pnpm test -- tests/<module-path>/<name>.test.ts
   ```
 * **运行真实浏览器 DOM 测试 (Browser Tests)**：
   ```powershell
-  pnpm test:browser -- <test-file-path>
+  pnpm test:browser -- tests/src/<module-path>/<name>.browser.tsx
+  ```
+* **运行显式 node:test 测试**：
+  ```powershell
+  node --test tests/scripts/lib/continuity-calibration.node-test.mjs
   ```
 * **触发 Electron 进程热重载**：修改 `electron/` 下的主进程文件并保存，`pnpm dev` 会自动重启 Electron。
 
@@ -191,8 +201,8 @@ flowchart TD
 在提交任何更改前，请对照以下清单逐项自检：
 1. [ ] **无 Emoji**：UI、文案、下拉框、标题中没有任何 Emoji 表情符号。
 2. [ ] **类型无误**：运行 `pnpm run typecheck` 退出码为 0，无任何 TypeScript 类型错误或未使用的变量警告。
-3. [ ] **测试通过**：相关的 `pnpm test -- <file>` 和 `pnpm test:browser -- <file>` 全部通过。
+3. [ ] **测试通过**：相关的 `pnpm test -- tests/...` 和 `pnpm test:browser -- tests/...` 全部通过；新增测试全部落在 `tests/`。
 4. [ ] **渠道与模型解耦**：没有把通道层字段写进模型层，也没有把业务预设塞进模型基础设施层。
 5. [ ] **即时生效**：所有的设置项保存均通过 IPC 自动持久化，无冗余的手动保存阻断。
 6. [ ] **原生复用**：优先复用 Pi Agent 与现有领域 Seam，严禁私自编写自研循环或绕过 Seam 直写文件。
-7. [ ] **分层守护**：`test/layering-contract.test.ts` 全绿；Store/Service 未新增对 components 的反向依赖（含动态 import），弹窗反馈统一走 `dialog-port`，未引入新的运行时依赖环。
+7. [ ] **分层与测试布局守护**：`tests/layering-contract.test.ts`、`tests/test-placement-contract.test.ts` 全绿；Store/Service 未新增对 components 的反向依赖（含动态 import），弹窗反馈统一走 `dialog-port`，未引入新的运行时依赖环。

@@ -345,11 +345,11 @@ function writeFinalAcceptanceReceipts(finalQuietStatus) {
     direct: {
       restoreMode: 'monitored',
       nodeModuleAbi: process.versions.modules,
-      verificationTest: 'electron/repositories/__tests__/character-repository.test.ts',
+      verificationTest: 'tests/electron/repositories/character-repository.test.ts',
     },
     restoreMode: 'monitored',
     nodeModuleAbi: process.versions.modules,
-    verificationTest: 'electron/repositories/__tests__/character-repository.test.ts',
+    verificationTest: 'tests/electron/repositories/character-repository.test.ts',
   })
   writeAcceptanceReceipt('quiet-window.json', {
     schemaVersion: 2,
@@ -527,7 +527,7 @@ async function restoreAndVerifyNodeNativeAbi({ monitored }) {
     resolve('node_modules/vitest/vitest.mjs'),
     'run',
     '--pool=threads',
-    'electron/repositories/__tests__/character-repository.test.ts',
+    'tests/electron/repositories/character-repository.test.ts',
   ])
   console.log('Restored and verified better-sqlite3 for the ordinary Node test runtime.')
 }
