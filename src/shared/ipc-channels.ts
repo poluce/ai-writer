@@ -84,7 +84,6 @@ import type {
   ProjectClearOptions,
   ProjectClearScope,
   ProjectData,
-  ProjectSessionContext,
   TaskModelRouting,
   TokenUsage} from './domain-data'
 

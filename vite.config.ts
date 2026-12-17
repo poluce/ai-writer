@@ -32,7 +32,6 @@ export default defineConfig({
             external: [
               'better-sqlite3',
               '@lancedb/lancedb',
-              'yauzl',
               // Pi 是 ESM-only（exports 只有 "import"），主进程产物同为 ESM，
               // 故走 external + 静态 import（P0 打包结论：不打包、不切格式）。
               /^@earendil-works\/(pi-(ai|agent-core|durable|schema|telemetry|codemode|images)|chord)(\/|$)/,
