@@ -7,14 +7,15 @@ import {
   err,
   ok,
   FileError,
-  type Context,
   type ExecutionEnv,
   type ExecutionError,
   type FileInfo,
   type Result,
   type ShellExecOptions,
   type ShellExecResult,
-} from '@earendil-works/pi-agent-core'
+  type TextLineReader,
+} from './execution-env'
+import type { PiRuntimeContext } from './runtime-context'
 
 /** 原子写实现：抛错时若带 `commitState`，调用方按它决定是否终止本轮。 */
 export type AtomicTextWrite = (fullPath: string, content: string) => Promise<void>
@@ -90,20 +91,20 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
     return this.inner.cwd
   }
 
-  absolutePath(target: string, context: Context): Promise<Result<string, FileError>> {
+  absolutePath(target: string, context: PiRuntimeContext): Promise<Result<string, FileError>> {
     return this.inner.absolutePath(target, context)
   }
 
-  joinPath(parts: string[], context: Context): Promise<Result<string, FileError>> {
+  joinPath(parts: string[], context: PiRuntimeContext): Promise<Result<string, FileError>> {
     return this.inner.joinPath(parts, context)
   }
 
-  async readTextFile(target: string, context: Context): Promise<Result<string, FileError>> {
+  async readTextFile(target: string, context: PiRuntimeContext): Promise<Result<string, FileError>> {
     const guarded = await this.guard(target, context, true)
     return guarded.ok ? this.inner.readTextFile(guarded.value, context) : guarded
   }
 
-  async openTextLineReader(target: string, context: Context): ReturnType<ExecutionEnv['openTextLineReader']> {
+  async openTextLineReader(target: string, context: PiRuntimeContext): Promise<Result<TextLineReader, FileError>> {
     const guarded = await this.guard(target, context, true)
     return guarded.ok ? this.inner.openTextLineReader(guarded.value, context) : guarded
   }
@@ -111,13 +112,13 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
   async readTextLines(
     target: string,
     options: { maxLines?: number } | undefined,
-    context: Context,
+    context: PiRuntimeContext,
   ): Promise<Result<string[], FileError>> {
     const guarded = await this.guard(target, context, true)
     return guarded.ok ? this.inner.readTextLines(guarded.value, options, context) : guarded
   }
 
-  async readBinaryFile(target: string, context: Context): Promise<Result<Uint8Array, FileError>> {
+  async readBinaryFile(target: string, context: PiRuntimeContext): Promise<Result<Uint8Array, FileError>> {
     const guarded = await this.guard(target, context, true)
     return guarded.ok ? this.inner.readBinaryFile(guarded.value, context) : guarded
   }
@@ -125,7 +126,7 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
   async writeFile(
     target: string,
     content: string | Uint8Array,
-    context: Context,
+    context: PiRuntimeContext,
   ): Promise<Result<void, FileError>> {
     const guarded = await this.guard(target, context, false)
     if (!guarded.ok) return guarded
@@ -174,7 +175,7 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
   async appendFile(
     target: string,
     content: string | Uint8Array,
-    context: Context,
+    context: PiRuntimeContext,
   ): Promise<Result<void, FileError>> {
     const guarded = await this.guard(target, context, false)
     return guarded.ok ? this.inner.appendFile(guarded.value, content, context) : guarded
@@ -183,7 +184,7 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
   async renameFile(
     source: string,
     destination: string,
-    context: Context,
+    context: PiRuntimeContext,
   ): Promise<Result<void, FileError>> {
     const from = await this.guard(source, context, true)
     if (!from.ok) return from
@@ -192,12 +193,12 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
     return this.inner.renameFile(from.value, to.value, context)
   }
 
-  async fileInfo(target: string, context: Context): Promise<Result<FileInfo, FileError>> {
+  async fileInfo(target: string, context: PiRuntimeContext): Promise<Result<FileInfo, FileError>> {
     const guarded = await this.guard(target, context, true)
     return guarded.ok ? this.inner.fileInfo(guarded.value, context) : guarded
   }
 
-  async listDir(target: string, context: Context): Promise<Result<FileInfo[], FileError>> {
+  async listDir(target: string, context: PiRuntimeContext): Promise<Result<FileInfo[], FileError>> {
     const guarded = await this.guard(target, context, true)
     if (!guarded.ok) return guarded
     const listed = await this.inner.listDir(guarded.value, context)
@@ -206,12 +207,12 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
     return ok(listed.value.filter(entry => !this.isProtected(entry.path)))
   }
 
-  async canonicalPath(target: string, context: Context): Promise<Result<string, FileError>> {
+  async canonicalPath(target: string, context: PiRuntimeContext): Promise<Result<string, FileError>> {
     const guarded = await this.guard(target, context, true)
     return guarded.ok ? this.inner.canonicalPath(guarded.value, context) : guarded
   }
 
-  async exists(target: string, context: Context): Promise<Result<boolean, FileError>> {
+  async exists(target: string, context: PiRuntimeContext): Promise<Result<boolean, FileError>> {
     const guarded = await this.guard(target, context, false)
     return guarded.ok ? this.inner.exists(guarded.value, context) : guarded
   }
@@ -219,7 +220,7 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
   async createDir(
     target: string,
     options: { recursive?: boolean } | undefined,
-    context: Context,
+    context: PiRuntimeContext,
   ): Promise<Result<void, FileError>> {
     const guarded = await this.guard(target, context, false)
     return guarded.ok ? this.inner.createDir(guarded.value, options, context) : guarded
@@ -228,19 +229,19 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
   async remove(
     target: string,
     options: { recursive?: boolean; force?: boolean } | undefined,
-    context: Context,
+    context: PiRuntimeContext,
   ): Promise<Result<void, FileError>> {
     const guarded = await this.guard(target, context, true)
     return guarded.ok ? this.inner.remove(guarded.value, options, context) : guarded
   }
 
-  createTempDir(prefix: string | undefined, context: Context): Promise<Result<string, FileError>> {
+  createTempDir(prefix: string | undefined, context: PiRuntimeContext): Promise<Result<string, FileError>> {
     return this.inner.createTempDir(prefix, context)
   }
 
   createTempFile(
     options: { prefix?: string; suffix?: string } | undefined,
-    context: Context,
+    context: PiRuntimeContext,
   ): Promise<Result<string, FileError>> {
     return this.inner.createTempFile(options, context)
   }
@@ -248,19 +249,19 @@ export class ConfinedExecutionEnv implements ExecutionEnv {
   exec(
     command: string,
     options: ShellExecOptions | undefined,
-    context: Context,
+    context: PiRuntimeContext,
   ): Promise<Result<ShellExecResult, ExecutionError>> {
     return this.inner.exec(command, options, context)
   }
 
-  cleanup(context: Context): Promise<void> {
+  cleanup(context: PiRuntimeContext): Promise<void> {
     return this.inner.cleanup(context)
   }
 
   /** 越界或受保护路径一律以 `permission_denied` 返回，绝不抛异常（FileSystem 契约）。 */
   private async guard(
     target: string,
-    context: Context,
+    context: PiRuntimeContext,
     existing: boolean,
   ): Promise<Result<string, FileError>> {
     const absolute = await this.inner.absolutePath(target, context)

@@ -3,10 +3,16 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { BACKGROUND_CONTEXT } from '@earendil-works/pi-agent-core'
-import { NodeExecutionEnv } from '@earendil-works/pi-agent-core/harness/env/nodejs'
 
 import { ConfinedExecutionEnv, type AtomicTextWrite } from '../confined-execution-env'
+import {
+  DEFAULT_MAX_BYTES,
+  ok,
+  type ShellOutputUpdate,
+  type ShellOutputView,
+} from '../execution-env'
+import { LocalExecutionEnv } from '../local-execution-env'
+import { BACKGROUND_CONTEXT } from '../runtime-context'
 
 const roots: string[] = []
 
@@ -28,7 +34,7 @@ afterEach(() => {
 })
 
 function buildEnv(allowed: string) {
-  return new ConfinedExecutionEnv(new NodeExecutionEnv({ cwd: allowed }), [allowed])
+  return new ConfinedExecutionEnv(new LocalExecutionEnv({ cwd: allowed }), [allowed])
 }
 
 describe('ConfinedExecutionEnv', () => {
@@ -73,6 +79,31 @@ describe('ConfinedExecutionEnv', () => {
     const removed = await env.remove(outside, { recursive: true }, BACKGROUND_CONTEXT)
     expect(removed.ok).toBe(false)
     expect(fs.existsSync(outside)).toBe(true)
+  })
+
+  it('guards openTextLineReader and readTextLines with the same fence', async () => {
+    const root = temporaryDir('vela-confined-')
+    const outside = temporaryDir('vela-outside-')
+    fs.writeFileSync(path.join(outside, 'secret.txt'), '不该被读到\n')
+    fs.writeFileSync(path.join(root, 'inside.txt'), '第一行\n第二行\n')
+    const env = buildEnv(root)
+
+    const insideReader = await env.openTextLineReader('inside.txt', BACKGROUND_CONTEXT)
+    expect(insideReader.ok).toBe(true)
+    if (insideReader.ok) {
+      const first = await insideReader.value.readLine(BACKGROUND_CONTEXT)
+      expect(first.ok && first.value).toEqual({ text: '第一行', terminated: true })
+      await insideReader.value.close(BACKGROUND_CONTEXT)
+    }
+    const insideLines = await env.readTextLines('inside.txt', { maxLines: 1 }, BACKGROUND_CONTEXT)
+    expect(insideLines).toEqual(ok(['第一行']))
+
+    const outsideReader = await env.openTextLineReader(path.join(outside, 'secret.txt'), BACKGROUND_CONTEXT)
+    expect(outsideReader.ok).toBe(false)
+    if (!outsideReader.ok) expect(outsideReader.error.code).toBe('permission_denied')
+    const outsideLines = await env.readTextLines(path.join(outside, 'secret.txt'), undefined, BACKGROUND_CONTEXT)
+    expect(outsideLines.ok).toBe(false)
+    if (!outsideLines.ok) expect(outsideLines.error.code).toBe('permission_denied')
   })
 
   it('rejects a rename that would move a file out of the root', async () => {
@@ -123,7 +154,7 @@ describe('ConfinedExecutionEnv', () => {
     fs.writeFileSync(path.join(root, 'chapter1.md'), '正文')
 
     const env = new ConfinedExecutionEnv(
-      new NodeExecutionEnv({ cwd: root }),
+      new LocalExecutionEnv({ cwd: root }),
       [root],
       { protectedPaths: [velaDir] },
     )
@@ -169,7 +200,7 @@ describe('ConfinedExecutionEnv', () => {
 
 describe('ConfinedExecutionEnv atomic writes', () => {
   function buildAtomicEnv(allowed: string, writeTextAtomically: AtomicTextWrite) {
-    return new ConfinedExecutionEnv(new NodeExecutionEnv({ cwd: allowed }), [allowed], {
+    return new ConfinedExecutionEnv(new LocalExecutionEnv({ cwd: allowed }), [allowed], {
       writeTextAtomically,
     })
   }
@@ -235,5 +266,270 @@ describe('ConfinedExecutionEnv atomic writes', () => {
     expect(result.ok).toBe(true)
     expect(atomicCalls).toBe(0)
     expect(fs.readFileSync(path.join(root, 'blob.bin'))).toEqual(Buffer.from([1, 2, 3]))
+  })
+})
+
+describe('LocalExecutionEnv', () => {
+  function buildLocal(root: string) {
+    return new LocalExecutionEnv({ cwd: root })
+  }
+
+  it('resolves absolute and relative paths against its cwd', async () => {
+    const root = temporaryDir('vela-local-')
+    const env = buildLocal(root)
+
+    expect(env.cwd).toBe(root)
+    const absolute = await env.absolutePath('notes/draft.md', BACKGROUND_CONTEXT)
+    expect(absolute).toEqual(ok(path.join(root, 'notes', 'draft.md')))
+    const joined = await env.joinPath(['notes', 'draft.md'], BACKGROUND_CONTEXT)
+    expect(joined.ok && joined.value).toBe(path.join('notes', 'draft.md'))
+  })
+
+  it('creates parent directories for writes and appends', async () => {
+    const root = temporaryDir('vela-local-')
+    const env = buildLocal(root)
+
+    const nested = path.join('chapters', 'one', 'draft.md')
+    expect((await env.writeFile(nested, '第一段', BACKGROUND_CONTEXT)).ok).toBe(true)
+    expect((await env.appendFile(nested, '\n第二段', BACKGROUND_CONTEXT)).ok).toBe(true)
+    const read = await env.readTextFile(nested, BACKGROUND_CONTEXT)
+    expect(read).toEqual(ok('第一段\n第二段'))
+    expect(fs.readFileSync(path.join(root, nested), 'utf8')).toBe('第一段\n第二段')
+    // 二进制写入同样自动创建父目录。
+    const binary = await env.writeFile(path.join('binary', 'blob.bin'), new Uint8Array([1, 2, 3]), BACKGROUND_CONTEXT)
+    expect(binary.ok).toBe(true)
+    expect(fs.readFileSync(path.join(root, 'binary', 'blob.bin'))).toEqual(Buffer.from([1, 2, 3]))
+    const bytes = await env.readBinaryFile(path.join('binary', 'blob.bin'), BACKGROUND_CONTEXT)
+    expect(bytes.ok).toBe(true)
+    if (bytes.ok) expect(Buffer.from(bytes.value)).toEqual(Buffer.from([1, 2, 3]))
+  })
+
+  it('reports file info, listing, existence and canonical paths', async () => {
+    const root = temporaryDir('vela-local-')
+    const env = buildLocal(root)
+    const subdir = path.join(root, 'chapters')
+    await env.createDir(subdir, undefined, BACKGROUND_CONTEXT)
+    fs.writeFileSync(path.join(subdir, 'one.md'), 'abc')
+
+    const info = await env.fileInfo(path.join('chapters', 'one.md'), BACKGROUND_CONTEXT)
+    expect(info.ok).toBe(true)
+    if (info.ok) {
+      expect(info.value.kind).toBe('file')
+      expect(info.value.name).toBe('one.md')
+      expect(info.value.path).toBe(path.join(subdir, 'one.md'))
+      expect(info.value.size).toBe(3)
+      expect(info.value.mtimeMs).toBeGreaterThan(0)
+    }
+    const dirInfo = await env.fileInfo(subdir, BACKGROUND_CONTEXT)
+    expect(dirInfo.ok && dirInfo.value.kind).toBe('directory')
+
+    const listed = await env.listDir(root, BACKGROUND_CONTEXT)
+    expect(listed.ok && listed.value.map(entry => entry.name)).toEqual(['chapters'])
+    expect(await env.exists('chapters/one.md', BACKGROUND_CONTEXT)).toEqual(ok(true))
+    expect(await env.exists('missing.md', BACKGROUND_CONTEXT)).toEqual(ok(false))
+    expect((await env.exists('chapters', BACKGROUND_CONTEXT)).ok).toBe(true)
+
+    const canonical = await env.canonicalPath('chapters', BACKGROUND_CONTEXT)
+    expect(canonical.ok && canonical.value.toLowerCase()).toBe(fs.realpathSync(subdir).toLowerCase())
+  })
+
+  it('renames over an existing file and removes paths', async () => {
+    const root = temporaryDir('vela-local-')
+    const env = buildLocal(root)
+    await env.writeFile('source.txt', 'new', BACKGROUND_CONTEXT)
+    await env.writeFile('target.txt', 'old', BACKGROUND_CONTEXT)
+
+    const renamed = await env.renameFile('source.txt', 'target.txt', BACKGROUND_CONTEXT)
+    expect(renamed.ok).toBe(true)
+    expect(fs.readFileSync(path.join(root, 'target.txt'), 'utf8')).toBe('new')
+    expect(fs.existsSync(path.join(root, 'source.txt'))).toBe(false)
+
+    const removed = await env.remove('target.txt', undefined, BACKGROUND_CONTEXT)
+    expect(removed.ok).toBe(true)
+    expect(fs.existsSync(path.join(root, 'target.txt'))).toBe(false)
+    const forceRemoved = await env.remove('still-missing.txt', { force: true }, BACKGROUND_CONTEXT)
+    expect(forceRemoved.ok).toBe(true)
+  })
+
+  it('returns FileError results instead of throwing for missing paths', async () => {
+    const root = temporaryDir('vela-local-')
+    const env = buildLocal(root)
+
+    const read = await env.readTextFile('missing.md', BACKGROUND_CONTEXT)
+    expect(read.ok).toBe(false)
+    if (!read.ok) expect(read.error.code).toBe('not_found')
+
+    const info = await env.fileInfo('missing.md', BACKGROUND_CONTEXT)
+    expect(info.ok).toBe(false)
+    if (!info.ok) expect(info.error.code).toBe('not_found')
+
+    const canonical = await env.canonicalPath('missing.md', BACKGROUND_CONTEXT)
+    expect(canonical.ok).toBe(false)
+    if (!canonical.ok) expect(canonical.error.code).toBe('not_found')
+
+    const listed = await env.listDir('missing-dir', BACKGROUND_CONTEXT)
+    expect(listed.ok).toBe(false)
+    if (!listed.ok) expect(listed.error.code).toBe('not_found')
+
+    const removed = await env.remove('missing.md', undefined, BACKGROUND_CONTEXT)
+    expect(removed.ok).toBe(false)
+    if (!removed.ok) expect(removed.error.code).toBe('not_found')
+  })
+
+  it('reads text lines with a strict LF line reader', async () => {
+    const root = temporaryDir('vela-local-')
+    const env = buildLocal(root)
+    await env.writeFile('lines.txt', '第一行\n第二行', BACKGROUND_CONTEXT)
+
+    const opened = await env.openTextLineReader('lines.txt', BACKGROUND_CONTEXT)
+    expect(opened.ok).toBe(true)
+    if (!opened.ok) return
+    expect(await opened.value.readLine(BACKGROUND_CONTEXT)).toEqual(ok({ text: '第一行', terminated: true }))
+    expect(await opened.value.readLine(BACKGROUND_CONTEXT)).toEqual(ok({ text: '第二行', terminated: false }))
+    expect(await opened.value.readLine(BACKGROUND_CONTEXT)).toEqual(ok(undefined))
+    await opened.value.close(BACKGROUND_CONTEXT)
+
+    const limited = await env.readTextLines('lines.txt', { maxLines: 1 }, BACKGROUND_CONTEXT)
+    expect(limited).toEqual(ok(['第一行']))
+    const all = await env.readTextLines('lines.txt', undefined, BACKGROUND_CONTEXT)
+    expect(all).toEqual(ok(['第一行', '第二行']))
+  })
+
+  it('creates temporary directories and files', async () => {
+    const env = buildLocal(temporaryDir('vela-local-'))
+
+    const dir = await env.createTempDir('vela-temp-', BACKGROUND_CONTEXT)
+    expect(dir.ok).toBe(true)
+    if (!dir.ok) return
+    roots.push(dir.value)
+    expect(fs.existsSync(dir.value)).toBe(true)
+
+    const file = await env.createTempFile({ prefix: 'note-', suffix: '.txt' }, BACKGROUND_CONTEXT)
+    expect(file.ok).toBe(true)
+    if (!file.ok) return
+    expect(fs.existsSync(file.value)).toBe(true)
+    expect(path.basename(file.value)).toMatch(/^note-.*\.txt$/)
+    roots.push(path.dirname(file.value))
+  })
+
+  it('executes a command and publishes combined output through onUpdate', async () => {
+    const env = buildLocal(temporaryDir('vela-local-'))
+    const updates: ShellOutputUpdate[] = []
+
+    const result = await env.exec('echo hi', { onUpdate: update => updates.push(update) }, BACKGROUND_CONTEXT)
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value.exitCode).toBe(0)
+      expect(result.value.truncation.truncated).toBe(false)
+    }
+    expect(updates).toHaveLength(1)
+    const update = updates[0]
+    expect(update.kind).toBe('replace')
+    if (update.kind === 'replace') {
+      expect(update.output.text).toContain('hi')
+      expect(update.output.truncation.totalLines).toBeGreaterThanOrEqual(1)
+    }
+  })
+
+  it('kills a command that exceeds its timeout', async () => {
+    const env = buildLocal(temporaryDir('vela-local-'))
+    const startedAt = Date.now()
+
+    const result = await env.exec('node -e "setTimeout(() => {}, 10000)"', { timeout: 0.25 }, BACKGROUND_CONTEXT)
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error.code).toBe('timeout')
+    expect(Date.now() - startedAt).toBeLessThan(8000)
+  })
+
+  it('runs a quoted executable path (Windows)', async () => {
+    if (process.platform !== 'win32') return
+    const env = buildLocal(temporaryDir('vela-local-'))
+    const updates: ShellOutputUpdate[] = []
+    const command = `"${process.execPath}" -e "console.log('quoted-exe')"`
+
+    const result = await env.exec(command, { onUpdate: update => updates.push(update) }, BACKGROUND_CONTEXT)
+
+    expect(result.ok).toBe(true)
+    const update = updates[0]
+    if (update?.kind === 'replace') expect(update.output.text).toContain('quoted-exe')
+  })
+
+  it('honors an aborted signal without spawning', async () => {
+    const env = buildLocal(temporaryDir('vela-local-'))
+    const controller = new AbortController()
+    controller.abort()
+
+    const exec = await env.exec('echo hi', undefined, { abortSignal: controller.signal })
+    expect(exec.ok).toBe(false)
+    if (!exec.ok) expect(exec.error.code).toBe('aborted')
+
+    const read = await env.readTextFile('any.md', { abortSignal: controller.signal })
+    expect(read.ok).toBe(false)
+    if (!read.ok) expect(read.error.code).toBe('aborted')
+  })
+
+  it('kills a running command when the signal aborts', async () => {
+    const env = buildLocal(temporaryDir('vela-local-'))
+    const controller = new AbortController()
+    const pending = env.exec('node -e "setTimeout(() => {}, 10000)"', undefined, {
+      abortSignal: controller.signal,
+    })
+    setTimeout(() => controller.abort(), 150)
+
+    const result = await pending
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error.code).toBe('aborted')
+  })
+
+  it('reports spawn errors for a missing working directory', async () => {
+    const env = buildLocal(temporaryDir('vela-local-'))
+
+    const result = await env.exec('echo hi', { cwd: 'no-such-dir' }, BACKGROUND_CONTEXT)
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error.code).toBe('spawn_error')
+  })
+
+  it('retains the tail of large output and spills the full text', async () => {
+    const env = buildLocal(temporaryDir('vela-local-'))
+    const views: ShellOutputView[] = []
+
+    const result = await env.exec(
+      'node -e "console.log(\'a\'); console.log(\'b\'); console.log(\'c\')"',
+      {
+        capture: { limits: { maxBytes: DEFAULT_MAX_BYTES, maxLines: 2, retain: 'tail' }, spill: true },
+        onUpdate: (update) => {
+          if (update.kind === 'replace') views.push(update.output)
+        },
+      },
+      BACKGROUND_CONTEXT,
+    )
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.truncation.truncated).toBe(true)
+    expect(result.value.truncation.truncatedBy).toBe('lines')
+    expect(result.value.truncation.totalLines).toBe(3)
+    expect(result.value.truncation.outputLines).toBe(2)
+    expect(result.value.truncation.maxLines).toBe(2)
+    expect(views[0]?.text).toBe('b\nc')
+
+    const spillPath = result.value.spillPath
+    expect(spillPath).toBeDefined()
+    if (spillPath) {
+      roots.push(path.dirname(spillPath))
+      const full = fs.readFileSync(spillPath, 'utf8')
+      expect(full).toContain('a')
+      expect(full).toContain('b')
+      expect(full).toContain('c')
+    }
+  })
+
+  it('cleans up tracked children without throwing', async () => {
+    const env = buildLocal(temporaryDir('vela-local-'))
+    await expect(env.cleanup(BACKGROUND_CONTEXT)).resolves.toBeUndefined()
   })
 })
