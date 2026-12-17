@@ -58,8 +58,6 @@ interface LayoutState {
   newProjectOpen: boolean
   /** 导出对话框是否打开 */
   exportOpen: boolean
-  /** 作者原稿导入对话框是否打开 */
-  authorManuscriptImportOpen: boolean
 
   // ===== Actions =====
   toggleSidebar: () => void
@@ -86,8 +84,6 @@ interface LayoutState {
   closeNewProject: () => void
   openExport: () => void
   closeExport: () => void
-  openAuthorManuscriptImport: () => void
-  closeAuthorManuscriptImport: () => void
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -134,7 +130,6 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
   settingsReturnRailItem: 'project',
   newProjectOpen: false,
   exportOpen: false,
-  authorManuscriptImportOpen: false,
 
   // Actions
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
@@ -185,6 +180,4 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
   closeNewProject: () => set({ newProjectOpen: false }),
   openExport: () => set({ exportOpen: true }),
   closeExport: () => set({ exportOpen: false }),
-  openAuthorManuscriptImport: () => set({ authorManuscriptImportOpen: true }),
-  closeAuthorManuscriptImport: () => set({ authorManuscriptImportOpen: false }),
 }))

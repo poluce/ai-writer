@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
 import type { ProjectData } from '../../../shared/ipc-channels'
-import type { AuthoritativeChapterSequence } from '../../../shared/author-manuscript-import'
+import type { AuthoritativeChapterSequence } from '../../../shared/authoritative-chapter-sequence'
 import type { ChapterBlueprint } from '../../../services/blueprint-domain'
 import { useAgentStore } from '../../../stores/agent-store'
 import { resetEditorSessionStores, useEditorStore } from '../../../stores/editor-store'

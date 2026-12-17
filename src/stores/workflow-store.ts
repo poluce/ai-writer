@@ -95,11 +95,10 @@ export interface WorkflowRun {
   pauseRequested?: boolean
 }
 
-/** 工作流类型（仅保留导入建库、章节定稿索引与后处理） */
+/** 工作流类型（仅保留章节定稿与后处理） */
 export type WorkflowType =
   | 'chapter_finalize'        // 章节定稿与后处理修复
   | 'post_process'            // 后处理任务（资料导入、角色名录修复等）
-  | 'novel_import'            // 导入作者原稿（权威定稿建库）
 
 /** 工作流步骤执行器 */
 export type StepExecutor = (

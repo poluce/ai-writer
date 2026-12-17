@@ -1,7 +1,7 @@
 /**
  * 章节蓝图解析与提交 — 从 LLM 文本响应解码蓝图并提交数据库的叶子模块。
  *
- * 供导入建库工作流与 blueprint-domain 共用，保持依赖单向无环。
+ * 供 blueprint-domain 使用，保持依赖单向无环。
  */
 
 import type { ProjectSessionContext } from '../../shared/ipc-channels'

@@ -1,4 +1,4 @@
-import type { AuthoritativeChapterSequence } from '../shared/author-manuscript-import'
+import type { AuthoritativeChapterSequence } from '../shared/authoritative-chapter-sequence'
 import type { ProjectSessionContext } from '../shared/ipc-channels'
 import type { WritingLanguage } from '../shared/writing-language'
 import { ipc } from './ipc-client'

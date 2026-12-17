@@ -46,7 +46,7 @@ describe('workflow pause at a safe step boundary', () => {
     const secondExecutor = vi.fn()
     const first = useWorkflowStore.getState().startWorkflow({
       runId: 'same-import-run',
-      type: 'novel_import',
+      type: 'post_process',
       title: 'First import',
       projectPath,
       projectSession: frozenSession(),
@@ -56,7 +56,7 @@ describe('workflow pause at a safe step boundary', () => {
     await vi.waitFor(() => expect(firstExecutor).toHaveBeenCalledOnce())
     const duplicateId = await useWorkflowStore.getState().startWorkflow({
       runId: 'same-import-run',
-      type: 'novel_import',
+      type: 'post_process',
       title: 'Duplicate import',
       projectPath,
       projectSession: frozenSession('wrong-lease'),
@@ -80,7 +80,7 @@ describe('workflow pause at a safe step boundary', () => {
   it('replaces the failed history entry when the same durable import run continues', async () => {
     const definition = (title: string, executor: WorkflowDefinition['steps'][number]['executor']): WorkflowDefinition => ({
       runId: 'continued-import-run',
-      type: 'novel_import',
+      type: 'post_process',
       title,
       projectPath,
       projectSession: frozenSession(),
@@ -133,7 +133,7 @@ describe('workflow pause at a safe step boundary', () => {
     const finalized = vi.fn(async () => undefined)
     const completion = useWorkflowStore.getState().startWorkflow({
       runId: 'durable-cancel-run',
-      type: 'novel_import',
+      type: 'post_process',
       title: 'Durable cancel',
       projectPath,
       projectSession: frozenSession(),
@@ -264,7 +264,7 @@ describe('workflow pause at a safe step boundary', () => {
     let finishFirstStep: (() => void) | undefined
 
     const completion = useWorkflowStore.getState().startWorkflow({
-      type: 'novel_import',
+      type: 'post_process',
       title: 'Frozen UI copy',
       projectPath,
       projectSession: frozenSession(),
@@ -538,7 +538,7 @@ describe('workflow pause at a safe step boundary', () => {
     let finishFirstStep: (() => void) | undefined
     const secondStep = vi.fn(async () => undefined)
     const workflow: WorkflowDefinition = {
-      type: 'novel_import',
+      type: 'post_process',
       title: '批量创作测试',
       projectPath,
       projectSession: frozenSession(),
@@ -582,7 +582,7 @@ describe('workflow pause at a safe step boundary', () => {
     expect(useWorkflowStore.getState().history[0]).toMatchObject({ status: 'completed', title: '批量创作测试' })
     await vi.waitFor(() => {
       expect(completedPayloads).toContainEqual(expect.objectContaining({
-        type: 'novel_import',
+        type: 'post_process',
         projectPath: 'C:\\test-project',
       }))
     })
@@ -697,7 +697,7 @@ describe('workflow pause at a safe step boundary', () => {
     const seenLeases: string[] = []
     const openResult = vi.fn()
     const completion = useWorkflowStore.getState().startWorkflow({
-      type: 'novel_import',
+      type: 'post_process',
       title: '同路径重开测试',
       projectPath,
       projectSession: frozenSession(),

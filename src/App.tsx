@@ -25,7 +25,6 @@ import BottomPanel from './components/panels/BottomPanel'
 import { BottomPanelTabs } from './components/panels/BottomPanelTabs'
 import { AssistantSwitcher } from './components/panels/agent/AssistantSwitcher'
 import NewProjectDialog from './components/dialogs/NewProjectDialog'
-import AuthorManuscriptImportDialog from './components/dialogs/AuthorManuscriptImportDialog'
 import ExportDialog from './components/dialogs/ExportDialog'
 import SettingsPage from './components/settings/SettingsPage'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -111,8 +110,6 @@ export default function App() {
   const closeNewProject = useLayoutStore(s => s.closeNewProject)
   const exportOpen = useLayoutStore(s => s.exportOpen)
   const closeExport = useLayoutStore(s => s.closeExport)
-  const authorManuscriptImportOpen = useLayoutStore(s => s.authorManuscriptImportOpen)
-  const closeAuthorManuscriptImport = useLayoutStore(s => s.closeAuthorManuscriptImport)
   const initLLM = useLLMStore((s) => s.init)
   const loadRecentProjects = useProjectStore((s) => s.loadRecentProjects)
   const skinState = useSkinStore((s) => s.skinState)
@@ -369,10 +366,6 @@ export default function App() {
         <NewProjectDialog
           open={newProjectOpen}
           onClose={closeNewProject}
-        />
-        <AuthorManuscriptImportDialog
-          open={authorManuscriptImportOpen}
-          onClose={closeAuthorManuscriptImport}
         />
         <ExportDialog
           isOpen={exportOpen}

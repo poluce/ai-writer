@@ -116,7 +116,7 @@ function activeEnglishBlueprintRun(): WorkflowRun {
     },
     writingLanguage: 'en-US',
     uiLocale: 'en-US',
-    type: 'novel_import',
+    type: 'post_process',
     title: 'Generate chapter blueprints (all)',
     status: 'running',
     currentStepIndex: 0,

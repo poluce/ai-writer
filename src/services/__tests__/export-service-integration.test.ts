@@ -57,7 +57,7 @@ describe('authoritative finalized export integration', () => {
     const exportPath = path.join(root, 'export')
     fs.mkdirSync(projectPath)
     fs.mkdirSync(exportPath)
-    initProjectDatabase(projectPath, Buffer.alloc(32, 7))
+    initProjectDatabase(projectPath)
 
     const db = getProjectDb()
     if (!db) throw new Error('Expected project database')

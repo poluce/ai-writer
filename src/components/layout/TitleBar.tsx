@@ -3,7 +3,6 @@ import {
   Archive,
   CheckCircle2,
   FilePlus2,
-  FileText,
   FolderOpen,
   LogOut,
   Menu,
@@ -70,7 +69,6 @@ export default function TitleBar() {
   const hasTrackedEditors = tabs.length > 0 || Object.keys(draftLedgers).length > 0
   const openNewProject = useLayoutStore(s => s.openNewProject)
   const openExport = useLayoutStore(s => s.openExport)
-  const openAuthorManuscriptImport = useLayoutStore(s => s.openAuthorManuscriptImport)
   const aiPanelOpen = useLayoutStore(s => s.aiPanelOpen)
   const toggleAIPanel = useLayoutStore(s => s.toggleAIPanel)
   const { locale, setLocale, t, text } = useLocaleStore()
@@ -292,11 +290,6 @@ export default function TitleBar() {
               <div className="px-3 pb-0.5 pt-1 text-[10px] font-medium" style={{ color: 'var(--color-text-muted)' }}>
                 {text('内容', 'Content')}
               </div>
-              <MenuItem
-                label={text('导入原稿…', 'Import manuscript…')}
-                icon={<FileText size={13} />}
-                onClick={() => { setShowMainMenu(false); openAuthorManuscriptImport() }}
-              />
               <MenuItem
                 label={t('common.export')}
                 icon={<Upload size={13} />}

@@ -71,21 +71,7 @@ import type {
   ChapterDeletionOperation,
   ChapterDeletionResult,
   DeleteFinalizedChapterRequest} from './chapter-deletion'
-import type {
-  ImportRunChapterSnapshot,
-  ImportRunEffectCommitResult,
-  ImportRunEffectReceipt,
-  ImportRunExecutionLease,
-  ImportInspectionSummary,
-  ImportPurpose,
-  ImportNovelFileSelectionRequest,
-  ImportRunPreparationResult,
-  ImportRunPrepareFromInspectionResult,
-  ImportRunPrepareFromInspectionRequest,
-  ImportRunPrepareEffectReceiptRequest,
-  ImportRunSnapshot,
-  ImportRunStartResult,
-  ImportRunStage} from './import-run'
+import type { AuthoritativeChapterSequence } from './authoritative-chapter-sequence'
 import type {
   AppPromptLoadReceipt,
   AppPromptTemplate,
@@ -571,9 +557,6 @@ import type {
   CharacterRosterCommitReceipt,
   CharacterRosterCommitRequest,
   CharacterRosterSnapshot} from './character-roster'
-import type {
-  AuthorManuscriptImportPreview,
-  AuthoritativeChapterSequence} from './author-manuscript-import'
 
 // ===== 数据库操作 =====
 export interface DatabaseChannels {
@@ -593,57 +576,6 @@ export interface DatabaseChannels {
     return: { success: boolean; error?: string }
   }
   'db:project-clear-generated-data': { args: [options: ProjectClearOptions, expectedProjectPath: string]; return: { success: boolean; cleared?: ProjectClearScope[]; physicalFilesDeleted?: number; error?: string } }
-  'db:import-run-prepare-inspection': {
-    args: [request: ImportRunPrepareFromInspectionRequest, expectedProjectPath: string]
-    return: ImportRunPrepareFromInspectionResult
-  }
-  'db:import-run-author-preview': {
-    args: [inspectionId: string, expectedProjectPath: string]
-    return: AuthorManuscriptImportPreview
-  }
-  'db:import-run-get': { args: [runId: string, expectedProjectPath: string]; return: ImportRunSnapshot | null }
-  'db:import-run-list-resumable': { args: [expectedProjectPath: string]; return: ImportRunSnapshot[] }
-  /** 最近导入运行（含已完成/取消/失败），用于导入历史管理。 */
-  'db:import-run-list-recent': { args: [limit: number | undefined, expectedProjectPath: string]; return: ImportRunSnapshot[] }
-  /** 删除一条不再运行中的导入记录（不删除已导入内容）。 */
-  'db:import-run-delete': {
-    args: [runId: string, expectedProjectPath: string]
-    return: { success: boolean; errorCode?: 'IMPORT_RUN_NOT_FOUND' | 'IMPORT_RUN_RUNNING'; error?: string }
-  }
-  'db:import-run-list-chapters': {
-    args: [runId: string, afterChapterNumber: number, limit: number, expectedProjectPath: string]
-    return: ImportRunChapterSnapshot[]
-  }
-  'db:import-run-effect-receipt-get': {
-    args: [runId: string, stage: ImportRunStage, batchId: string, expectedProjectPath: string]
-    return: ImportRunEffectReceipt | null
-  }
-  'db:import-run-effect-receipt-prepare': {
-    args: [request: ImportRunPrepareEffectReceiptRequest, execution: ImportRunExecutionLease, expectedProjectPath: string]
-    return: { success: boolean; receipt?: ImportRunEffectReceipt; error?: string }
-  }
-  'db:import-run-effect-receipt-commit': {
-    args: [runId: string, stage: ImportRunStage, batchId: string, execution: ImportRunExecutionLease, expectedProjectPath: string]
-    return: { success: boolean; result?: ImportRunEffectCommitResult; error?: string }
-  }
-  'db:import-run-start-resume': { args: [runId: string, owner: string, expectedProjectPath: string]; return: { success: boolean; start?: ImportRunStartResult; error?: string } }
-  'db:import-run-renew-execution': { args: [runId: string, execution: ImportRunExecutionLease, expectedProjectPath: string]; return: { success: boolean; execution?: ImportRunExecutionLease; error?: string } }
-  'db:import-run-request-cancel': { args: [runId: string, execution: ImportRunExecutionLease, expectedProjectPath: string]; return: { success: boolean; run?: ImportRunSnapshot; error?: string } }
-  'db:import-run-cancel-at-boundary': { args: [runId: string, execution: ImportRunExecutionLease, expectedProjectPath: string]; return: { success: boolean; run?: ImportRunSnapshot; error?: string } }
-  'db:import-run-complete-batch': {
-    args: [runId: string, stage: ImportRunStage, batchId: string, execution: ImportRunExecutionLease, expectedProjectPath: string]
-    return: { success: boolean; newlyCompleted?: boolean; cancelApplied?: boolean; run?: ImportRunSnapshot; error?: string }
-  }
-  'db:import-run-advance-stage': {
-    args: [runId: string, completedStage: ImportRunStage, nextStage: ImportRunStage, execution: ImportRunExecutionLease, expectedProjectPath: string]
-    return: { success: boolean; run?: ImportRunSnapshot; error?: string }
-  }
-  'db:import-run-fail': {
-    args: [runId: string, stage: ImportRunStage, errorMessage: string, execution: ImportRunExecutionLease, expectedProjectPath: string]
-    return: { success: boolean; run?: ImportRunSnapshot; error?: string }
-  }
-  'db:import-run-complete': { args: [runId: string, execution: ImportRunExecutionLease, expectedProjectPath: string]; return: { success: boolean; run?: ImportRunSnapshot; error?: string } }
-
   // 2. blueprints
   'db:blueprint-get-all': { args: [expectedProjectPath: string]; return: BlueprintData[] }
   'db:blueprint-get': { args: [chapterNumber: number, expectedProjectPath: string]; return: BlueprintData | null }
@@ -893,19 +825,6 @@ export interface KnowledgeBaseChannels {
   'kb:backfill-vectors': { args: [expectedProjectPath: string]; return: { success: boolean; processed: number; failed: number; error?: string; errorCode?: AppErrorCode } }
 }
 
-  // ===== 导入小说 =====
-export interface ImportChannels {
-  'dialog:select-novel-files': {
-    args: [request?: ImportPurpose | ImportNovelFileSelectionRequest, projectSession?: ProjectSessionContext]
-    return: {
-      success: boolean
-      inspection?: ImportInspectionSummary
-      preparation?: ImportRunPreparationResult
-      error?: string
-    } | null
-  }
-}
-
 // ===== 章节生命周期 =====
 export interface ChapterLifecycleChannels {
   'chapter:delete-finalized': {
@@ -1095,7 +1014,7 @@ export interface WorldMapChannels {
   }
 }
 
-export type AllInvokeChannels = WindowChannels & OfficialHomepageChannels & ModelProviderResourceChannels & ConfigChannels & UpdateChannels & SkinChannels & ProjectChannels & FileChannels & AppDataChannels & LLMChannels & DatabaseChannels & KnowledgeBaseChannels & ChapterLifecycleChannels & ImportChannels & MCPChannels & AgentChannels & WorldMapChannels
+export type AllInvokeChannels = WindowChannels & OfficialHomepageChannels & ModelProviderResourceChannels & ConfigChannels & UpdateChannels & SkinChannels & ProjectChannels & FileChannels & AppDataChannels & LLMChannels & DatabaseChannels & KnowledgeBaseChannels & ChapterLifecycleChannels & MCPChannels & AgentChannels & WorldMapChannels
 export type AllEventChannels = LLMStreamEvents & UpdateStateEvents & WindowEvents & AgentStreamEvents & MCPStreamEvents
 
 /** 提取 invoke 频道名 */
