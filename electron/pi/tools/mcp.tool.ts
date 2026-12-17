@@ -1,5 +1,5 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { Type, type TSchema } from '@earendil-works/pi-ai'
+import { Type, type TSchema } from 'typebox'
 
 import { mcpManager, type MCPToolDesc } from '../../mcp/mcp-manager'
 import { writingLanguageText, type WritingLanguage } from '../../../src/shared/writing-language'

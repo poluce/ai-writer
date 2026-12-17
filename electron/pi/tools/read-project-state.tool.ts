@@ -1,6 +1,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { Type, StringEnum } from '@earendil-works/pi-ai'
+import { Type } from 'typebox'
 
+import { StringEnum } from './string-enum'
 import { ProjectCoreRepository } from '../../repositories/project-core-repository'
 import { BlueprintRepository } from '../../repositories/blueprint-repository'
 import { DraftRepository } from '../../repositories/draft-repository'
@@ -65,9 +66,16 @@ const Schema = Type.Object({
   sections: Type.Optional(Type.Array(Section, { description: '要读取的状态板块列表，不传时默认读取全部 4 个板块' })),
 })
 
+interface ReadProjectStateDetails {
+  sections: string[]
+  chapters: number
+  finalizationPending?: number
+  postProcessFailures?: number
+}
+
 export function createReadProjectStateTool(
   language: WritingLanguage,
-): AgentTool<typeof Schema, { sections: string[]; chapters: number }> {
+): AgentTool<typeof Schema, ReadProjectStateDetails> {
   const english = language === 'en-US'
   const text = (zhCN: string, enUS: string) => writingLanguageText(language, zhCN, enUS)
   const description = english

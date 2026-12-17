@@ -1,6 +1,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { StringEnum, Type } from '@earendil-works/pi-ai'
+import { Type } from 'typebox'
 
+import { StringEnum } from './string-enum'
 import { getCurrentProjectPath, getProjectDb } from '../../database'
 import { NarrativeThreadRepository } from '../../repositories/narrative-thread-repository'
 import {

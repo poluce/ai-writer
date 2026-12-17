@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { Type, StringEnum } from '@earendil-works/pi-ai'
+import { Type } from 'typebox'
 
+import { StringEnum } from './string-enum'
 import { CharacterRosterRepository } from '../../repositories/character-roster-repository'
 import { BlueprintRepository } from '../../repositories/blueprint-repository'
 import { getProjectDb, getCurrentProjectPath } from '../../database'

@@ -6,6 +6,7 @@ import {
   validateToolCall,
   type Api,
   type AssistantMessage,
+  type JsonObject,
   type Message,
   type ProviderId,
   type Tool,
@@ -233,7 +234,7 @@ export async function streamSingleShot(
               type: 'toolCall',
               id: 'fallback-submit',
               name: submitTool.name,
-              arguments: parsed as import('@earendil-works/pi-ai').JsonObject,
+              arguments: parsed as JsonObject,
             }) as Record<string, unknown>
           }
         }

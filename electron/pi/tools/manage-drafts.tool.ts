@@ -1,6 +1,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { Type, StringEnum } from '@earendil-works/pi-ai'
+import { Type } from 'typebox'
 
+import { StringEnum } from './string-enum'
 import { DraftRepository, type DraftMeta } from '../../repositories/draft-repository'
 import { DraftAnnotationRepository } from '../../repositories/draft-annotation-repository'
 import { RevisionRepository } from '../../repositories/revision-repository'

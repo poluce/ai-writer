@@ -1,7 +1,7 @@
 import path from 'node:path'
 
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { Type } from '@earendil-works/pi-ai'
+import { Type } from 'typebox'
 
 import { getCurrentProjectPath } from '../../database'
 import { assertProjectFilePath } from '../../utils/project-context'
