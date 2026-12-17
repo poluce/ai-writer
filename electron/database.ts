@@ -22,7 +22,7 @@ export function setProjectDatabaseClosingHandler(handler: (() => void) | null): 
 }
 
 /** 初始化项目数据库（打开项目时调用） */
-export function initProjectDatabase(projectPath: string, importSourceSecret?: Buffer): void {
+export function initProjectDatabase(projectPath: string): void {
   closeProjectDatabase()
   currentProjectPath = projectPath
 
@@ -33,7 +33,7 @@ export function initProjectDatabase(projectPath: string, importSourceSecret?: Bu
   projectDb.pragma('journal_mode = WAL')
   projectDb.pragma('foreign_keys = ON')
 
-  ensureProjectSchema(projectDb, importSourceSecret)
+  ensureProjectSchema(projectDb)
   console.log(`[Vela DB] 项目数据库已打开: ${dbPath}`)
 }
 

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { closeProjectDatabase, initProjectDatabase } from '../../../database'
-import { FinalizedDraftImportRepository } from '../../../repositories/finalized-draft-import-repository'
+import { seedFinalizedDrafts } from '../../../repositories/__tests__/finalized-draft-seed'
 import { NarrativeThreadRepository } from '../../../repositories/narrative-thread-repository'
 import { countDraftUnits } from '../../../../src/shared/draft-units'
 import { createManageNarrativeThreadsTool } from '../manage-narrative-threads.tool'
@@ -74,8 +74,7 @@ describe('manage_narrative_threads', () => {
       targetEndChapter: 3,
       authorIntent: '第三章打开仓库。',
     })
-    const finalized = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'thread-manage-source',
+    const finalized = seedFinalizedDrafts(projectRoot, {
       chapters: [
         { chapterNumber: 1, title: '旧码头', content: '林岚捡到钥匙。', wordCount: countDraftUnits('林岚捡到钥匙。') },
       ],
@@ -104,8 +103,7 @@ describe('manage_narrative_threads', () => {
       targetEndChapter: 3,
       authorIntent: '第三章打开仓库。',
     })
-    const finalized = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'thread-manage-evidence',
+    const finalized = seedFinalizedDrafts(projectRoot, {
       chapters: [
         { chapterNumber: 1, title: '旧码头', content: '林岚捡到钥匙。', wordCount: countDraftUnits('林岚捡到钥匙。') },
       ],

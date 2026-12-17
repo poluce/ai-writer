@@ -1,4 +1,4 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { ipcMain } from 'electron'
 import { isProjectSessionContext } from '../../src/shared/project-session-context'
 import { closeProjectDatabase, getCurrentProjectPath } from '../database'
 import { projectAccess } from '../services/project-access'
@@ -23,23 +23,8 @@ import { DraftRepository } from '../repositories/draft-repository'
 import { DraftAnnotationRepository } from '../repositories/draft-annotation-repository'
 import type { DraftAnnotation } from '../../src/shared/draft-annotation'
 import type { DraftSourceDependency } from '../../src/shared/draft-source-dependency'
-import { FinalizedDraftImportRepository } from '../repositories/finalized-draft-import-repository'
 import { FinalizationRepository } from '../repositories/finalization-repository'
-import { ImportRunRepository } from '../repositories/import-run-repository'
-import type {
-  ImportRunExecutionLease,
-  ImportRunPrepareEffectReceiptRequest,
-  ImportRunPrepareFromInspectionRequest,
-  ImportRunStage,
-} from '../../src/shared/import-run'
-import {
-  AUTHOR_IMPORT_PREVIEW_STALE,
-  isAuthorImportPreviewStaleError,
-  isImportRunDirectCheckpointStage,
-} from '../../src/shared/import-run'
-import { ImportSourceIdentityRepository } from '../repositories/import-source-identity-repository'
-import { importInspectionStore } from '../services/import-inspection-store'
-import { loadApplicationImportSourceSecret } from '../services/import-source-identity-secret'
+import { readAuthoritativeChapterSequence } from '../repositories/authoritative-chapter-sequence-repository'
 import { RevisionRepository } from '../repositories/revision-repository'
 import { ReviewRepository } from '../repositories/review-repository'
 import {
@@ -66,17 +51,6 @@ const MUTATING_DATABASE_CHANNELS = new Set([
   'db:project-core-update',
   'db:project-core-synopsis-commit',
   'db:project-clear-generated-data',
-  'db:import-run-prepare-inspection',
-  'db:import-run-start-resume',
-  'db:import-run-effect-receipt-prepare',
-  'db:import-run-effect-receipt-commit',
-  'db:import-run-renew-execution',
-  'db:import-run-request-cancel',
-  'db:import-run-cancel-at-boundary',
-  'db:import-run-complete-batch',
-  'db:import-run-advance-stage',
-  'db:import-run-fail',
-  'db:import-run-complete',
   'db:blueprint-upsert',
   'db:blueprint-upsert-many',
   'db:blueprint-commit-range',
@@ -104,7 +78,6 @@ const MUTATING_DATABASE_CHANNELS = new Set([
   'db:post-process-mark-step-failed',
   'db:save-summary-snapshot',
   'db:llm-calls-clear',
-  'db:import-run-delete',
   'db:narrative-thread-plan-create',
   'db:narrative-thread-plan-update',
   'db:narrative-thread-plan-delete',
@@ -192,232 +165,6 @@ export function registerDatabaseController() {
       console.error('[db:project-clear-generated-data] 失败:', err)
       return { success: false, error: String(err) }
     }
-  })
-
-  ipcMain.handle('db:import-run-prepare-inspection', async (
-    event,
-    request: ImportRunPrepareFromInspectionRequest,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    const webContentsId = (event as IpcMainInvokeEvent).sender.id
-    const inspected = importInspectionStore.peek(request.inspectionId, webContentsId, request.purpose)
-    const preview = FinalizedDraftImportRepository.preview(inspected.chapters.map(chapter => ({
-      chapterNumber: chapter.number,
-      title: chapter.title,
-      content: chapter.content,
-      wordCount: chapter.wordCount,
-    })))
-    if (
-      preview.authorityFingerprint !== request.authorityFingerprint
-      || preview.manifestFingerprint !== request.manifestFingerprint
-    ) return { success: false as const, errorCode: AUTHOR_IMPORT_PREVIEW_STALE }
-    const inspection = importInspectionStore.consume(request.inspectionId, webContentsId)
-    const sourceIdentity = ImportSourceIdentityRepository.resolveEncodedSources(
-      inspection.sources.map(source => ({
-        locationAliasDigest: source.locationAliasDigest,
-        fileAliasDigest: source.fileAliasDigest,
-      })),
-      request.purpose,
-      loadApplicationImportSourceSecret(),
-    )
-    const sourceDisplay = inspection.sources.map(source => ({
-      displayName: source.displayName,
-      mediaType: source.mediaType,
-      size: source.size,
-    }))
-    try {
-      return {
-        success: true as const,
-        preparation: ImportRunRepository.prepare({
-          runId: request.runId,
-          purpose: request.purpose,
-          sourceFingerprint: sourceIdentity.sourceFingerprint,
-          sourceIds: sourceIdentity.sourceIds,
-          sourceFingerprints: sourceIdentity.sourceFingerprints,
-          sourceDisplay,
-          locale: request.locale,
-          authorityFingerprint: request.authorityFingerprint,
-          expectedManifestFingerprint: request.manifestFingerprint,
-          chapters: inspection.chapters,
-        }),
-      }
-    } catch (error) {
-      if (isAuthorImportPreviewStaleError(error)) {
-        return { success: false as const, errorCode: AUTHOR_IMPORT_PREVIEW_STALE }
-      }
-      throw error
-    }
-  })
-
-  ipcMain.handle('db:import-run-author-preview', async (
-    event,
-    inspectionId: string,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    const inspection = importInspectionStore.peek(
-      inspectionId,
-      (event as IpcMainInvokeEvent).sender.id,
-      'author-manuscript',
-    )
-    return FinalizedDraftImportRepository.preview(inspection.chapters.map(chapter => ({
-      chapterNumber: chapter.number,
-      title: chapter.title,
-      content: chapter.content,
-      wordCount: chapter.wordCount,
-    })))
-  })
-
-  ipcMain.handle('db:import-run-get', async (_event, runId: string, expectedProjectPath: string) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return ImportRunRepository.get(runId)
-  })
-
-  ipcMain.handle('db:import-run-list-resumable', async (_event, expectedProjectPath: string) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return ImportRunRepository.listResumable()
-  })
-
-  ipcMain.handle('db:import-run-list-recent', async (_event, limit: number | undefined, expectedProjectPath: string) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return ImportRunRepository.listRecent(limit ?? 20)
-  })
-
-  ipcMain.handle('db:import-run-delete', async (_event, runId: string, expectedProjectPath: string) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return ImportRunRepository.deleteTerminal(runId)
-  })
-
-  ipcMain.handle('db:import-run-list-chapters', async (
-    _event,
-    runId: string,
-    afterChapterNumber: number,
-    limit: number,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return ImportRunRepository.listChapterBatch(runId, { afterChapterNumber, limit })
-  })
-
-  ipcMain.handle('db:import-run-effect-receipt-get', async (
-    _event,
-    runId: string,
-    stage: ImportRunStage,
-    batchId: string,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return ImportRunRepository.getEffectReceipt(runId, stage, batchId)
-  })
-
-  ipcMain.handle('db:import-run-effect-receipt-prepare', async (
-    _event,
-    request: ImportRunPrepareEffectReceiptRequest,
-    execution: ImportRunExecutionLease,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, receipt: ImportRunRepository.prepareEffectReceipt(request, execution) }
-  })
-
-  ipcMain.handle('db:import-run-effect-receipt-commit', async (
-    _event,
-    runId: string,
-    stage: ImportRunStage,
-    batchId: string,
-    execution: ImportRunExecutionLease,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, result: ImportRunRepository.commitEffectReceipt(runId, stage, batchId, execution) }
-  })
-
-  ipcMain.handle('db:import-run-start-resume', async (
-    _event,
-    runId: string,
-    owner: string,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, start: ImportRunRepository.startOrResume(runId, owner) }
-  })
-
-  ipcMain.handle('db:import-run-renew-execution', async (
-    _event,
-    runId: string,
-    execution: ImportRunExecutionLease,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, execution: ImportRunRepository.renewExecution(runId, execution) }
-  })
-
-  ipcMain.handle('db:import-run-request-cancel', async (
-    _event,
-    runId: string,
-    execution: ImportRunExecutionLease,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, run: ImportRunRepository.requestCancel(runId, execution) }
-  })
-
-  ipcMain.handle('db:import-run-cancel-at-boundary', async (
-    _event,
-    runId: string,
-    execution: ImportRunExecutionLease,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, run: ImportRunRepository.cancelAtBoundary(runId, execution) }
-  })
-
-  ipcMain.handle('db:import-run-complete-batch', async (
-    _event,
-    runId: string,
-    stage: ImportRunStage,
-    batchId: string,
-    execution: ImportRunExecutionLease,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    if (!isImportRunDirectCheckpointStage(stage)) throw new Error('该导入阶段不接受直接 checkpoint')
-    return { success: true, ...ImportRunRepository.completeBatch(runId, stage, batchId, execution) }
-  })
-
-  ipcMain.handle('db:import-run-advance-stage', async (
-    _event,
-    runId: string,
-    completedStage: ImportRunStage,
-    nextStage: ImportRunStage,
-    execution: ImportRunExecutionLease,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, run: ImportRunRepository.advanceStage(runId, completedStage, nextStage, execution) }
-  })
-
-  ipcMain.handle('db:import-run-fail', async (
-    _event,
-    runId: string,
-    stage: ImportRunStage,
-    errorMessage: string,
-    execution: ImportRunExecutionLease,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, run: ImportRunRepository.fail(runId, stage, errorMessage, execution) }
-  })
-
-  ipcMain.handle('db:import-run-complete', async (
-    _event,
-    runId: string,
-    execution: ImportRunExecutionLease,
-    expectedProjectPath: string,
-  ) => {
-    assertCurrentProjectPath(expectedProjectPath)
-    return { success: true, run: ImportRunRepository.complete(runId, execution) }
   })
 
   // ============================================================
@@ -609,7 +356,7 @@ export function registerDatabaseController() {
 
   ipcMain.handle('db:draft-authority-sequence', async (_event, expectedProjectPath: string) => {
     assertCurrentProjectPath(expectedProjectPath)
-    return FinalizedDraftImportRepository.authoritySequence()
+    return readAuthoritativeChapterSequence()
   })
 
   ipcMain.handle('db:draft-export-snapshot', async (_event, expectedProjectPath: string) => {

@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { closeProjectDatabase, getProjectDb, initProjectDatabase } from '../../database'
 import { countDraftUnits } from '../../../src/shared/draft-units'
 import type { PlotTreeSnapshot } from '../../../src/shared/plot-tree'
-import { FinalizedDraftImportRepository } from '../finalized-draft-import-repository'
+import { seedFinalizedDrafts } from './finalized-draft-seed'
 import { NarrativeThreadRepository } from '../narrative-thread-repository'
 import { PlotTreeRepository } from '../plot-tree-repository'
 import { ProjectCoreRepository } from '../project-core-repository'
@@ -48,8 +48,7 @@ function seedFacts() {
       'Mara keeps the altered map.', datetime('now'))
   `).run()
 
-  const finalized = FinalizedDraftImportRepository.commit(projectRoot, {
-    operationId: 'plot-tree-finalized-source',
+  const finalized = seedFinalizedDrafts(projectRoot, {
     chapters: [{
       chapterNumber: 1,
       title: 'The altered map',
@@ -113,8 +112,7 @@ describe('PlotTreeRepository', () => {
       INSERT INTO blueprints (chapter_number, title, purpose, key_events, notes, notes_updated_at)
       VALUES (1, 'Legacy chapter', 'Open the story', 'A clue appears.', 'Planning-only note', '')
     `).run()
-    FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'plot-tree-finalized-without-extracted-notes',
+    seedFinalizedDrafts(projectRoot, {
       chapters: [{ chapterNumber: 1, title: 'Legacy chapter', content: 'Finalized text.', wordCount: 2 }],
     })
 
@@ -128,8 +126,7 @@ describe('PlotTreeRepository', () => {
       VALUES (1, 'Legacy chapter', 'Open the story', 'A clue appears.',
         'Extracted finalized summary', datetime('now'))
     `).run()
-    FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'plot-tree-finalized-with-extracted-notes',
+    seedFinalizedDrafts(projectRoot, {
       chapters: [{ chapterNumber: 1, title: 'Legacy chapter', content: 'Finalized text.', wordCount: 2 }],
     })
 

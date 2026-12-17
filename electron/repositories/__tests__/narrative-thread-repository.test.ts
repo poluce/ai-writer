@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { closeProjectDatabase, getProjectDb, initProjectDatabase } from '../../database'
 import { countDraftUnits } from '../../../src/shared/draft-units'
-import { FinalizedDraftImportRepository } from '../finalized-draft-import-repository'
+import { seedFinalizedDrafts } from './finalized-draft-seed'
 import { DraftRepository } from '../draft-repository'
 import { NarrativeThreadRepository } from '../narrative-thread-repository'
 
@@ -78,8 +78,7 @@ describe('NarrativeThreadRepository', () => {
       reason: '尚未定稿。',
     })).toThrow('只能绑定已定稿章节')
 
-    const finalized = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'thread-finalized-source',
+    const finalized = seedFinalizedDrafts(projectRoot, {
       chapters: [
         { chapterNumber: 1, title: '旧码头', content: '林岚捡到钥匙。', wordCount: countDraftUnits('林岚捡到钥匙。') },
         { chapterNumber: 3, title: '仓库门', content: '钥匙打开仓库。', wordCount: countDraftUnits('钥匙打开仓库。') },
@@ -133,8 +132,7 @@ describe('NarrativeThreadRepository', () => {
     })
 
     const content = '第七章定稿。'
-    FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'thread-current-chapter-query',
+    seedFinalizedDrafts(projectRoot, {
       chapters: [{ chapterNumber: 7, title: '第七章', content, wordCount: countDraftUnits(content) }],
     })
 
@@ -156,8 +154,7 @@ describe('NarrativeThreadRepository', () => {
       authorIntent: '第二章解释刻痕来源。',
     })
     const content = '林岚在门框上发现三道平行刻痕。'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'thread-evidence-boundary',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{ chapterNumber: 1, title: '三道刻痕', content, wordCount: countDraftUnits(content) }],
     })
     const draftId = receipt.drafts[0]!.draftId
@@ -192,8 +189,7 @@ describe('NarrativeThreadRepository', () => {
       authorIntent: '作者决定放弃。',
     })
     const content = '林岚推开暗门。废弃的支线不再继续。'
-    const receipt = FinalizedDraftImportRepository.commit(projectRoot, {
-      operationId: 'thread-relevant-active-source',
+    const receipt = seedFinalizedDrafts(projectRoot, {
       chapters: [{ chapterNumber: 2, title: '暗门', content, wordCount: countDraftUnits(content) }],
     })
     NarrativeThreadRepository.confirmEvent({

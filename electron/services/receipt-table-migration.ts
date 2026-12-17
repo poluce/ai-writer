@@ -196,7 +196,7 @@ export function migrateLegacyReceiptTables(db: BetterSqlite3.Database): void {
     }
   }
 
-  // 3) 作者定稿导入回执
+  // 3) 作者定稿导入回执（该功能已下线；仅保留旧库回执的无损迁移，随后移除旧表）
   if (tableExists(db, 'finalized_draft_import_operations')) {
     const rows = db.prepare(
       'SELECT operation_id, payload_hash, receipt_json FROM finalized_draft_import_operations',
@@ -213,7 +213,7 @@ export function migrateLegacyReceiptTables(db: BetterSqlite3.Database): void {
     db.exec('DROP TABLE finalized_draft_import_operations;')
   }
 
-  // 4) 导入全局事实回执
+  // 4) 导入全局事实回执（该功能已下线；仅保留旧库回执的无损迁移，随后移除旧表）
   if (tableExists(db, 'import_global_fact_operations')) {
     const rows = db.prepare(
       'SELECT operation_id, payload_hash, receipt_json FROM import_global_fact_operations',
