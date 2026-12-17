@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import {
-  BACKGROUND_CONTEXT,
-  type ExecutionEnv,
-} from '@earendil-works/pi-agent-core'
 
 import { AgentSession } from './agent-session'
+import { BACKGROUND_CONTEXT } from './runtime-context'
+import type { ExecutionEnv } from './execution-env'
 import { abortAllPiInFlight, registerPiInFlight } from './in-flight'
 import { ConversationQueue } from './conversation-queue'
 import { createPiModels } from './pi-models'

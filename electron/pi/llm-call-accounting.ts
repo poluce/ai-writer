@@ -1,7 +1,11 @@
-import { calculateContextTokens } from '@earendil-works/pi-agent-core'
 import type { Usage } from '@earendil-works/pi-ai'
 
 import { LLMHistoryRepository } from '../repositories/llm-repository'
+
+/** Pi 1.10 不再导出 calculateContextTokens；沿用原口径：totalTokens 优先，否则四类 token 之和。 */
+function calculateContextTokens(usage: Usage): number {
+  return usage.totalTokens || usage.input + usage.output + usage.cacheRead + usage.cacheWrite
+}
 
 /** `llm_calls` 记账用的模型身份。 */
 export interface AgentCallIdentity {

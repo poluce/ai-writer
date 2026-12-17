@@ -4,17 +4,9 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import {
-  BACKGROUND_CONTEXT,
-  MemorySessionRepo,
-  type AgentTool,
-  type ExecutionEnv,
-  type Session,
-  type SessionMetadata,
-} from '@earendil-works/pi-agent-core'
-import { createModels, Type, type TranscriptContext } from '@earendil-works/pi-ai'
-import { NodeExecutionEnv } from '@earendil-works/pi-agent-core/harness/env/nodejs'
-import { branchTip, laneConfig, laneState } from '@earendil-works/pi-agent-core/harness/session'
+import type { AgentTool } from '@earendil-works/pi-agent-core'
+import { createModels, type TranscriptContext } from '@earendil-works/pi-ai'
+import { Type } from 'typebox'
 import {
   fauxAssistantMessage,
   fauxProvider,
@@ -24,9 +16,13 @@ import {
 
 import { fauxChatModel } from './faux-model'
 
-import { AgentSession, AGENT_LANE_NAME } from '../agent-session'
+import { AgentSession, AGENT_LANE_NAME, VELA_SESSION_CONFIG } from '../agent-session'
+import { MemorySessionRepo, type PiSession } from '../agent-conversation-store'
 import { extractAuthorMessageText } from '../agent-l1-context'
 import { ConfinedExecutionEnv } from '../confined-execution-env'
+import { LocalExecutionEnv } from '../local-execution-env'
+import { BACKGROUND_CONTEXT } from '../runtime-context'
+import type { ExecutionEnv } from '../execution-env'
 import type { PiAgentEvent } from '../agent-session'
 
 const capturedContexts: TranscriptContext[] = []
@@ -47,7 +43,7 @@ const addTool: AgentTool<typeof AddSchema, { sum: number }> = {
 interface Harness {
   session: AgentSession
   events: PiAgentEvent[]
-  harnessSession: Session<SessionMetadata>
+  harnessSession: PiSession
 }
 
 async function buildSession(options: {
@@ -55,7 +51,7 @@ async function buildSession(options: {
   tools?: AgentTool<never, unknown>[]
   confirmationToolNames?: ReadonlySet<string>
   systemPrompt?: string
-  harnessSession?: Session<SessionMetadata>
+  harnessSession?: PiSession
   responses?: FauxResponseStep[]
   compactionSettings?: { enabled: boolean; reserveTokens: number; keepRecentTokens: number }
   contextWindow?: number
@@ -111,7 +107,7 @@ async function buildSession(options: {
     ...(options.executionEnv
       ? { executionEnv: options.executionEnv }
       : options.withExecutionEnv
-        ? { executionEnv: new NodeExecutionEnv({ cwd: os.tmpdir() }) }
+        ? { executionEnv: new LocalExecutionEnv({ cwd: os.tmpdir() }) }
         : {}),
     emit: (event) => {
       events.push(event)
@@ -353,9 +349,8 @@ describe('AgentSession', () => {
     expect(events.some(event => event.type === 'done')).toBe(true)
   })
 
-  it('records the requested thinking level in the lane configuration', async () => {
-    // 用户在输入框选的思考等级要真的落到 harness 上：lane 配置是它每轮生成
-    // 前读取的依据，也是"这一轮到底用哪一档"的唯一持久痕迹。
+  it('persists the requested thinking level in the session configuration snapshot', async () => {
+    // 用户在输入框选的思考等级要真的落到 Agent 上，并写入会话配置快照。
     const { session, harnessSession, events } = await buildSession({
       thinkingLevel: 'medium',
       applySamplingThinking: false,
@@ -363,30 +358,23 @@ describe('AgentSession', () => {
     })
 
     await session.prompt('你好')
-    // 关会话会连内存存档一起关掉，配置要在关之前读。
-    const stored = await harnessSession.getValue(laneConfig(AGENT_LANE_NAME), BACKGROUND_CONTEXT)
+    const stored = await harnessSession.getValue(VELA_SESSION_CONFIG, BACKGROUND_CONTEXT)
     await session.close()
 
     expect((stored?.value as { thinkingLevel?: string } | undefined)?.thinkingLevel).toBe('medium')
     expect(events.some(event => event.type === 'error')).toBe(false)
   })
 
-  it('reconciles a persisted lane configuration with the current model and tools', async () => {
+  it('ignores a stale persisted lane configuration and runs with the current model and tools', async () => {
     // 上一次运行的存档可能钉着已经删掉的模型（或一份过期的工具名单），
-    // harness 每次生成前都拿存档里的配置做校验，不对齐就会整轮失败在
-    // "The configured model is unavailable in this process"。
+    // 新 Agent 运行时始终使用当前进程的模型与工具表，不读取旧 lane 配置做校验。
     const repo = new MemorySessionRepo()
     const staleSession = await repo.create({ id: 'conv-stale' }, BACKGROUND_CONTEXT)
-    await staleSession.setValue(branchTip(AGENT_LANE_NAME), null, BACKGROUND_CONTEXT)
-    await staleSession.setValue(laneState(AGENT_LANE_NAME), {
-      currentOperationId: null,
-      lastOperationId: null,
-      inbox: [],
-    }, BACKGROUND_CONTEXT)
-    await staleSession.setValue(laneConfig(AGENT_LANE_NAME), {
-      model: { provider: 'removed-provider', modelId: 'removed-model' },
+    await staleSession.setValue(VELA_SESSION_CONFIG, {
+      modelId: 'removed-model',
+      modelName: 'removed-model',
       thinkingLevel: 'off',
-      activeToolNames: ['read', 'write', 'edit', 'bash'],
+      assistantType: 'general',
     }, BACKGROUND_CONTEXT)
 
     const { session, events } = await buildSession({
@@ -403,10 +391,10 @@ describe('AgentSession', () => {
     expect(events.some(event => event.type === 'done')).toBe(true)
   })
 
-  it('terminates the turn when a harness write leaves an unknown commit state', async () => {
+  it('terminates the turn when an app-owned write tool leaves an unknown commit state', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-unknown-commit-'))
     try {
-      const env = new ConfinedExecutionEnv(new NodeExecutionEnv({ cwd: root }), [root], {
+      const env = new ConfinedExecutionEnv(new LocalExecutionEnv({ cwd: root }), [root], {
         writeTextAtomically: async () => {
           throw Object.assign(new Error('安全助手崩了'), { commitState: 'unknown' })
         },
