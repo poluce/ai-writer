@@ -9,7 +9,7 @@ import {
   CHARACTER_DRAFT_TAB,
   getProjectEditorDraft,
   parseProjectEditorDraftLedger,
-} from '../../../src/stores/project-editor-draft-ledger'
+} from '../../../src/shared/project-editor-draft-ledger'
 
 const { invoke, invokeWithProjectSession } = vi.hoisted(() => ({
   invoke: vi.fn(),

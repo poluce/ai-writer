@@ -8,23 +8,14 @@ import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
-export function dbCharacterRosterCommit(...args: AllInvokeChannels['db:character-roster-commit']['args']): Promise<AllInvokeChannels['db:character-roster-commit']['return']> {
-  return ipc.invoke('db:character-roster-commit', ...args)
-}
 export function dbCharacterRosterCommitWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:character-roster-commit']['args']): Promise<AllInvokeChannels['db:character-roster-commit']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:character-roster-commit', ...args)
 }
 
-export function dbCharacterRosterRead(...args: AllInvokeChannels['db:character-roster-read']['args']): Promise<AllInvokeChannels['db:character-roster-read']['return']> {
-  return ipc.invoke('db:character-roster-read', ...args)
-}
 export function dbCharacterRosterReadWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:character-roster-read']['args']): Promise<AllInvokeChannels['db:character-roster-read']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:character-roster-read', ...args)
 }
 
-export function dbContinuitySaveCharacterStateCandidates(...args: AllInvokeChannels['db:continuity-save-character-state-candidates']['args']): Promise<AllInvokeChannels['db:continuity-save-character-state-candidates']['return']> {
-  return ipc.invoke('db:continuity-save-character-state-candidates', ...args)
-}
 export function dbContinuitySaveCharacterStateCandidatesWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:continuity-save-character-state-candidates']['args']): Promise<AllInvokeChannels['db:continuity-save-character-state-candidates']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:continuity-save-character-state-candidates', ...args)
 }

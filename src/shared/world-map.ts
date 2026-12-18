@@ -623,18 +623,3 @@ export function validateWorldMapData(value: unknown): { ok: true; data: WorldMap
   }
   return { ok: true, data: value as unknown as WorldMapData }
 }
-
-export function worldDirectionLabel(direction: WorldDirection, language: 'zh-CN' | 'en-US'): string {
-  const labels: Record<WorldDirection, [string, string]> = {
-    center: ['中原', 'Center'],
-    north: ['北境', 'North'],
-    northeast: ['东北', 'Northeast'],
-    east: ['东境', 'East'],
-    southeast: ['东南', 'Southeast'],
-    south: ['南境', 'South'],
-    southwest: ['西南', 'Southwest'],
-    west: ['西境', 'West'],
-    northwest: ['西北', 'Northwest'],
-  }
-  return language === 'en-US' ? labels[direction][1] : labels[direction][0]
-}

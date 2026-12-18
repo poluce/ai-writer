@@ -91,14 +91,3 @@ export function normalizeReviewContract(parsed: unknown): ReviewContract {
   if (!isReviewContract(bounded)) throw new Error('invalid review contract')
   return bounded
 }
-
-/** 解析模型或工具提交的审稿报告文本（兼容 ```json 包裹）。 */
-export function parseReviewContract(content: string | Record<string, unknown>): ReviewContract {
-  if (typeof content === 'object' && content !== null) {
-    return normalizeReviewContract(content)
-  }
-  const trimmed = content.trim()
-  const fenced = /^```json[ \t]*\r?\n([\s\S]*?)\r?\n```$/iu.exec(trimmed)
-  const parsed: unknown = JSON.parse(fenced?.[1]?.trim() ?? trimmed)
-  return normalizeReviewContract(parsed)
-}

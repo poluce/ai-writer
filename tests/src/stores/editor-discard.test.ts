@@ -7,7 +7,7 @@ import {
   getChapterCardProjectDraft,
   parseChapterCardDraftLedger,
   updateChapterCardProjectDraft,
-} from '../../../src/stores/chapter-card-draft-ledger'
+} from '../../../src/shared/chapter-card-draft-ledger'
 import type { ChapterBlueprint } from '../../../src/services/blueprint-domain'
 import {
   discardAndCloseEditorTab,
@@ -16,7 +16,7 @@ import {
 import { useCharacterStore, type CharacterCard } from '../../../src/stores/character-store'
 import { useEditorDraftLedgerStore } from '../../../src/stores/editor-draft-ledger-store'
 import { resetEditorSessionStores, useEditorStore } from '../../../src/stores/editor-store'
-import { countUnsavedEditorItems, countUnsavedEditorItemsForProject } from '../../../src/stores/editor-unsaved'
+import { countUnsavedEditorItems, countUnsavedEditorItemsForProject } from '../../../src/shared/editor-unsaved'
 import { useProjectStore } from '../../../src/stores/project-store'
 import {
   CHARACTER_DRAFT_TAB,
@@ -24,8 +24,8 @@ import {
   getProjectEditorDraft,
   parseProjectEditorDraftLedger,
   setProjectEditorDraft,
-} from '../../../src/stores/project-editor-draft-ledger'
-import { getCharacterDraftRenames } from '../../../src/stores/character-rename-ledger'
+} from '../../../src/shared/project-editor-draft-ledger'
+import { getCharacterDraftRenames } from '../../../src/shared/character-rename-ledger'
 import { discardChangesThenRequestInstall } from '../../../src/components/updates/update-install-discard'
 
 const { invoke, invokeWithProjectSession } = vi.hoisted(() => ({

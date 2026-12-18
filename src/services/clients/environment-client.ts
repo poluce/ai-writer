@@ -12,7 +12,3 @@ export function setZoomLevel(level: number): void {
 export function setZoomFactor(factor: number): void {
   ipc.setZoomFactor(factor)
 }
-
-export function getZoomLevel(): number {
-  return ipc.getZoomLevel()
-}

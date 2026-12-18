@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Download } from 'lucide-react'
 
-import { countUnsavedEditorItems } from '../../stores/editor-unsaved'
+import { countUnsavedEditorItems } from '../../shared/editor-unsaved'
 import { useEditorDraftLedgerStore } from '../../stores/editor-draft-ledger-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useI18n } from '../i18n/use-i18n'

@@ -12,7 +12,7 @@ import {
   rebaseProjectEditorDraft,
   recordProjectEditorEdit,
   settleProjectEditorSave,
-} from '../../../src/stores/project-editor-draft-ledger'
+} from '../../../src/shared/project-editor-draft-ledger'
 
 describe('explicit editor draft ledger', () => {
   it('isolates recoverable character-card drafts by project', () => {

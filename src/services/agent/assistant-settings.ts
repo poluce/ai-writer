@@ -58,21 +58,6 @@ export function assistantModuleLabel(module: AssistantModuleId, language: Writin
   }
 }
 
-export function assistantModuleSourceLabel(
-  source: AssistantModuleDoc['source'],
-  language: WritingLanguage,
-): string {
-  switch (source) {
-    case 'global':
-      return writingLanguageText(language, '全局覆盖', 'Global override')
-    case 'project':
-      return writingLanguageText(language, '项目覆盖', 'Project override')
-    case 'builtin':
-    default:
-      return writingLanguageText(language, '内置默认', 'Built-in default')
-  }
-}
-
 export function assistantModuleTemplateKey(
   assistantType: AssistantType,
   module: AssistantModuleId,

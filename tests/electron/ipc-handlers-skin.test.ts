@@ -14,7 +14,6 @@ vi.mock('../../electron/utils/config-utils', () => ({
 }))
 vi.mock('../../electron/utils/app-log', () => ({
   appendVelaLog: vi.fn(),
-  velaLogFilePath: () => 'C:\\vela-app-data\\logs\\vela.log',
 }))
 vi.mock('../../electron/services/skin-service', () => ({
   skinService: { initialize: mocks.initializeSkinService },

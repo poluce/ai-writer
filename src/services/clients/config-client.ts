@@ -6,18 +6,10 @@
  */
 import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
-import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
 export function configGet(...args: AllInvokeChannels['config:get']['args']): Promise<AllInvokeChannels['config:get']['return']> {
   return ipc.invoke('config:get', ...args)
 }
-export function configGetWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['config:get']['args']): Promise<AllInvokeChannels['config:get']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'config:get', ...args)
-}
-
 export function configSet(...args: AllInvokeChannels['config:set']['args']): Promise<AllInvokeChannels['config:set']['return']> {
   return ipc.invoke('config:set', ...args)
-}
-export function configSetWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['config:set']['args']): Promise<AllInvokeChannels['config:set']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'config:set', ...args)
 }

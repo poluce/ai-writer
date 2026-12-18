@@ -41,9 +41,6 @@ const STOP_REASONS: readonly StopReason[] = [
   'deferred',
 ]
 
-/** 走查时忽略的 durable 条目 kind（保留常量便于测试与文档引用）。 */
-export const NON_MESSAGE_DURABLE_ENTRY_KINDS = ['pi.system', 'pi.compaction', 'pi.reset'] as const
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

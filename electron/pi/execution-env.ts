@@ -19,11 +19,6 @@ export function err<TValue = never, TError = never>(error: TError): Result<TValu
   return { ok: false, error }
 }
 
-export function getOrThrow<TValue, TError>(result: Result<TValue, TError>): TValue {
-  if (!result.ok) throw result.error
-  return result.value
-}
-
 export type FileKind = 'file' | 'directory' | 'symlink'
 
 export type FileErrorCode =

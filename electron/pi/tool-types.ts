@@ -9,8 +9,6 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import type { TSchema } from 'typebox'
 
-import type { ExecutionEnv } from './execution-env'
-
 declare module '@earendil-works/pi-agent-core' {
   interface AgentTool {
     /**
@@ -19,11 +17,6 @@ declare module '@earendil-works/pi-agent-core' {
      */
     isWriteOperation?: (params: Record<string, unknown>) => boolean
   }
-}
-
-/** 执行工具需要的上下文：只认环境，不依赖旧 harness 的 toolContext 泛型。 */
-export interface HarnessToolContext {
-  env: ExecutionEnv
 }
 
 export type AnyAgentTool = AgentTool<TSchema, unknown>

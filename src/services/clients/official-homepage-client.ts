@@ -6,11 +6,7 @@
  */
 import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
-import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
 export function officialHomepageOpen(...args: AllInvokeChannels['official-homepage:open']['args']): Promise<AllInvokeChannels['official-homepage:open']['return']> {
   return ipc.invoke('official-homepage:open', ...args)
-}
-export function officialHomepageOpenWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['official-homepage:open']['args']): Promise<AllInvokeChannels['official-homepage:open']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'official-homepage:open', ...args)
 }

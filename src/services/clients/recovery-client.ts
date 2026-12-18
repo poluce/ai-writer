@@ -8,23 +8,14 @@ import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
-export function dbRecoveryCandidateList(...args: AllInvokeChannels['db:recovery-candidate-list']['args']): Promise<AllInvokeChannels['db:recovery-candidate-list']['return']> {
-  return ipc.invoke('db:recovery-candidate-list', ...args)
-}
 export function dbRecoveryCandidateListWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:recovery-candidate-list']['args']): Promise<AllInvokeChannels['db:recovery-candidate-list']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:recovery-candidate-list', ...args)
 }
 
-export function dbRecoveryCandidateResolve(...args: AllInvokeChannels['db:recovery-candidate-resolve']['args']): Promise<AllInvokeChannels['db:recovery-candidate-resolve']['return']> {
-  return ipc.invoke('db:recovery-candidate-resolve', ...args)
-}
 export function dbRecoveryCandidateResolveWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:recovery-candidate-resolve']['args']): Promise<AllInvokeChannels['db:recovery-candidate-resolve']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:recovery-candidate-resolve', ...args)
 }
 
-export function dbRecoveryCandidateUpdate(...args: AllInvokeChannels['db:recovery-candidate-update']['args']): Promise<AllInvokeChannels['db:recovery-candidate-update']['return']> {
-  return ipc.invoke('db:recovery-candidate-update', ...args)
-}
 export function dbRecoveryCandidateUpdateWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:recovery-candidate-update']['args']): Promise<AllInvokeChannels['db:recovery-candidate-update']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:recovery-candidate-update', ...args)
 }

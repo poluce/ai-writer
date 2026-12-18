@@ -18,11 +18,6 @@ export const AGENT_TURN_REFUSAL_CODES = [
 
 export type AgentTurnRefusalCode = typeof AGENT_TURN_REFUSAL_CODES[number]
 
-export function isAgentTurnRefusalCode(value: unknown): value is AgentTurnRefusalCode {
-  return typeof value === 'string'
-    && (AGENT_TURN_REFUSAL_CODES as readonly string[]).includes(value)
-}
-
 /** 把拒绝原因码翻成一句给用户看的话。 */
 export function describeAgentTurnRefusal(code: AgentTurnRefusalCode, locale: Locale): string {
   const pick = (zhCNText: string, enUSText: string): string => (

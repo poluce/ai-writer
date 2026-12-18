@@ -17,7 +17,7 @@ import {
   reconcileSavedBlueprintSnapshots,
   updateEditableChapterBlueprintField,
   updateChapterCardProjectDraft,
-} from '../../../../src/stores/chapter-card-draft-ledger'
+} from '../../../../src/shared/chapter-card-draft-ledger'
 
 function blueprint(chapterNumber: number, title: string): ChapterBlueprint {
   return {

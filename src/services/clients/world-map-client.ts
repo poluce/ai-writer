@@ -8,16 +8,10 @@ import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
-export function worldMapLoad(...args: AllInvokeChannels['world-map:load']['args']): Promise<AllInvokeChannels['world-map:load']['return']> {
-  return ipc.invoke('world-map:load', ...args)
-}
 export function worldMapLoadWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['world-map:load']['args']): Promise<AllInvokeChannels['world-map:load']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'world-map:load', ...args)
 }
 
-export function worldMapSave(...args: AllInvokeChannels['world-map:save']['args']): Promise<AllInvokeChannels['world-map:save']['return']> {
-  return ipc.invoke('world-map:save', ...args)
-}
 export function worldMapSaveWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['world-map:save']['args']): Promise<AllInvokeChannels['world-map:save']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'world-map:save', ...args)
 }

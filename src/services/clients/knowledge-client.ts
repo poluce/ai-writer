@@ -22,9 +22,6 @@ export function kbClearAllWithSession(projectSession: ProjectSessionContext, ...
   return ipc.invokeWithProjectSession(projectSession, 'kb:clear-all', ...args)
 }
 
-export function kbGetVectorRebuildStatus(...args: AllInvokeChannels['kb:get-vector-rebuild-status']['args']): Promise<AllInvokeChannels['kb:get-vector-rebuild-status']['return']> {
-  return ipc.invoke('kb:get-vector-rebuild-status', ...args)
-}
 export function kbGetVectorRebuildStatusWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['kb:get-vector-rebuild-status']['args']): Promise<AllInvokeChannels['kb:get-vector-rebuild-status']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'kb:get-vector-rebuild-status', ...args)
 }
@@ -32,20 +29,10 @@ export function kbGetVectorRebuildStatusWithSession(projectSession: ProjectSessi
 export function kbGetVectorlessCount(...args: AllInvokeChannels['kb:get-vectorless-count']['args']): Promise<AllInvokeChannels['kb:get-vectorless-count']['return']> {
   return ipc.invoke('kb:get-vectorless-count', ...args)
 }
-export function kbGetVectorlessCountWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['kb:get-vectorless-count']['args']): Promise<AllInvokeChannels['kb:get-vectorless-count']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'kb:get-vectorless-count', ...args)
-}
-
-export function kbImportPlanningText(...args: AllInvokeChannels['kb:import-planning-text']['args']): Promise<AllInvokeChannels['kb:import-planning-text']['return']> {
-  return ipc.invoke('kb:import-planning-text', ...args)
-}
 export function kbImportPlanningTextWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['kb:import-planning-text']['args']): Promise<AllInvokeChannels['kb:import-planning-text']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'kb:import-planning-text', ...args)
 }
 
-export function kbImportText(...args: AllInvokeChannels['kb:import-text']['args']): Promise<AllInvokeChannels['kb:import-text']['return']> {
-  return ipc.invoke('kb:import-text', ...args)
-}
 export function kbImportTextWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['kb:import-text']['args']): Promise<AllInvokeChannels['kb:import-text']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'kb:import-text', ...args)
 }
@@ -59,13 +46,6 @@ export function kbListDocumentsWithSession(projectSession: ProjectSessionContext
 
 export function kbRemoveDocument(...args: AllInvokeChannels['kb:remove-document']['args']): Promise<AllInvokeChannels['kb:remove-document']['return']> {
   return ipc.invoke('kb:remove-document', ...args)
-}
-export function kbRemoveDocumentWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['kb:remove-document']['args']): Promise<AllInvokeChannels['kb:remove-document']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'kb:remove-document', ...args)
-}
-
-export function kbSearch(...args: AllInvokeChannels['kb:search']['args']): Promise<AllInvokeChannels['kb:search']['return']> {
-  return ipc.invoke('kb:search', ...args)
 }
 export function kbSearchWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['kb:search']['args']): Promise<AllInvokeChannels['kb:search']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'kb:search', ...args)

@@ -9,7 +9,7 @@ import { resetEditorSessionStores, useEditorStore } from '../../../../../src/sto
 import { useLayoutStore } from '../../../../../src/stores/layout-store'
 import { useLocaleStore } from '../../../../../src/stores/locale-store'
 import { useProjectStore } from '../../../../../src/stores/project-store'
-import { CHARACTER_DRAFT_TAB } from '../../../../../src/stores/project-editor-draft-ledger'
+import { CHARACTER_DRAFT_TAB } from '../../../../../src/shared/project-editor-draft-ledger'
 import { ErrorBoundary } from '../../../../../src/components/ErrorBoundary'
 import Sidebar from '../../../../../src/components/panels/Sidebar'
 

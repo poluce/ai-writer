@@ -9,7 +9,7 @@ import {
   CHAPTER_CARD_TAB_ID,
   parseChapterCardDraftLedger,
   type ChapterCardDraftLedger,
-} from '../../stores/chapter-card-draft-ledger'
+} from '../../shared/chapter-card-draft-ledger'
 import {
   projectSessionContextFromProject,
   sameProjectPathKey,
@@ -46,16 +46,6 @@ export const ROLE_EN: Record<string, string> = {
   收尾: 'Resolution',
   结局: 'Ending',
   过渡: 'Transition',
-}
-
-export const ROLE_COLORS: Record<string, string> = {
-  高潮: 'bg-red-500/20 text-[var(--color-error-text)]',
-  冲突: 'bg-orange-500/20 text-[var(--color-warning-text)]',
-  转折: 'bg-purple-500/20 text-[var(--color-category-review-text)]',
-  建置: 'bg-blue-500/20 text-[var(--color-category-progress-text)]',
-  开端: 'bg-blue-500/20 text-[var(--color-category-progress-text)]',
-  收尾: 'bg-green-500/20 text-[var(--color-success-text)]',
-  结局: 'bg-green-500/20 text-[var(--color-success-text)]',
 }
 
 const ROLE_TONE_CLASS: Record<string, string> = {

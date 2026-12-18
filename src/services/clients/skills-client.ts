@@ -8,9 +8,6 @@ import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
-export function skillsLoadCatalog(...args: AllInvokeChannels['skills:load-catalog']['args']): Promise<AllInvokeChannels['skills:load-catalog']['return']> {
-  return ipc.invoke('skills:load-catalog', ...args)
-}
 export function skillsLoadCatalogWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['skills:load-catalog']['args']): Promise<AllInvokeChannels['skills:load-catalog']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'skills:load-catalog', ...args)
 }
@@ -18,13 +15,6 @@ export function skillsLoadCatalogWithSession(projectSession: ProjectSessionConte
 export function skillsLoadUserCatalog(...args: AllInvokeChannels['skills:load-user-catalog']['args']): Promise<AllInvokeChannels['skills:load-user-catalog']['return']> {
   return ipc.invoke('skills:load-user-catalog', ...args)
 }
-export function skillsLoadUserCatalogWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['skills:load-user-catalog']['args']): Promise<AllInvokeChannels['skills:load-user-catalog']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'skills:load-user-catalog', ...args)
-}
-
 export function skillsUninstallUser(...args: AllInvokeChannels['skills:uninstall-user']['args']): Promise<AllInvokeChannels['skills:uninstall-user']['return']> {
   return ipc.invoke('skills:uninstall-user', ...args)
-}
-export function skillsUninstallUserWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['skills:uninstall-user']['args']): Promise<AllInvokeChannels['skills:uninstall-user']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'skills:uninstall-user', ...args)
 }

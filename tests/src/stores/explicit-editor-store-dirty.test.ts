@@ -11,11 +11,11 @@ import {
   CONFIG_DRAFT_TAB,
   getProjectEditorDraft,
   parseProjectEditorDraftLedger,
-} from '../../../src/stores/project-editor-draft-ledger'
+} from '../../../src/shared/project-editor-draft-ledger'
 import {
   getCharacterDraftRenames,
   rebuildCharacterRenamesAfterSave,
-} from '../../../src/stores/character-rename-ledger'
+} from '../../../src/shared/character-rename-ledger'
 
 const { alertError, invoke } = vi.hoisted(() => ({
   alertError: vi.fn(),

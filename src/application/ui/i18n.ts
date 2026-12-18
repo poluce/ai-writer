@@ -13,9 +13,6 @@ export type { LocaleState }
 /** 组件内联双语文案函数（与 locale-store 的 `text` 完全同型）。 */
 export type I18nText = LocaleState['text']
 
-/** 词典键翻译函数（与 locale-store 的 `t` 完全同型）。 */
-export type I18nTranslate = LocaleState['t']
-
 /** 当前界面语言标识。 */
 export type I18nLocale = LocaleState['locale']
 

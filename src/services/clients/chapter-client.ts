@@ -8,30 +8,18 @@ import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
-export function chapterConfirmLegacyKnowledgeAbsent(...args: AllInvokeChannels['chapter:confirm-legacy-knowledge-absent']['args']): Promise<AllInvokeChannels['chapter:confirm-legacy-knowledge-absent']['return']> {
-  return ipc.invoke('chapter:confirm-legacy-knowledge-absent', ...args)
-}
 export function chapterConfirmLegacyKnowledgeAbsentWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['chapter:confirm-legacy-knowledge-absent']['args']): Promise<AllInvokeChannels['chapter:confirm-legacy-knowledge-absent']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'chapter:confirm-legacy-knowledge-absent', ...args)
 }
 
-export function chapterDeleteFinalized(...args: AllInvokeChannels['chapter:delete-finalized']['args']): Promise<AllInvokeChannels['chapter:delete-finalized']['return']> {
-  return ipc.invoke('chapter:delete-finalized', ...args)
-}
 export function chapterDeleteFinalizedWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['chapter:delete-finalized']['args']): Promise<AllInvokeChannels['chapter:delete-finalized']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'chapter:delete-finalized', ...args)
 }
 
-export function chapterListIncompleteDeletions(...args: AllInvokeChannels['chapter:list-incomplete-deletions']['args']): Promise<AllInvokeChannels['chapter:list-incomplete-deletions']['return']> {
-  return ipc.invoke('chapter:list-incomplete-deletions', ...args)
-}
 export function chapterListIncompleteDeletionsWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['chapter:list-incomplete-deletions']['args']): Promise<AllInvokeChannels['chapter:list-incomplete-deletions']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'chapter:list-incomplete-deletions', ...args)
 }
 
-export function chapterRetryDeletion(...args: AllInvokeChannels['chapter:retry-deletion']['args']): Promise<AllInvokeChannels['chapter:retry-deletion']['return']> {
-  return ipc.invoke('chapter:retry-deletion', ...args)
-}
 export function chapterRetryDeletionWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['chapter:retry-deletion']['args']): Promise<AllInvokeChannels['chapter:retry-deletion']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'chapter:retry-deletion', ...args)
 }

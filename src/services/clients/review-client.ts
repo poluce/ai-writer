@@ -8,23 +8,14 @@ import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
-export function dbReviewCreate(...args: AllInvokeChannels['db:review-create']['args']): Promise<AllInvokeChannels['db:review-create']['return']> {
-  return ipc.invoke('db:review-create', ...args)
-}
 export function dbReviewCreateWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:review-create']['args']): Promise<AllInvokeChannels['db:review-create']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:review-create', ...args)
 }
 
-export function dbReviewDelete(...args: AllInvokeChannels['db:review-delete']['args']): Promise<AllInvokeChannels['db:review-delete']['return']> {
-  return ipc.invoke('db:review-delete', ...args)
-}
 export function dbReviewDeleteWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:review-delete']['args']): Promise<AllInvokeChannels['db:review-delete']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:review-delete', ...args)
 }
 
-export function dbReviewGetFull(...args: AllInvokeChannels['db:review-get-full']['args']): Promise<AllInvokeChannels['db:review-get-full']['return']> {
-  return ipc.invoke('db:review-get-full', ...args)
-}
 export function dbReviewGetFullWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:review-get-full']['args']): Promise<AllInvokeChannels['db:review-get-full']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:review-get-full', ...args)
 }
@@ -43,9 +34,6 @@ export function dbReviewListWithSession(projectSession: ProjectSessionContext, .
   return ipc.invokeWithProjectSession(projectSession, 'db:review-list', ...args)
 }
 
-export function dbReviewNextIndex(...args: AllInvokeChannels['db:review-next-index']['args']): Promise<AllInvokeChannels['db:review-next-index']['return']> {
-  return ipc.invoke('db:review-next-index', ...args)
-}
 export function dbReviewNextIndexWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:review-next-index']['args']): Promise<AllInvokeChannels['db:review-next-index']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:review-next-index', ...args)
 }

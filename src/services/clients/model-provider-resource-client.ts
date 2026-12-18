@@ -6,11 +6,7 @@
  */
 import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
-import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
 export function modelProviderResourceOpen(...args: AllInvokeChannels['model-provider-resource:open']['args']): Promise<AllInvokeChannels['model-provider-resource:open']['return']> {
   return ipc.invoke('model-provider-resource:open', ...args)
-}
-export function modelProviderResourceOpenWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['model-provider-resource:open']['args']): Promise<AllInvokeChannels['model-provider-resource:open']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'model-provider-resource:open', ...args)
 }

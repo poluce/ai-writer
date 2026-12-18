@@ -8,9 +8,6 @@ import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
-export function dbFinalizationLinkKnowledgeDocument(...args: AllInvokeChannels['db:finalization-link-knowledge-document']['args']): Promise<AllInvokeChannels['db:finalization-link-knowledge-document']['return']> {
-  return ipc.invoke('db:finalization-link-knowledge-document', ...args)
-}
 export function dbFinalizationLinkKnowledgeDocumentWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['db:finalization-link-knowledge-document']['args']): Promise<AllInvokeChannels['db:finalization-link-knowledge-document']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'db:finalization-link-knowledge-document', ...args)
 }

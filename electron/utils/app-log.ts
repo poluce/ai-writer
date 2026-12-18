@@ -45,11 +45,6 @@ export function velaLogDirectory(home = VELA_HOME): string {
   return path.join(home, 'logs')
 }
 
-/** 当天的活动日志文件（不含分片序号）。 */
-export function velaLogFilePath(now = new Date(), home = VELA_HOME): string {
-  return path.join(velaLogDirectory(home), `vela-${localDateStamp(now)}.log`)
-}
-
 function clip(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, max)}…[truncated ${value.length - max} chars]` : value
 }

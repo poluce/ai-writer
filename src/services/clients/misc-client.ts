@@ -6,25 +6,13 @@
  */
 import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
-import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
 export function promptDeleteGlobal(...args: AllInvokeChannels['prompt:delete-global']['args']): Promise<AllInvokeChannels['prompt:delete-global']['return']> {
   return ipc.invoke('prompt:delete-global', ...args)
 }
-export function promptDeleteGlobalWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['prompt:delete-global']['args']): Promise<AllInvokeChannels['prompt:delete-global']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'prompt:delete-global', ...args)
-}
-
 export function promptLoadGlobal(...args: AllInvokeChannels['prompt:load-global']['args']): Promise<AllInvokeChannels['prompt:load-global']['return']> {
   return ipc.invoke('prompt:load-global', ...args)
 }
-export function promptLoadGlobalWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['prompt:load-global']['args']): Promise<AllInvokeChannels['prompt:load-global']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'prompt:load-global', ...args)
-}
-
 export function promptSaveGlobal(...args: AllInvokeChannels['prompt:save-global']['args']): Promise<AllInvokeChannels['prompt:save-global']['return']> {
   return ipc.invoke('prompt:save-global', ...args)
-}
-export function promptSaveGlobalWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['prompt:save-global']['args']): Promise<AllInvokeChannels['prompt:save-global']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'prompt:save-global', ...args)
 }

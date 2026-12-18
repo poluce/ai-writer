@@ -1,24 +1,4 @@
-import {
-  clampThinkingLevel,
-  getSupportedThinkingLevels,
-  type Api,
-  type Model,
-  type ModelThinkingLevel,
-} from '@earendil-works/pi-ai'
-
 import type { ResolvedGenerationParameters } from '../llm/generation-parameter-policy'
-
-/**
- * 委托 @earendil-works/pi-ai 原生 clampThinkingLevel 对思考等级进行安全收敛。
- */
-export function clampModelThinkingLevel<TApi extends Api = Api>(
-  model: Model<TApi>,
-  level: ModelThinkingLevel,
-): ModelThinkingLevel {
-  return clampThinkingLevel(model, level)
-}
-
-export { getSupportedThinkingLevels }
 
 /**
  * Map product generation parameters onto pi-ai `StreamOptions.samplingParams`.

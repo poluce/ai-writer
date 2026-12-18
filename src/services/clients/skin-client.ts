@@ -6,25 +6,13 @@
  */
 import { ipc } from '../ipc-client'
 import type { AllInvokeChannels } from '../../shared/ipc-channels'
-import type { ProjectSessionContext } from '../../shared/ipc-channels'
 
 export function skinExecute(...args: AllInvokeChannels['skin:execute']['args']): Promise<AllInvokeChannels['skin:execute']['return']> {
   return ipc.invoke('skin:execute', ...args)
 }
-export function skinExecuteWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['skin:execute']['args']): Promise<AllInvokeChannels['skin:execute']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'skin:execute', ...args)
-}
-
 export function skinGetState(...args: AllInvokeChannels['skin:get-state']['args']): Promise<AllInvokeChannels['skin:get-state']['return']> {
   return ipc.invoke('skin:get-state', ...args)
 }
-export function skinGetStateWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['skin:get-state']['args']): Promise<AllInvokeChannels['skin:get-state']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'skin:get-state', ...args)
-}
-
 export function skinReadCustomAsset(...args: AllInvokeChannels['skin:read-custom-asset']['args']): Promise<AllInvokeChannels['skin:read-custom-asset']['return']> {
   return ipc.invoke('skin:read-custom-asset', ...args)
-}
-export function skinReadCustomAssetWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['skin:read-custom-asset']['args']): Promise<AllInvokeChannels['skin:read-custom-asset']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'skin:read-custom-asset', ...args)
 }

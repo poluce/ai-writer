@@ -8,9 +8,6 @@ export const GENRES: readonly string[] = ['玄幻', '仙侠', '都市', '科幻'
 export const AUTO_SAVE_DELAY_MS = 700
 export const DEFAULT_TOTAL_CHAPTERS = 100
 export const DEFAULT_WORDS_PER_CHAPTER = 3000
-export const MIN_TOTAL_CHAPTERS = 1
-export const MIN_WORDS_PER_CHAPTER = 100
-
 export const DISCIPLINE_SECTION_ID = 'novel-settings-discipline'
 
 export const NOVEL_CONFIG_FIELD_IDS: Record<ProseFieldKey, string> = {

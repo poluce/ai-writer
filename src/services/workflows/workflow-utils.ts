@@ -12,8 +12,7 @@ import type { StepCallbacks, WorkflowContext } from './workflow-contracts'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { localize } from '../../i18n/core'
 import type { Locale } from '../../i18n/types'
-import { dbPostProcessCreateRunWithSession, dbPostProcessGetLatestRunWithSession, dbPostProcessGetStepsWithSession, dbPostProcessIsAllPassedWithSession, dbPostProcessMarkStepFailedWithSession, dbPostProcessMarkStepOkWithSession } from '../clients/post-process-client'
-
+import { dbPostProcessCreateRunWithSession, dbPostProcessGetLatestRunWithSession, dbPostProcessGetStepsWithSession, dbPostProcessMarkStepFailedWithSession, dbPostProcessMarkStepOkWithSession } from '../clients/post-process-client'
 
 // ===== 文本处理通用工具 =====
 
@@ -190,26 +189,6 @@ export async function readPostProcessStatus(
   } catch {
     return null
   }
-}
-
-/** 快捷检查：所有关键步骤是否通过 */
-export async function isAllCriticalPassed(
-  projectPath: string,
-  scope: string,
-  projectSession?: ProjectSessionContext,
-): Promise<boolean> {
-  if (!projectSession) {
-    throw new Error('后处理缺少冻结项目会话，已拒绝项目数据访问')
-  }
-  const { sourceType, sourceId } = parseScope(scope)
-  return await dbPostProcessIsAllPassedWithSession(projectSession, sourceType, sourceId, projectPath)
-}
-
-/** 提取失败步骤的展示标签列表 */
-export function getFailedStepLabels(status: PostProcessStatus): string[] {
-  return Object.values(status.steps)
-    .filter(s => !s.ok)
-    .map(s => s.label)
 }
 
 /** 获取章节定稿后处理的 scope 标识 */

@@ -7,4 +7,4 @@
  */
 
 export { getI18nState, useI18n } from '../../application/ui/i18n'
-export type { I18nLocale, I18nText, I18nTranslate, LocaleState } from '../../application/ui/i18n'
+export type { I18nLocale, I18nText, LocaleState } from '../../application/ui/i18n'

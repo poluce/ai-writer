@@ -1,15 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { readActiveLocale } from '../../../src/shared/active-locale'
-import * as sharedChapterCardLedger from '../../../src/shared/chapter-card-draft-ledger'
-import * as sharedCharacterRenameLedger from '../../../src/shared/character-rename-ledger'
 import { freezeOpenDraftTabFromTabs } from '../../../src/shared/editor-tab-snapshot'
-import * as sharedEditorUnsaved from '../../../src/shared/editor-unsaved'
 import * as sharedProjectEditorDraftLedger from '../../../src/shared/project-editor-draft-ledger'
-import * as legacyChapterCardLedger from '../../../src/stores/chapter-card-draft-ledger'
-import * as legacyCharacterRenameLedger from '../../../src/stores/character-rename-ledger'
 import { useEditorDraftLedgerStore } from '../../../src/stores/editor-draft-ledger-store'
-import * as legacyEditorUnsaved from '../../../src/stores/editor-unsaved'
 import {
   composeEditorDraftTabWriter,
   readEditorDraftLedger,
@@ -17,7 +11,6 @@ import {
   useEditorStore,
 } from '../../../src/stores/editor-store'
 import { useLocaleStore } from '../../../src/stores/locale-store'
-import * as legacyProjectEditorDraftLedger from '../../../src/stores/project-editor-draft-ledger'
 import { useWorkflowStore } from '../../../src/stores/workflow-store'
 
 const PROJECT_A = 'C:\\novels\\a'
@@ -56,30 +49,6 @@ describe('P5 store coupling boundaries', () => {
     } finally {
       toLocaleTimeString.mockRestore()
     }
-  })
-
-  it('keeps every pure ledger helper exported from the legacy store path as the shared implementation', () => {
-    expect(legacyProjectEditorDraftLedger.parseProjectEditorDraftLedger)
-      .toBe(sharedProjectEditorDraftLedger.parseProjectEditorDraftLedger)
-    expect(legacyProjectEditorDraftLedger.recordProjectEditorEdit)
-      .toBe(sharedProjectEditorDraftLedger.recordProjectEditorEdit)
-    expect(legacyProjectEditorDraftLedger.persistProjectEditorDraftLedger)
-      .toBe(sharedProjectEditorDraftLedger.persistProjectEditorDraftLedger)
-    expect(legacyProjectEditorDraftLedger.CHARACTER_DRAFT_TAB)
-      .toBe(sharedProjectEditorDraftLedger.CHARACTER_DRAFT_TAB)
-
-    expect(legacyCharacterRenameLedger.mergeCharacterDraftWithRemote)
-      .toBe(sharedCharacterRenameLedger.mergeCharacterDraftWithRemote)
-    expect(legacyCharacterRenameLedger.rebuildCharacterRenamesAfterSave)
-      .toBe(sharedCharacterRenameLedger.rebuildCharacterRenamesAfterSave)
-
-    expect(legacyChapterCardLedger.parseChapterCardDraftLedger)
-      .toBe(sharedChapterCardLedger.parseChapterCardDraftLedger)
-    expect(legacyChapterCardLedger.persistChapterCardDraftLedger)
-      .toBe(sharedChapterCardLedger.persistChapterCardDraftLedger)
-
-    expect(legacyEditorUnsaved.countUnsavedEditorItems)
-      .toBe(sharedEditorUnsaved.countUnsavedEditorItems)
   })
 
   it('freezes a draft tab snapshot from explicit tabs without reading an editor store', () => {

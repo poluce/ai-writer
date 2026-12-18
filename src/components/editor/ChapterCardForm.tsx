@@ -12,7 +12,7 @@ import { NativeSelect } from '../ui/NativeSelect'
 import { cn } from '../../lib/utils'
 import { useI18n } from '../i18n/use-i18n'
 import type { ChapterBlueprint } from '../../services/blueprint-domain'
-import type { EditableChapterBlueprintField } from '../../stores/chapter-card-draft-ledger'
+import type { EditableChapterBlueprintField } from '../../shared/chapter-card-draft-ledger'
 import { roleLabel, roleOptionsFor, roleToneClass } from './chapter-card-shared'
 
 export interface ChapterCardFormProps {
