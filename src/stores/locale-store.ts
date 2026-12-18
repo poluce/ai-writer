@@ -4,6 +4,7 @@ import { localize, resolveLocale, translate, type MessageKey, type MessageParams
 import type { Locale } from '../i18n/types'
 import type { GlobalConfig } from '../shared/ipc-channels'
 import { alertError } from '../shared/dialog-port'
+import { setActiveLocale } from '../shared/active-locale'
 import { configGet, configSet } from '../services/clients/config-client'
 
 
@@ -90,3 +91,11 @@ const browserDependencies: LocaleDependencies = {
 }
 
 export const useLocaleStore = create<LocaleState>(createLocaleState(browserDependencies))
+
+// 把单一状态源投影为 store-free 的只读快照；其他 store 读取快照即可按当前
+// 界面语言生成文案，而无需静态依赖本模块。订阅覆盖 setLocale、init 与测试中的
+// 直接 setState；只读快照订阅 UI 刷新仍应使用 useLocaleStore / useI18n。
+setActiveLocale(useLocaleStore.getState().locale)
+useLocaleStore.subscribe((state, previousState) => {
+  if (state.locale !== previousState.locale) setActiveLocale(state.locale)
+})

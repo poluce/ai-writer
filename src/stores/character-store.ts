@@ -16,10 +16,8 @@ import {
   characterRosterEntriesFromCards,
 } from '../services/character-roster-client'
 import { randomUUID } from '../utils/id'
-import { useEditorDraftLedgerStore } from './editor-draft-ledger-store'
 import {
   CHARACTER_DRAFT_TAB,
-  composeEditorDraftTabWriter,
   discardProjectEditorDraft,
   getProjectEditorDraft,
   mergeNamedRecordDraftWithRemote,
@@ -29,14 +27,15 @@ import {
   recordProjectEditorEdit,
   settleProjectEditorSave,
   type ProjectEditorDraftLedger,
-} from './project-editor-draft-ledger'
+} from '../shared/project-editor-draft-ledger'
 import {
   getCharacterDraftRenames,
   mergeCharacterDraftWithRemote,
   rebuildCharacterRenamesAfterSave,
   setCharacterDraftRenames,
   updateCharacterRename,
-} from './character-rename-ledger'
+} from '../shared/character-rename-ledger'
+import { composeEditorDraftTabWriter, readEditorDraftLedger } from './editor-store'
 import { dbCharacterRosterCommitWithSession, dbCharacterRosterReadWithSession } from '../services/clients/character-client'
 
 
@@ -114,7 +113,7 @@ function normalizeCharacterCards(value: unknown): CharacterCard[] {
 
 function readCharacterDraftLedger(projectKey: string): CharacterDraftLedger {
   const ledger = parseProjectEditorDraftLedger<unknown>(
-    useEditorDraftLedgerStore.getState().draftLedgers[CHARACTER_DRAFT_TAB.id],
+    readEditorDraftLedger(CHARACTER_DRAFT_TAB.id),
   )
   const projects = ledger.projects.map((project) => {
     if (project.projectKey !== projectKey) return project

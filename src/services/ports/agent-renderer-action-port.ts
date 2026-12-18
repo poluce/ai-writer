@@ -1,21 +1,14 @@
 import type { RendererAction, RendererActionResult } from '../../shared/agent-events'
+import { getRendererServices } from './renderer-services'
+
+export type { AgentRendererActionHandler } from './renderer-services'
 
 /**
- * agent 事件监听器（仍留在 agent-store 的 transport 边界）与应用层 renderer 动作编排之间的端口。
+ * agent-store 事件监听器把 renderer action 交给组合根安装的应用层编排。
+ * 缺少组合根时异步拒绝，由监听器回复明确失败而不是假装成功。
  */
-export type AgentRendererActionHandler = (
+export async function dispatchAgentRendererAction(
   action: RendererAction,
-) => Promise<RendererActionResult | void>
-
-let handler: AgentRendererActionHandler | null = null
-
-export function registerAgentRendererActionHandler(next: AgentRendererActionHandler): () => void {
-  handler = next
-  return () => {
-    if (handler === next) handler = null
-  }
-}
-
-export function dispatchAgentRendererAction(action: RendererAction): Promise<RendererActionResult | void> {
-  return handler ? handler(action) : Promise.resolve(undefined)
+): Promise<RendererActionResult | void> {
+  return getRendererServices().agentRendererActionHandler(action)
 }

@@ -130,7 +130,13 @@ describe('generated content deletion affordances', () => {
   })
 
   it('supports clearing individual novel config sections with confirmation', () => {
-    const novelConfigEditor = source('src/components/editor/NovelConfigEditor.tsx')
+    const novelConfigEditor = [
+      'src/components/editor/NovelConfigEditor.tsx',
+      ...readdirSync(resolve(process.cwd(), 'src/components/editor/novel-config'))
+        .filter(name => name.endsWith('.ts') || name.endsWith('.tsx'))
+        .sort()
+        .map(name => `src/components/editor/novel-config/${name}`),
+    ].map(source).join('\n')
     const settingSections = source('src/components/editor/SettingSections.tsx')
 
     expect(settingSections).toContain('onClear')

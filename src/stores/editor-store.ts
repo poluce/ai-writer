@@ -2,7 +2,8 @@ import { create } from 'zustand'
 
 import { sameProjectPathKey } from '../shared/project-session-context'
 import { useEditorDraftLedgerStore } from './editor-draft-ledger-store'
-import { countUnsavedEditorItems } from './editor-unsaved'
+import { countUnsavedEditorItems } from '../shared/editor-unsaved'
+import type { DraftTabWriter } from '../shared/project-editor-draft-ledger'
 import type { EditorTab, EditorTabSaveSnapshot } from '../shared/contracts/editor-tab'
 export type { EditorTab, EditorTabSaveSnapshot } from '../shared/contracts/editor-tab'
 
@@ -350,6 +351,29 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     })
   },
 }))
+
+/**
+ * 拼出账本写入器：Tab 视图在 editor-store，账本在独立 ledger store。
+ *
+ * editor-store 已经拥有 Tab 生命周期与账本清理的协调职责，因此由它集中
+ * 暴露跨两仓的组合；领域 store（角色、项目、放弃编辑）通过这里读写后台
+ * 草稿，不再各自静态依赖 ledger store 或账本 helper。
+ */
+export function composeEditorDraftTabWriter(): DraftTabWriter {
+  const editor = useEditorStore.getState()
+  const ledgers = useEditorDraftLedgerStore.getState()
+  return {
+    tabs: editor.tabs,
+    draftLedgers: ledgers.draftLedgers,
+    setDraftLedger: ledgers.setDraftLedger,
+    setProjectEditorDirty: editor.setProjectEditorDirty,
+  }
+}
+
+/** 读取某个后台草稿账本的原始内容快照；不触发订阅，调用方自行解析。 */
+export function readEditorDraftLedger(tabId: string): string | undefined {
+  return useEditorDraftLedgerStore.getState().draftLedgers[tabId]
+}
 
 export async function saveDirtyEditorChangesForExit(currentProjectKey: string | undefined): Promise<void> {
   const initial = useEditorStore.getState()

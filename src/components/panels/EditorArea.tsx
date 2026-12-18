@@ -1,505 +1,75 @@
-import { X, FileText, Users, ArrowLeftRight, MoreHorizontal, BookOpen, History, ClipboardCheck, Globe, Save, ChevronLeft, ChevronRight, PenTool, Check, Map } from 'lucide-react'
-import { useEffect, useRef, useState, useCallback } from 'react'
-import { ContextMenu, type ContextMenuEntry } from '../ui/ContextMenu'
-import {
-  Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription,
-} from '../ui/Dialog'
-import { Button } from '../ui/Button'
-import CodeMirrorEditor from '../editor/CodeMirrorEditor'
-import NovelConfigEditor from '../editor/NovelConfigEditor'
-import WorldMapEditor from '../editor/WorldMapEditor'
-import CharacterEditor from '../editor/CharacterEditor'
-import ChapterCardEditor from '../editor/ChapterCardEditor'
-import WorldBuildingEditor from '../editor/WorldBuildingEditor'
-import SynopsisEditor from '../editor/SynopsisEditor'
-import ArchFileViewer from '../editor/ArchFileViewer'
-import DraftEditor from '../editor/DraftEditor'
-import VersionHistory from '../editor/VersionHistory'
-import ReviewReport from '../editor/ReviewReport'
-import NarrativeThreadEditor from '../editor/NarrativeThreadEditor'
-import ThreeWayMerge from '../editor/ThreeWayMerge'  // 保留引用以防其他入口使用
-import KnowledgeOverview from '../pages/KnowledgeOverview'
-import { OpenProjectFirstPage } from './OpenProjectFirstPage'
-import { useProjectStore } from '../../stores/project-store'
-import { registerEditorExitSaveHandler, useEditorStore, type EditorTab } from '../../stores/editor-store'
-import { discardAndCloseEditorTab } from '../../stores/editor-discard'
+import { useEditorStore } from '../../stores/editor-store'
 import { useLayoutStore } from '../../stores/layout-store'
-import { useI18n, getI18nState } from '../i18n/use-i18n'
-
-
-
-import { requireIpcSuccess } from '../../services/ipc-result'
-import { toast } from '../ui/Toast'
+import { useProjectStore } from '../../stores/project-store'
+import { EditorCloseConfirmDialogs } from './editor-area/EditorCloseConfirmDialogs'
+import { EditorMenus } from './editor-area/EditorMenus'
+import { EditorShellFallback } from './editor-area/EditorShellFallback'
+import { EditorTabBar } from './editor-area/EditorTabBar'
+import { EditorTabContent } from './editor-area/EditorTabContent'
 import {
-  captureProjectSession,
-  isProjectSessionCurrent,
-  isProjectSessionPath,
-} from '../project-session-gate'
-
-import { savePhysicalChapterForSession } from './editor-area-physical-save'
+  resolveEditorAreaShellView,
+  resolveEditorTabContentRoute,
+  resolveRevisionMergeView,
+} from './editor-area/editor-area-routes'
+import { useEditorSaveFlows } from './editor-area/use-editor-save-flows'
+import { useEditorTabClose } from './editor-area/use-editor-tab-close'
+import { useEditorTabMenus } from './editor-area/use-editor-tab-menus'
+import { useEditorTabSession } from './editor-area/use-editor-tab-session'
 import '../editor/novel-editor.css'
-import { dbRecoveryCandidateUpdateWithSession } from '../../services/clients/recovery-client'
 
-
-function batchCloseConfirmDescription(
-  tabIds: string[] | null,
-  tabs: EditorTab[],
-  text: (zhCNText: string, enUSText: string) => string,
-): string {
-  const ids = tabIds ?? []
-  const dirtyCount = ids.filter(id => tabs.find(tab => tab.id === id)?.dirty).length
-  const total = ids.length
-  if (dirtyCount > 0) {
-    return text(
-      `即将关闭 ${total} 个文件，其中 ${dirtyCount} 个有未保存的修改。是否放弃修改并全部关闭？`,
-      `Close ${total} files? ${dirtyCount} have unsaved changes that will be discarded.`,
-    )
-  }
-  return text(`即将关闭 ${total} 个文件。`, `Close ${total} files.`)
-}
-
-// ─── 正文章节编辑器包装层（含字数信息栏） ─────────────────────────────────────────────
-function ProseEditorWrapper({
-  tab,
-  onSave,
-  unsavedOnly = false,
-}: {
-  tab: EditorTab
-  onSave?: (text: string) => Promise<void>
-  unsavedOnly?: boolean
-}) {
-  const [wordCount, setWordCount] = useState(0)
-  const [saving, setSaving] = useState(false)
-  const fileName = tab.name
-  // 追踪当前编辑器内容，供保存按钮使用（不触发重渲染）
-  const currentContentRef = useRef(tab.content ?? '')
-  const { text } = useI18n()
-
-  const handleSave = useCallback(async (text: string) => {
-    if (!onSave) return
-    setSaving(true)
-    try {
-      await onSave(text)
-    } finally {
-      setSaving(false)
-    }
-  }, [onSave])
-
-  useEffect(() => {
-    if (!onSave) return
-    registerEditorExitSaveHandler({
-      tabId: tab.id,
-      type: tab.type,
-      projectKey: tab.projectKey,
-      save: () => handleSave(currentContentRef.current),
-    })
-  }, [handleSave, onSave, tab.id, tab.projectKey, tab.type])
-
-  return (
-    <div className="h-full flex flex-col overflow-hidden">
-      {/* 顶部信息栏（背景与编辑区一致） */}
-      <div
-        className="flex items-center justify-between px-3 h-9 flex-shrink-0"
-        style={{
-          borderBottom: '1px solid var(--color-border)',
-          backgroundColor: 'var(--color-editor-bg)',
-        }}
-      >
-        {/* 左侧：文件名 */}
-        <div className="min-w-0">
-          <span className="block text-xs truncate" style={{ color: 'var(--color-text-muted)' }}>
-            {fileName}
-          </span>
-          {unsavedOnly && (
-            <span className="block text-[10px]" style={{ color: 'var(--color-warning)' }}>
-              {text('项目恢复候选；不会自动写入正式草稿', 'Project recovery candidate; it is not written to the formal draft automatically')}
-            </span>
-          )}
-        </div>
-
-        {/* 右侧：字数 + dirty 指示灯 + 保存按钮 */}
-        <div className="flex items-center gap-1.5 flex-shrink-0">
-          {wordCount > 0 && (
-            <span className="text-xs tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
-              {text(`${wordCount.toLocaleString()} 字`, `${wordCount.toLocaleString()} words`)}
-            </span>
-          )}
-          {/* 未保存圆点指示灯 */}
-          {tab.dirty && (
-            <span
-              className="w-1.5 h-1.5 rounded-full"
-              style={{ backgroundColor: 'var(--color-warning)' }}
-              title={text('有未保存的修改', 'Unsaved changes')}
-            />
-          )}
-          {/* 保存按钮（有改动时显示） */}
-          {tab.dirty && onSave && (
-            <button
-              className="icon-btn"
-              style={{ width: 24, height: 22 }}
-              onClick={() => handleSave(currentContentRef.current)}
-              disabled={saving}
-              title={text('保存（⌘S）', 'Save (⌘S)')}
-            >
-              <Save size={13} strokeWidth={1.5} />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* 编辑器主体 */}
-      <div className="flex-1 overflow-hidden">
-        <CodeMirrorEditor
-          key={tab.id}
-          mode="prose"
-          content={tab.content ?? ''}
-          filePath={tab.filePath}
-          hideStatusBar
-          onCharCountChange={setWordCount}
-          onChange={(text) => {
-            // 同步 ref，供保存按钮使用
-            currentContentRef.current = text
-            // 标记 tab.dirty
-            useEditorStore.getState().updateTabContent(tab.id, text)
-          }}
-          onSave={onSave ? (text) => handleSave(text) : undefined}
-        />
-      </div>
-    </div>
-  )
-}
-
-/** 中间主编辑区 */
-/** 无项目时，各内容工作区的空态标题（项目工作区走启动页，不在表里）。 */
-const EMPTY_WORKSPACE_TITLES: Record<string, readonly [string, string]> = {
-  blueprint: ['章节细纲', 'Chapter briefs'],
-  characters: ['角色', 'Cast'],
-  world: ['故事架构', 'Story architecture'],
-  'plot-tree': ['剧情总览', 'Plot overview'],
-  knowledge: ['知识库', 'Knowledge base'],
-}
-
+/**
+ * 中间主编辑区协调器。
+ *
+ * 只负责读取 store、组合 Tab 会话/关闭/菜单/保存流程，并把纯路由决定交给
+ * editor-area/ 下的纯选择器与专注子组件。所有 hooks 都在条件渲染之前调用，
+ * 因此项目切换后的配置 Tab 激活、⌘W 快捷键与关闭确认状态在角色/知识库等
+ * 固定页面下仍保持原有行为。
+ */
 export default function EditorArea() {
-  const { text } = useI18n()
   const currentProject = useProjectStore((s) => s.currentProject)
   const tabs = useEditorStore(s => s.tabs)
   const activeTabId = useEditorStore(s => s.activeTabId)
   const openFile = useEditorStore(s => s.openFile)
-  const closeTab = useEditorStore(s => s.closeTab)
   const setActiveTab = useEditorStore(s => s.setActiveTab)
   const sidebarView = useLayoutStore((s) => s.sidebarView)
   const activeRailItem = useLayoutStore((s) => s.activeRailItem)
 
-
-
   // ===== 所有 Hooks 必须在条件 return 之前 =====
 
-  // 打开或切换项目后，激活该项目自己的配置 Tab。
-  // project.id 对所有项目都可能相同，因此必须以绝对路径作为切换身份。
-  // openFile 会复用同项目的现有配置 Tab，同时保留其他项目的未保存 Tab。
-  useEffect(() => {
-    const projectPath = currentProject?.path
-    if (!projectPath) return
-    openFile({
-      id: 'config',
-      name: getI18nState().text('作品设定', 'Story settings'),
-      type: 'config',
-      projectKey: projectPath,
-    })
-  }, [currentProject?.path, openFile])
-
-  // 防御性兜底：tabs 有内容但 activeTabId 无效时，激活第一个 tab
-  const activeTab = tabs.find((t) => t.id === activeTabId)
-  useEffect(() => {
-    if (tabs.length > 0 && !activeTab) {
-      setActiveTab(tabs[0].id)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabs.length, activeTab])
-
-  // Tab 条自动滚动到当前活跃 Tab
-  const tabBarRef = useRef<HTMLDivElement>(null)
-  const activeTabRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (activeTabRef.current && tabBarRef.current) {
-      activeTabRef.current.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
-    }
-  }, [activeTabId])
-
-  /** 点击左右箭头时切换到上/下一个 Tab */
-  const switchTab = useCallback((direction: 'left' | 'right') => {
-    if (tabs.length === 0) return
-    const currentIndex = tabs.findIndex(t => t.id === activeTabId)
-    let nextIndex: number
-    if (direction === 'left') {
-      nextIndex = currentIndex <= 0 ? tabs.length - 1 : currentIndex - 1
-    } else {
-      nextIndex = currentIndex >= tabs.length - 1 ? 0 : currentIndex + 1
-    }
-    setActiveTab(tabs[nextIndex].id)
-  }, [tabs, activeTabId, setActiveTab])
-
-  // ===== 三个点菜单状态 =====
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
-  const [moreMenuPosition, setMoreMenuPosition] = useState<{ x: number; y: number } | null>(null)
-  const moreButtonRef = useRef<HTMLButtonElement>(null)
-
-  // ===== Tab 右键菜单状态 =====
-  const [tabMenu, setTabMenu] = useState<{
-    tabId: string
-    position: { x: number; y: number }
-  } | null>(null)
-
-  // ===== 关闭确认弹窗状态 =====
-  const [closeConfirm, setCloseConfirm] = useState<string | null>(null) // 单个待关闭的 tabId
-  // 批量关闭确认：待关闭的 tabId 列表（含 dirty 的）
-  const [batchCloseConfirm, setBatchCloseConfirm] = useState<string[] | null>(null)
-
-  const closeMoreMenu = useCallback(() => {
-    setMoreMenuOpen(false)
-    setMoreMenuPosition(null)
-  }, [setMoreMenuOpen, setMoreMenuPosition])
-
-  const toggleMoreMenu = useCallback(() => {
-    if (moreMenuOpen) {
-      closeMoreMenu()
-      return
-    }
-
-    const rect = moreButtonRef.current?.getBoundingClientRect()
-    if (!rect) return
-
-    setMoreMenuPosition({ x: rect.right - 200, y: rect.bottom + 4 })
-    setMoreMenuOpen(true)
-  }, [closeMoreMenu, moreMenuOpen, setMoreMenuOpen, setMoreMenuPosition])
-
-  // 绑定 ⌘W 快捷键：关闭当前 Tab（带 dirty 检查）
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'w' || e.key === 'W')) {
-        e.preventDefault()
-        const { activeTabId: aid, tabs: ts } = useEditorStore.getState()
-        if (aid) {
-          const t = ts.find(x => x.id === aid)
-          if (t && !t.pinned) {
-            if (t.dirty) {
-              setCloseConfirm(aid)
-            } else {
-              useEditorStore.getState().closeTab(aid)
-            }
-          }
-        }
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [setCloseConfirm])
-
-  /** 尝试关闭 Tab：如果有未保存修改则弹确认对话框 */
-  const tryCloseTab = useCallback((tabId: string) => {
-    const tab = tabs.find(t => t.id === tabId)
-    if (!tab) return
-    if (tab.pinned) return
-    if (tab.dirty) {
-      // 有未保存修改，弹确认弹窗
-      setCloseConfirm(tabId)
-    } else {
-      closeTab(tabId)
-    }
-  }, [tabs, closeTab, setCloseConfirm])
-
-  /** 尝试批量关闭 Tab：收集待关闭列表，若其中有 dirty tab 则弹确认弹窗 */
-  const tryBatchClose = useCallback((tabIds: string[]) => {
-    const cleanIds = tabIds.filter(id => {
-      const t = tabs.find(t => t.id === id)
-      return t && !t.pinned
-    })
-    const dirtyIds = cleanIds.filter(id => tabs.find(t => t.id === id)?.dirty)
-    if (dirtyIds.length > 0) {
-      // 待关闭列表都放入批量确认弹窗中，一次性关闭
-      setBatchCloseConfirm(cleanIds)
-    } else {
-      cleanIds.forEach(id => closeTab(id))
-    }
-  }, [tabs, closeTab, setBatchCloseConfirm])
-
-  /** 构建 Tab 右键菜单项 */
-  const buildTabMenuItems = useCallback(
-    (tabId: string): ContextMenuEntry[] => {
-      const tab = tabs.find(t => t.id === tabId)
-      const tabIndex = tabs.findIndex(t => t.id === tabId)
-      const hasOthers = tabs.length > 1
-      const hasRight = tabIndex < tabs.length - 1
-
-      return [
-        {
-          key: 'close',
-          label: text('关闭', 'Close'),
-          shortcut: '⌘W',
-          disabled: tab?.pinned,
-          onClick: () => tryCloseTab(tabId),
-        },
-        {
-          key: 'close-others',
-          label: text('关闭其他', 'Close others'),
-          disabled: !hasOthers || tab?.pinned,
-          onClick: () => {
-            const others = tabs
-              .filter(t => t.id !== tabId && !t.pinned)
-              .map(t => t.id)
-            tryBatchClose(others)
-          },
-        },
-        {
-          key: 'close-right',
-          label: text('关闭右侧所有', 'Close all to the right'),
-          disabled: !hasRight,
-          onClick: () => {
-            const right = tabs
-              .slice(tabIndex + 1)
-              .filter(t => !t.pinned)
-              .map(t => t.id)
-            tryBatchClose(right)
-          },
-        },
-        { key: 'div1', type: 'divider' as const },
-        {
-          key: 'close-all',
-          label: text('关闭所有', 'Close all'),
-          danger: true,
-          onClick: () => {
-            const all = tabs.filter(t => !t.pinned).map(t => t.id)
-            tryBatchClose(all)
-          },
-        },
-      ]
-    },
-    [tabs, tryCloseTab, tryBatchClose, text]
-  )
-
-  /** 构建三个点菜单项（Tab 操作 + 已打开 Tab 列表） */
-  const buildMoreMenuItems = useCallback((): ContextMenuEntry[] => {
-    const hasActive = !!activeTabId
-    const activeTab = tabs.find(t => t.id === activeTabId)
-    const activeIndex = tabs.findIndex(t => t.id === activeTabId)
-    const hasOthers = tabs.length > 1
-    const hasRight = activeIndex < tabs.length - 1
-
-    return [
-      {
-        key: 'close-current',
-        label: text('关闭', 'Close'),
-        shortcut: '⌘W',
-        disabled: !hasActive || activeTab?.pinned,
-        onClick: () => { if (activeTabId) tryCloseTab(activeTabId) },
-      },
-      {
-        key: 'close-others',
-        label: text('关闭其他', 'Close others'),
-        disabled: !hasActive || !hasOthers,
-        onClick: () => {
-          const others = tabs
-            .filter(t => t.id !== activeTabId && !t.pinned)
-            .map(t => t.id)
-          tryBatchClose(others)
-        },
-      },
-      {
-        key: 'close-right',
-        label: text('关闭右侧所有', 'Close all to the right'),
-        disabled: !hasActive || !hasRight,
-        onClick: () => {
-          const right = tabs
-            .slice(activeIndex + 1)
-            .filter(t => !t.pinned)
-            .map(t => t.id)
-          tryBatchClose(right)
-        },
-      },
-      { key: 'div-close', type: 'divider' as const },
-      {
-        key: 'close-all',
-        label: text('关闭所有', 'Close all'),
-        danger: true,
-        onClick: () => {
-          const all = tabs.filter(t => !t.pinned).map(t => t.id)
-          tryBatchClose(all)
-        },
-      },
-      // 已打开的 Tab 列表
-      ...(tabs.length > 0 ? [
-        { key: 'div-list', type: 'divider' as const } as ContextMenuEntry,
-        ...tabs.map(t => ({
-          key: `goto-${t.id}`,
-          label: t.name,
-          icon: t.id === activeTabId
-            ? <Check size={14} strokeWidth={2} aria-hidden="true" style={{ color: 'var(--color-accent)' }} />
-            : undefined,
-          onClick: () => setActiveTab(t.id),
-        })),
-      ] : []),
-    ]
-  }, [tabs, activeTabId, tryCloseTab, tryBatchClose, setActiveTab, text])
+  const session = useEditorTabSession({
+    projectPath: currentProject?.path,
+    tabs,
+    activeTabId,
+    openFile,
+    setActiveTab,
+  })
+  const close = useEditorTabClose({ tabs, currentProject })
+  const menus = useEditorTabMenus({
+    setActiveTab,
+    tryCloseTab: close.tryCloseTab,
+    tryBatchClose: close.tryBatchClose,
+  })
+  const saveFlows = useEditorSaveFlows(currentProject, session.activeTab)
 
   // ===== 条件渲染 =====
+  const shell = resolveEditorAreaShellView({
+    project: currentProject,
+    sidebarView,
+    activeRailItem,
+    tabCount: tabs.length,
+  })
 
-  // 未打开项目时：项目工作区给启动页，其它工作区给自己的空态说明。
-  if (!currentProject) {
-    const workspace = EMPTY_WORKSPACE_TITLES[activeRailItem]
-    return workspace
-      ? <OpenProjectFirstPage mode="workspace" title={text(workspace[0], workspace[1])} />
-      : <OpenProjectFirstPage mode="launcher" />
+  // 未打开项目、角色/知识库固定页、或有项目但无 Tab：交给外壳视图组件。
+  if (shell.kind !== 'tabs') {
+    return <EditorShellFallback view={shell} />
   }
 
-  // 侧栏为「角色管理」时，中间区域固定展示角色编辑器（跳过 Tab 系统）
-  if (sidebarView === 'characters') {
-    return (
-      <div
-        className="skin-workspace-page w-full h-full flex flex-col overflow-hidden"
-        style={{ backgroundColor: 'var(--color-editor-bg)' }}
-      >
-        <CharacterEditor projectKey={currentProject.path} />
-      </div>
-    )
-  }
+  // shell 为 tabs 时项目必然存在；这里只用于收窄类型。
+  if (!currentProject) return null
 
-  // 侧栏为「知识库」时，中间区域固定展示向量数据库查询界面（跳过 Tab 系统）
-  if (sidebarView === 'knowledge') {
-    return <KnowledgeOverview />
-  }
-
-  // 有项目但没有打开的 Tab
-  if (tabs.length === 0) {
-    return (
-      <div
-        className="skin-workspace-page w-full h-full flex flex-col overflow-hidden"
-        style={{ backgroundColor: 'var(--color-editor-bg)' }}
-      >
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center opacity-40">
-            <PenTool size={36} style={{ color: 'var(--color-text-muted)', opacity: 0.5, display: 'block', margin: '0 auto 12px' }} />
-            <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-              {text('在左侧项目树中单击文件开始编辑', 'Select a file in the project tree to start editing.')}
-            </span>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  /** Tab 图标 */
-  const TabIcon = ({ type }: { type: EditorTab['type'] }) => {
-    if (type === 'config') return <BookOpen size={14} />
-    if (type === 'character') return <Users size={14} />
-    if (type === 'diff') return <ArrowLeftRight size={14} />
-    if (type === 'chapter-card') return <BookOpen size={14} />
-    if (type === 'world-building') return <Globe size={14} />
-    if (type === 'world-map') return <Map size={14} />
-    if (type === 'synopsis') return <Map size={14} />
-    if (type === 'version-history') return <History size={14} />
-    if (type === 'review-report') return <ClipboardCheck size={14} />
-    return <FileText size={14} />
-  }
+  const activeTab = session.activeTab
+  const route = resolveEditorTabContentRoute(activeTab, currentProject.path)
+  const mergeView = resolveRevisionMergeView(activeTab, currentProject.path)
 
   return (
     <div
@@ -507,448 +77,54 @@ export default function EditorArea() {
       style={{ backgroundColor: 'var(--color-editor-bg)' }}
     >
       {/* Tab 条：左右箭头 + 可横向滚动区域 + 三个点菜单 */}
-      <div
-        className="no-select flex items-center flex-shrink-0"
-        style={{
-          height: 'var(--height-tab)',
-          backgroundColor: 'var(--color-tab-bg)',
-          borderBottom: '1px solid var(--color-border)',
-        }}
-      >
-        {/* Tab 列表可滚动区域 */}
-        <div
-          ref={tabBarRef}
-          className="flex items-center flex-1 h-full overflow-x-auto"
-          style={{ scrollbarWidth: 'none' }}
-        >
-          {tabs.map((tab) => (
-            <div
-              key={tab.id}
-              ref={tab.id === activeTabId ? activeTabRef : undefined}
-              className="group relative flex flex-shrink-0 cursor-pointer items-center transition-colors"
-              style={{
-                height: 28,
-                gap: 7,
-                padding: '0 10px',
-                marginTop: 1,
-                fontSize: 12,
-                borderRadius: '6px 6px 0 0',
-                backgroundColor: activeTabId === tab.id
-                  ? 'var(--color-tab-active)'
-                  : 'transparent',
-                /* 激活 Tab：底部 2px 指示线 */
-                boxShadow: activeTabId === tab.id
-                  ? 'inset 0 -2px 0 var(--color-tab-indicator)'
-                  : 'none',
-                /* 无竖分割线 */
-                borderRight: 'none',
-                color: activeTabId === tab.id
-                  ? 'var(--color-text)'
-                  : 'var(--color-text-secondary)',
-              }}
-              onClick={() => setActiveTab(tab.id)}
-              onContextMenu={e => {
-                e.preventDefault()
-                setActiveTab(tab.id)
-                setTabMenu({ tabId: tab.id, position: { x: e.clientX, y: e.clientY } })
-              }}
-              onMouseEnter={e => {
-                if (tab.id !== activeTabId) {
-                  e.currentTarget.style.backgroundColor = 'var(--color-hover)'
-                  e.currentTarget.style.color = 'var(--color-text)'
-                }
-              }}
-              onMouseLeave={e => {
-                if (tab.id !== activeTabId) {
-                  e.currentTarget.style.backgroundColor = 'transparent'
-                  e.currentTarget.style.color = 'var(--color-text-secondary)'
-                }
-              }}
-            >
-              <TabIcon type={tab.type} />
-              <span className="max-w-[120px] truncate">{tab.name}</span>
-
-              {/* 关闭按钮区域：dirty 时显示实心圆点（英文黑点），鼠标悬停展示关闭按钮 */}
-              {tab.dirty ? (
-                <span
-                  className="relative w-3.5 h-3.5 flex items-center justify-center ml-0.5 flex-shrink-0 rounded group/close hover:bg-[var(--color-hover)] cursor-pointer transition-colors"
-                  onClick={e => { e.stopPropagation(); tryCloseTab(tab.id) }}
-                  title={text('有未保存的修改，点击关闭', 'Unsaved changes; click to close')}
-                >
-                  {/* 默认显示实心圆点，颜色与标题栏警示灯一致 */}
-                  <span
-                    className="w-1.5 h-1.5 rounded-full group-hover/close:hidden"
-                    style={{ backgroundColor: 'var(--color-warning)' }}
-                  />
-                  {/* hover 时显示 X */}
-                  <X size={10} className="hidden group-hover/close:block" style={{ color: 'var(--color-text-muted)' }} />
-                </span>
-              ) : (
-                <button
-                  className="opacity-0 group-hover:opacity-100 ml-0.5 p-0.5 rounded transition-opacity"
-                  style={{ color: 'var(--color-text-muted)' }}
-                  onClick={e => { e.stopPropagation(); tryCloseTab(tab.id) }}
-                  onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--color-hover)')}
-                  onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
-                >
-                  <X size={11} />
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* 右侧操作区：左箭头 + 右箭头 + 三个点菜单（始终显示，类似 VSCode） */}
-        <div
-          className="flex items-center flex-shrink-0 h-full"
-          style={{ borderLeft: '1px solid var(--color-border)' }}
-        >
-          <button
-            className="icon-btn flex-shrink-0"
-            onClick={() => switchTab('left')}
-            title={text('上一个编辑器', 'Previous editor')}
-          >
-            <ChevronLeft size={14} />
-          </button>
-          <button
-            className="icon-btn flex-shrink-0"
-            onClick={() => switchTab('right')}
-            title={text('下一个编辑器', 'Next editor')}
-          >
-            <ChevronRight size={14} />
-          </button>
-          <button
-            ref={moreButtonRef}
-            className="icon-btn flex-shrink-0"
-            title={text('已打开的编辑器', 'Open editors')}
-            onClick={toggleMoreMenu}
-          >
-            <MoreHorizontal size={14} />
-          </button>
-        </div>
-      </div>
-
-
+      <EditorTabBar
+        tabs={tabs}
+        activeTabId={activeTabId}
+        tabBarRef={session.tabBarRef}
+        activeTabRef={session.activeTabRef}
+        moreButtonRef={menus.moreButtonRef}
+        onActivateTab={setActiveTab}
+        onTabContextMenu={menus.openTabMenu}
+        onCloseRequest={close.tryCloseTab}
+        onSwitchTab={session.switchTab}
+        onToggleMoreMenu={menus.toggleMoreMenu}
+      />
 
       {/* 编辑区主体 */}
       <div className="flex-1 overflow-hidden">
-        {activeTab?.type === 'chapter' && activeTab.projectKey === currentProject.path && (
-          activeTab.filePath?.startsWith('vela://draft/')
-          || activeTab.filePath?.startsWith('vela://manuscript/')
-        ) && (
-          // 草稿文件：使用 DraftEditor（工具栏含修稿/审稿/定稿按鈕）
-          <DraftEditor
-            key={activeTab.id}
-            tabId={activeTab.id}
-            filePath={activeTab.filePath}
-            content={activeTab.content ?? ''}
-            projectKey={activeTab.projectKey}
-          />
-        )}
-        {activeTab?.type === 'chapter' && activeTab.projectKey === currentProject.path
-          && activeTab.filePath?.startsWith('vela://recovery/') && (
-          <ProseEditorWrapper
-            key={activeTab.id}
-            tab={activeTab}
-            onSave={async content => {
-              const projectSession = captureProjectSession(currentProject)
-              const candidateId = activeTab.filePath?.slice('vela://recovery/'.length)
-              if (
-                !projectSession
-                || !candidateId
-                || !isProjectSessionPath(projectSession, activeTab.projectKey)
-              ) return
-              const tab = useEditorStore.getState().tabs.find(candidate => candidate.id === activeTab.id)
-              if (!tab) return
-              const snapshot = { content, contentRevision: tab.contentRevision ?? 0 }
-              const result = await dbRecoveryCandidateUpdateWithSession(projectSession, candidateId, content, projectSession.projectPath)
-              requireIpcSuccess(result, '保存恢复候选')
-              if (!isProjectSessionCurrent(projectSession)) return
-              useEditorStore.getState().settleTabSave(activeTab.id, snapshot)
-            }}
-            unsavedOnly
-          />
-        )}
-        {activeTab?.type === 'chapter' && activeTab.projectKey === currentProject.path
-          && !activeTab.filePath?.startsWith('vela://draft/')
-          && !activeTab.filePath?.startsWith('vela://manuscript/')
-          && !activeTab.filePath?.startsWith('vela://recovery/') && (
-          // 【DB 迁移备注】：终稿目前作为物理文件保存在 manuscript/ 目录是合理的（用于外部阅读器或最终打包编译导出）
-          // 终稿文件（manuscript/）：用 ProseEditorWrapper（含字数信息栏）
-          <ProseEditorWrapper
-            key={activeTab.id}
-            tab={activeTab}
-            onSave={async (text) => {
-              if (!activeTab.filePath) return
-              const projectSession = captureProjectSession(currentProject)
-              if (
-                !projectSession
-                || !isProjectSessionPath(projectSession, activeTab.projectKey)
-              ) return
-              await savePhysicalChapterForSession({
-                tabId: activeTab.id,
-                filePath: activeTab.filePath,
-                content: text,
-                projectSession,
-              })
-            }}
-          />
-        )}
-        {activeTab?.type === 'config' && activeTab.projectKey && (
-          <NovelConfigEditor key={activeTab.id} projectKey={activeTab.projectKey} />
-        )}
-        {activeTab?.type === 'world-map' && activeTab.projectKey === currentProject.path && (
-          <WorldMapEditor key={`${activeTab.id}-${activeTab.projectKey}`} projectKey={activeTab.projectKey} />
-        )}
-        {activeTab?.type === 'outline' && (
-          <div className="h-full overflow-y-auto p-6">
-            <pre
-              className="text-sm whitespace-pre-wrap font-mono leading-6"
-              style={{ color: 'var(--color-text)' }}
-            >
-              {activeTab.content || text('加载中...', 'Loading...')}
-            </pre>
-          </div>
-        )}
-        {activeTab?.type === 'character' && activeTab.projectKey && (
-          <CharacterEditor key={activeTab.id} projectKey={activeTab.projectKey} />
-        )}
-        {activeTab?.type === 'chapter-card' && activeTab.projectKey && (
-          <ChapterCardEditor
-            key={activeTab.id}
-            projectKey={activeTab.projectKey}
-            initialChapterNumber={activeTab.chapterNumber}
-          />
-        )}
-        {activeTab?.type === 'world-building' && activeTab.projectKey && (
-          <WorldBuildingEditor key={activeTab.id} projectKey={activeTab.projectKey} />
-        )}
-        {activeTab?.type === 'synopsis' && activeTab.projectKey && (
-          <SynopsisEditor key={activeTab.id} projectKey={activeTab.projectKey} />
-        )}
-        {activeTab?.type === 'narrative-thread' && activeTab.projectKey === currentProject.path && (
-          <NarrativeThreadEditor
-            key={activeTab.id}
-            projectKey={activeTab.projectKey}
-            initialView={activeTab.narrativeThreadView ?? 'plans'}
-            viewRequest={activeTab.narrativeThreadViewRequest}
-          />
-        )}
-        {activeTab?.type === 'arch-file' && activeTab.filePath && activeTab.projectKey && (
-          <ArchFileViewer
-            key={activeTab.id}
-            tabId={activeTab.id}
-            filePath={activeTab.filePath}
-            projectKey={activeTab.projectKey}
-            content={activeTab.content ?? ''}
-            savedContent={activeTab.savedContent ?? activeTab.content ?? ''}
-          />
-        )}
-        {activeTab?.type === 'version-history' && activeTab.projectKey === currentProject.path && (
-          <VersionHistory projectKey={activeTab.projectKey} />
-        )}
-        {activeTab?.type === 'review-report' && activeTab.projectKey === currentProject.path && activeTab.content && (
-          <ReviewReport
-            reportText={activeTab.content}
-            draftPath={activeTab.filePath}
-            chapterNumber={activeTab.chapterNumber}
-            chapterDir={activeTab.chapterDir}
-            reviewId={activeTab.reviewId}
-            projectKey={activeTab.projectKey}
-          />
-        )}
-        {/* diff 合并视图 — 统一使用弹出式 Dialog（与 DraftEditor 一致） */}
-        <Dialog
-          open={
-            activeTab?.type === 'diff'
-            && activeTab.projectKey === currentProject.path
-            && !!activeTab.originalContent
-            && !!activeTab.content
-          }
-          onOpenChange={(v) => {
-            if (!v && activeTab?.type === 'diff') {
-              useEditorStore.getState().closeTab(activeTab.id)
-            }
-          }}
-        >
-          <DialogContent
-            className="p-0"
-            style={{
-              width: '90vw',
-              maxWidth: '90vw',
-              height: '85vh',
-              maxHeight: '85vh',
-              overflow: 'hidden',
-            }}
-            onPointerDownOutside={(e) => e.preventDefault()}
-            onEscapeKeyDown={(e) => e.preventDefault()}
-          >
-            <DialogHeader className="px-4 py-0" style={{ height: 38, display: 'flex', alignItems: 'center' }}>
-              <DialogTitle className="flex items-center gap-2 text-[0.8rem]">
-                {text(`修稿合并 — ${activeTab?.name ?? '对比视图'}`, `Revision merge — ${activeTab?.name ?? 'Comparison'}`)}
-              </DialogTitle>
-            </DialogHeader>
-            <div className="flex-1 overflow-hidden" style={{ height: 'calc(85vh - 38px - 1px)' }}>
-              {activeTab?.type === 'diff'
-                && activeTab.projectKey === currentProject.path
-                && activeTab.originalContent
-                && activeTab.content && (
-                <ThreeWayMerge
-                  originalContent={activeTab.originalContent}
-                  modifiedContent={activeTab.content}
-                  onComplete={async (mergedText) => {
-                    const mergeTab = activeTab
-                    const projectSession = captureProjectSession(currentProject)
-                    if (!mergeTab || !projectSession || !isProjectSessionPath(projectSession, mergeTab.projectKey)) {
-                      toast.error(text('项目会话已失效，未合并修订内容', 'The project session is no longer active; the revision was not merged.'))
-                      return
-                    }
-
-                    let mergeCommitted = false
-                    try {
-                      const chapterDir = mergeTab.chapterDir
-                      const filePath = mergeTab.filePath
-                      const revPath = mergeTab.revisionPath
-                      const chapterNum = mergeTab.chapterNumber
-                      const expectedDraftContent = mergeTab.originalContent
-
-                      if (chapterDir && filePath && revPath && expectedDraftContent !== undefined) {
-                        const targetTab = useEditorStore.getState().tabs.find(tab => (
-                          tab.type === 'chapter'
-                          && tab.projectKey === mergeTab.projectKey
-                          && tab.filePath === filePath
-                        ))
-                        if (targetTab && (
-                          targetTab.dirty
-                          || targetTab.content !== expectedDraftContent
-                        )) {
-                          toast.warning(text(
-                            '打开对比后正文已变化，未提交修订；请保存后重新打开',
-                            'The draft changed after the comparison opened. The revision was not committed; save and reopen it.',
-                          ))
-                          return
-                        }
-                        const { useDraftStore } = await import('../../stores/draft-store')
-                        if (!isProjectSessionCurrent(projectSession)) return
-
-                        const result = await useDraftStore.getState().applyMergedRevision(
-                          chapterDir,
-                          chapterNum,
-                          filePath,
-                          revPath,
-                          mergedText,
-                          expectedDraftContent,
-                          projectSession.projectPath,
-                          projectSession,
-                        )
-                        if (!isProjectSessionCurrent(projectSession)) return
-
-                        if (result.success) {
-                          mergeCommitted = true
-                          toast.success(text('合并完成，草稿已更新', 'Merge complete; draft updated'))
-                        } else {
-                          toast.error(text(`合并失败：${result.error}`, `Merge failed: ${result.error}`))
-                        }
-                      }
-                    } catch (e) {
-                      if (!isProjectSessionCurrent(projectSession)) return
-                      toast.error(text(`合并出错：${e}`, `Merge error: ${e}`))
-                    } finally {
-                      if (mergeCommitted && isProjectSessionCurrent(projectSession)) {
-                        useEditorStore.getState().closeTab(mergeTab.id)
-                      }
-                    }
-                  }}
-                  onCancel={() => useEditorStore.getState().closeTab(activeTab.id)}
-                />
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
-
+        <EditorTabContent
+          route={route}
+          mergeView={mergeView}
+          onSaveRecovery={saveFlows.saveRecoveryCandidate}
+          onSavePhysical={saveFlows.savePhysicalChapter}
+          onCommitMerge={saveFlows.commitMergedRevision}
+          onDismissMerge={saveFlows.dismissRevisionMerge}
+          onCancelMerge={saveFlows.cancelRevisionMerge}
+        />
       </div>
 
-      {/* Tab 右键菜单 */}
-      {tabMenu && (
-        <ContextMenu
-          items={buildTabMenuItems(tabMenu.tabId)}
-          position={tabMenu.position}
-          onClose={() => setTabMenu(null)}
-        />
-      )}
+      {/* Tab 右键菜单与三个点菜单（已打开的编辑器列表 + Tab 操作） */}
+      <EditorMenus
+        tabs={tabs}
+        activeTabId={activeTabId}
+        tabMenu={menus.tabMenu}
+        moreMenuOpen={menus.moreMenuOpen}
+        moreMenuPosition={menus.moreMenuPosition}
+        onCloseTabMenu={menus.closeTabMenu}
+        onCloseMoreMenu={menus.closeMoreMenu}
+        onIntent={menus.handleMenuIntent}
+      />
 
-      {/* 三个点菜单（已打开的编辑器列表 + Tab 操作） */}
-      {moreMenuOpen && moreMenuPosition && (
-        <ContextMenu
-          items={buildMoreMenuItems()}
-          position={moreMenuPosition}
-          onClose={closeMoreMenu}
-        />
-      )}
-
-      {/* 关闭未保存 Tab 确认弹窗 */}
-      <Dialog
-        open={closeConfirm !== null}
-        onOpenChange={v => !v && setCloseConfirm(null)}
-      >
-        <DialogContent className="max-w-[380px]">
-          <DialogHeader>
-            <DialogTitle>{text('关闭未保存的文件', 'Close unsaved file')}</DialogTitle>
-            <DialogDescription>
-              {text(`「${tabs.find(t => t.id === closeConfirm)?.name ?? '该文件'}」有未保存的修改。是否放弃修改并关闭？`, `“${tabs.find(t => t.id === closeConfirm)?.name ?? 'This file'}” has unsaved changes. Discard them and close?`)}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setCloseConfirm(null)}>
-              {text('取消', 'Cancel')}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                const projectSession = captureProjectSession(currentProject)
-                if (closeConfirm && projectSession && isProjectSessionCurrent(projectSession)) {
-                  discardAndCloseEditorTab(closeConfirm, projectSession)
-                }
-                setCloseConfirm(null)
-              }}
-            >
-              {text('放弃修改', 'Discard changes')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 批量关闭未保存 Tab 确认弹窗 */}
-      <Dialog
-        open={batchCloseConfirm !== null}
-        onOpenChange={v => !v && setBatchCloseConfirm(null)}
-      >
-        <DialogContent className="max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle>{text('关闭多个文件', 'Close multiple files')}</DialogTitle>
-            <DialogDescription>
-              {batchCloseConfirmDescription(batchCloseConfirm, tabs, text)}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setBatchCloseConfirm(null)}>
-              {text('取消', 'Cancel')}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                const projectSession = captureProjectSession(currentProject)
-                if (batchCloseConfirm && projectSession && isProjectSessionCurrent(projectSession)) {
-                  batchCloseConfirm.forEach(id => discardAndCloseEditorTab(id, projectSession))
-                }
-                setBatchCloseConfirm(null)
-              }}
-            >
-              {text('放弃修改并关闭', 'Discard and close')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* 关闭未保存 Tab 的单个/批量确认弹窗 */}
+      <EditorCloseConfirmDialogs
+        tabs={tabs}
+        closeConfirm={close.closeConfirm}
+        batchCloseConfirm={close.batchCloseConfirm}
+        onDismissCloseConfirm={close.dismissCloseConfirm}
+        onDismissBatchClose={close.dismissBatchClose}
+        onConfirmDiscardClose={close.confirmDiscardClose}
+        onConfirmDiscardBatch={close.confirmDiscardBatch}
+      />
     </div>
   )
 }

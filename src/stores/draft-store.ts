@@ -16,7 +16,8 @@ import {
   readActiveProject,
   readActiveProjectSession,
 } from '../services/active-project'
-import { freezeOpenDraftTab, settleFrozenDraftMerge } from './editor-tab-snapshot'
+import { freezeOpenDraftTabFromTabs } from '../shared/editor-tab-snapshot'
+import { useEditorStore } from './editor-store'
 import { requireIpcSuccess } from '../services/ipc-result'
 import { countDraftUnits } from '../shared/draft-units'
 import { dbDraftGetFullWithSession, dbDraftListAllWithSession, dbDraftListWithSession, dbRevisionGetFullWithSession, dbRevisionListWithSession, dbRevisionMergeWithSession } from '../services/clients/draft-client'
@@ -251,7 +252,8 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
       }
       // 必须在第一次 await 前冻结标签；否则动态导入/身份解析期间的新输入
       // 会被误当成提交基准，并在完成回执到达时被覆盖。
-      const frozenTab = freezeOpenDraftTab(
+      const frozenTab = freezeOpenDraftTabFromTabs(
+        useEditorStore.getState().tabs,
         expectedProjectPath,
         filePath,
         expectedDraftContent,
@@ -313,7 +315,9 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
       )
       if (!isDraftProjectSessionCurrent(projectSession)) return staleProjectError()
 
-      if (frozenTab) settleFrozenDraftMerge(frozenTab, mergedText)
+      if (frozenTab) {
+        useEditorStore.getState().settleMergedRevision(frozenTab.tabId, frozenTab.snapshot, mergedText)
+      }
 
       if (chapterNumber !== undefined) {
         await get().loadChapterDrafts(chapterNumber, expectedProjectPath, projectSession)

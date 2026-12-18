@@ -5,10 +5,6 @@ import { useProjectStore } from '../../../../src/stores/project-store'
 import { useWorkflowStore } from '../../../../src/stores/workflow-store'
 import type { CharacterRosterEntry, CharacterRosterSnapshot } from '../../../../src/shared/character-roster'
 import { migrateLegacyCharacterRoster } from '../../../../src/application/editor/character-roster-migration'
-import { createRendererGenerationRuntimeEnvironment } from '../../../../src/application/generation/renderer-environment'
-import { registerGenerationRuntimeEnvironmentProvider } from '../../../../src/services/ports/generation-runtime-environment-port'
-
-registerGenerationRuntimeEnvironmentProvider(createRendererGenerationRuntimeEnvironment)
 
 const projectPath = 'C:\\novels\\legacy-roster'
 

@@ -1,21 +1,11 @@
 import type { AgentEditorSnapshot } from '../../shared/agent-events'
+import { getRendererServices } from './renderer-services'
+
+export type { AgentEditorSnapshotProvider } from './renderer-services'
 
 /**
- * 应用层向 agent-store 提供编辑器快照的端口。
- * store 只依赖该端口；真实实现由 application/agent/editor-snapshot.ts 在组合根注册。
+ * agent-store 读取编辑器快照的端口；真实实现由组合根安装，未安装时直接抛错。
  */
-export type AgentEditorSnapshotProvider = (options?: { commitSurface?: boolean }) => AgentEditorSnapshot
-
-let provider: AgentEditorSnapshotProvider | null = null
-
-export function registerAgentEditorSnapshotProvider(next: AgentEditorSnapshotProvider): () => void {
-  provider = next
-  return () => {
-    if (provider === next) provider = null
-  }
-}
-
 export function captureAgentEditorSnapshot(options?: { commitSurface?: boolean }): AgentEditorSnapshot {
-  if (!provider) throw new Error('Agent editor snapshot provider has not been registered.')
-  return provider(options)
+  return getRendererServices().agentEditorSnapshotProvider(options)
 }

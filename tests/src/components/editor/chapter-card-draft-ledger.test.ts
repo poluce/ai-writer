@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 
 import { normalizeSourceEol } from '../../../source-contract'
@@ -41,10 +41,15 @@ function deferred<T>() {
 }
 
 function chapterCardSurface(): string {
+  const splitModules = readdirSync('src/components/editor/chapter-card')
+    .filter(name => /\.(ts|tsx)$/.test(name))
+    .sort()
+    .map(name => `src/components/editor/chapter-card/${name}`)
   return [
     'src/components/editor/ChapterCardEditor.tsx',
     'src/components/editor/ChapterCardForm.tsx',
     'src/components/editor/chapter-card-shared.ts',
+    ...splitModules,
   ].map(file => normalizeSourceEol(readFileSync(file, 'utf8'))).join('\n')
 }
 
@@ -311,9 +316,11 @@ describe('chapter-card draft ledger', () => {
   })
 
   it('only exposes writing actions for an actual next blueprint instead of rendering a no-op button', () => {
-    const source = normalizeSourceEol(
-      readFileSync('src/components/editor/ChapterCardEditor.tsx', 'utf8'),
-    )
+    const source = normalizeSourceEol([
+      'src/components/editor/ChapterCardEditor.tsx',
+      'src/components/editor/chapter-card/ChapterCardHeader.tsx',
+      'src/components/editor/chapter-card/ChapterCardLedgerStream.tsx',
+    ].map(file => readFileSync(file, 'utf8')).join('\n'))
 
     expect(source).toContain(
       'const nextWritableBlueprint = nextWriteChapter === null\n    ? null\n    : visibleBlueprints.find(blueprint => blueprint.chapterNumber === nextWriteChapter)',
@@ -327,9 +334,15 @@ describe('chapter-card draft ledger', () => {
 
   it('offers a confirmed recovery path when legacy imported text creates a writing gap', () => {
     const source = chapterCardSurface()
-    const handlerStart = source.indexOf('async function handleClearLegacyImportedText(): Promise<void> {')
-    const handlerEnd = source.indexOf('\n  if (loading)', handlerStart)
-    const recoveryHandler = source.slice(handlerStart, handlerEnd)
+    const recoverySource = normalizeSourceEol(
+      readFileSync('src/components/editor/chapter-card/use-chapter-card-legacy-recovery.ts', 'utf8'),
+    )
+    const handlerStart = recoverySource.indexOf('async function handleClearLegacyImportedText(): Promise<void> {')
+    const handlerEnd = recoverySource.indexOf('\n  return {', handlerStart)
+    const recoveryHandler = recoverySource.slice(handlerStart, handlerEnd)
+
+    expect(handlerStart).toBeGreaterThanOrEqual(0)
+    expect(handlerEnd).toBeGreaterThan(handlerStart)
 
     expect(source).toContain(
       'const canRecoverLegacyImportedText = projectDataReady\n    && legacyImportedTextRecoveryChapter !== null',

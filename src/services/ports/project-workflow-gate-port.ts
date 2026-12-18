@@ -1,36 +1,26 @@
+import { getRendererServices } from './renderer-services'
+
+export type {
+  ProjectLifecycleOperation,
+  ProjectWorkflowGate,
+} from './renderer-services'
+
 /**
- * project-store 在创建/打开/关闭项目前调用应用层工作流门禁的端口。
+ * project-store 的项目生命周期门禁适配器。
+ * 真实工作流取消/确认由组合根安装的 RendererServices 提供；缺失时 fail-fast。
  */
-export type ProjectLifecycleOperation = 'create' | 'open' | 'close'
-
-export interface ProjectWorkflowGate {
-  confirmAndCancelProjectWorkflows(
-    projectPath: string,
-    operation: ProjectLifecycleOperation,
-    shouldContinue?: () => boolean,
-  ): Promise<boolean>
-  cancelProjectWorkflowsAndWait(projectPath: string): Promise<void>
-}
-
-let gate: ProjectWorkflowGate | null = null
-
-export function registerProjectWorkflowGate(next: ProjectWorkflowGate): () => void {
-  gate = next
-  return () => {
-    if (gate === next) gate = null
-  }
-}
-
 export async function confirmAndCancelProjectWorkflows(
   projectPath: string,
-  operation: ProjectLifecycleOperation,
+  operation: 'create' | 'open' | 'close',
   shouldContinue: () => boolean = () => true,
 ): Promise<boolean> {
-  if (!gate) return true
-  return gate.confirmAndCancelProjectWorkflows(projectPath, operation, shouldContinue)
+  return getRendererServices().projectWorkflowGate.confirmAndCancelProjectWorkflows(
+    projectPath,
+    operation,
+    shouldContinue,
+  )
 }
 
 export async function cancelProjectWorkflowsAndWait(projectPath: string): Promise<void> {
-  if (!gate) return
-  await gate.cancelProjectWorkflowsAndWait(projectPath)
+  await getRendererServices().projectWorkflowGate.cancelProjectWorkflowsAndWait(projectPath)
 }

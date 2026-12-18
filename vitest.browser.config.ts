@@ -18,7 +18,7 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.browser.tsx'],
-    setupFiles: ['tests/setup-locale.ts'],
+    setupFiles: ['tests/setup-locale.ts', 'tests/setup-renderer-services.ts'],
     browser: {
       enabled: true,
       // 63315 is frequently reserved by Windows/HNS. Keep this overridable

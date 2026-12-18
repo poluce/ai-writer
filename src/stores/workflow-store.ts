@@ -12,7 +12,7 @@ import {
   sameProjectSessionContext,
 } from '../shared/project-session-context'
 import { readActiveProject, readActiveProjectSession } from '../services/active-project'
-import { useLocaleStore } from './locale-store'
+import { readActiveLocale } from '../shared/active-locale'
 import { notifyWorkflowRunStarted } from '../services/workflows/workflow-ui-port'
 import {
   normalizeWorkflowResourceKeys,
@@ -245,7 +245,7 @@ export const useWorkflowStore = create<WorkflowState>()((set, get) => ({
     const resourceKeys = normalizeWorkflowResourceKeys(definition.resourceKeys)
     const readResourceKeys = normalizeWorkflowResourceKeys(definition.readResourceKeys)
     const writingLanguage = resolveWritingLanguage(currentProject?.novelConfig.writingLanguage)
-    const uiLocale = definition.uiLocale ?? useLocaleStore.getState().locale
+    const uiLocale = definition.uiLocale ?? readActiveLocale()
 
     // Runtime callers can still deserialize a legacy definition that predates
     // the required TypeScript field. Reject it before adding an active run or
@@ -813,7 +813,7 @@ export const useWorkflowStore = create<WorkflowState>()((set, get) => ({
     }
   },
 
-  addLog: (level, message, locale = useLocaleStore.getState().locale) => {
+  addLog: (level, message, locale = readActiveLocale()) => {
     const entry = { time: new Date().toLocaleTimeString(locale), level, message }
     set((s) => ({
       globalLogs: [...s.globalLogs, entry].slice(-500), // 保留最近 500 条

@@ -1,0 +1,85 @@
+import type { NovelConfig } from '../../../shared/ipc-channels'
+import { useI18n } from '../../i18n/use-i18n'
+import { DISCIPLINE_SECTION_ID, NOVEL_CONFIG_FIELD_IDS } from './novel-config-content'
+import { hasFieldContent } from './novel-config-model'
+
+function NavItem({
+  active,
+  filled,
+  label,
+  onClick,
+}: {
+  active: boolean
+  filled: boolean
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className={`novel-settings-nav-item${active ? ' active' : ''}`}
+      onClick={onClick}
+    >
+      <span className={`novel-settings-nav-dot${filled ? ' done' : ' pending'}`} aria-hidden="true" />
+      {label}
+    </button>
+  )
+}
+
+export interface NovelConfigNavigationProps {
+  config: NovelConfig
+  goldenFingerEnabled: boolean
+  activeSection: string
+  onNavigate: (id: string) => void
+}
+
+/** 文档左侧的本页目录：点击平滑滚动到对应锚点。 */
+export function NovelConfigNavigation({
+  config,
+  goldenFingerEnabled,
+  activeSection,
+  onNavigate,
+}: NovelConfigNavigationProps) {
+  const { text } = useI18n()
+  const disciplineFilled = hasFieldContent(config.globalGuidance)
+    && hasFieldContent(config.writingStyle)
+    && hasFieldContent(config.referenceWorks)
+
+  return (
+    <nav className="novel-settings-nav" aria-label={text('本页目录', 'On this page')}>
+      <div className="novel-settings-nav-label">{text('本页', 'On this page')}</div>
+      <NavItem
+        active={activeSection === NOVEL_CONFIG_FIELD_IDS.coreOutline}
+        filled={hasFieldContent(config.coreOutline)}
+        label={text('核心大纲', 'Core outline')}
+        onClick={() => onNavigate(NOVEL_CONFIG_FIELD_IDS.coreOutline)}
+      />
+      <NavItem
+        active={activeSection === NOVEL_CONFIG_FIELD_IDS.worldSetting}
+        filled={hasFieldContent(config.worldSetting)}
+        label={text('世界观与规则', 'World & rules')}
+        onClick={() => onNavigate(NOVEL_CONFIG_FIELD_IDS.worldSetting)}
+      />
+      {goldenFingerEnabled && (
+        <NavItem
+          active={activeSection === NOVEL_CONFIG_FIELD_IDS.goldenFinger}
+          filled={hasFieldContent(config.goldenFinger)}
+          label={text('金手指', 'Core hook')}
+          onClick={() => onNavigate(NOVEL_CONFIG_FIELD_IDS.goldenFinger)}
+        />
+      )}
+      <NavItem
+        active={activeSection === NOVEL_CONFIG_FIELD_IDS.protagonistProfile}
+        filled={hasFieldContent(config.protagonistProfile)}
+        label={text('主角人设', 'Protagonist')}
+        onClick={() => onNavigate(NOVEL_CONFIG_FIELD_IDS.protagonistProfile)}
+      />
+      <NavItem
+        active={activeSection === DISCIPLINE_SECTION_ID}
+        filled={disciplineFilled}
+        label={text('写作纪律', 'Writing discipline')}
+        onClick={() => onNavigate(DISCIPLINE_SECTION_ID)}
+      />
+    </nav>
+  )
+}

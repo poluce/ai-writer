@@ -1,50 +1,24 @@
-import { randomUUID } from 'node:crypto'
-import fsp from 'node:fs/promises'
 import path from 'node:path'
 
-import type { EntryRecord } from '@earendil-works/pi-durable'
-
-import { DIR_VELA_INTERNAL } from '../../src/shared/project-paths'
+import type { PersistedAgentConversation } from '../../src/shared/agent-conversation-archive'
 import { logFailure } from '../../src/shared/fail-log'
-import { MODELS_CONFIG_PATH, readJsonFile } from '../utils/config-utils'
-import { isAssistantThinkingLevel, type AssistantThinkingLevel } from '../../src/shared/agent-runtime'
-import { normalizeModelProfiles } from '../../src/shared/model-profile'
-import type {
-  AssistantType,
-  PersistedAgentConversation,
-  PersistedAgentMessage,
-} from '../../src/shared/agent-conversation-archive'
-import { assistantTypeFromConversationId, isAssistantType } from '../../src/shared/agent-conversation-archive'
-import { extractAuthorMessageText } from '../../src/services/agent/l1-context'
-import {
-  AGENT_LANE_NAME,
-  PiSession,
-  VELA_SESSION_CONFIG,
-  laneConfig,
-  listPiSessionFiles,
-  readPiSessionFileHeader,
-  type PiSessionEntry,
-  type PiSessionFileHeader,
-} from './agent-session-store'
+import { DIR_VELA_INTERNAL } from '../../src/shared/project-paths'
 import {
   DURABLE_INDEX_FILE,
-  DURABLE_INDEX_VERSION,
   DURABLE_SESSIONS_DIR,
   DurableConversationSession,
-  chooseDurableStorageDirName,
-  initializeDurableConversationStorage,
-  readDurableConversationEntries,
-  resolveDurableStorageDir,
   type DurableConversationRecord,
   type DurableConversationSessionHost,
-  type DurableConversationValues,
 } from './durable-conversation-store'
 import {
-  durableEntriesToLegacyEntries,
-  legacyEntriesToDurablePlans,
-  legacyModelHintFromConfig,
-  type DurableMessagePlan,
-} from './durable-entry-mapping'
+  compareConversationsNewestFirst,
+  hydrateConversationRecord,
+} from './agent-conversation/conversation-hydration'
+import { DurableConversationStorage } from './agent-conversation/conversation-storage'
+import { ConversationIndexRepository } from './agent-conversation/durable-conversation-index'
+import { buildLegacyMigrationInput, readLegacySessionData } from './agent-conversation/legacy-migration'
+import { LegacySessionScanner, type LegacyFileCandidate } from './agent-conversation/legacy-session-sources'
+import { SerialTaskQueue } from './agent-conversation/serial-task-queue'
 
 export {
   AGENT_LANE_NAME,
@@ -83,6 +57,8 @@ export type {
 } from './durable-conversation-store'
 export { durableEntriesToLegacyEntries, durableEntryToLegacyEntry, legacyEntriesToDurablePlans } from './durable-entry-mapping'
 export type { DurableMessagePlan, LegacyModelHint } from './durable-entry-mapping'
+export { foldEntriesToMessages } from './agent-conversation/entry-folding'
+export type { DurableConversationIndexFile } from './agent-conversation/index-schema'
 
 /** 旧会话文件所在的一级目录名（项目内 `.vela` 下）。 */
 export const SESSIONS_DIR = 'agent-sessions'
@@ -94,318 +70,6 @@ export interface AgentConversationStoreRoot {
   cwd: string
 }
 
-interface LegacyFileCandidate {
-  filePath: string
-  header: PiSessionFileHeader
-}
-
-/** 侧车索引文件（`<durableRoot>/index.json`）的磁盘形状。 */
-export interface DurableConversationIndexFile {
-  version: typeof DURABLE_INDEX_VERSION
-  conversations: Record<string, DurableConversationRecord>
-}
-
-interface RecordCreationMetadata {
-  createdAt: number
-  modifiedAt: number
-  cwd?: string
-  name?: string
-  values?: DurableConversationValues
-  legacySources?: string[]
-}
-
-interface ResolvedConversationConfig {
-  modelId: string | null
-  thinkingLevel: AssistantThinkingLevel | null
-  assistantType?: AssistantType
-}
-
-/**
- * 将底层原始 Entry 事件列表折叠转换为符合前端展示的气泡消息结构。
- * 严格保持时间升序（最早消息在前，最新消息在后）。
- */
-export function foldEntriesToMessages(entries: readonly PiSessionEntry[]): PersistedAgentMessage[] {
-  // 必须严格按序列号/时间戳升序排序，杜绝底层倒序扫描带来的错位
-  const sortedEntries = [...entries].sort((a, b) => {
-    if (typeof a.seq === 'number' && typeof b.seq === 'number' && a.seq !== b.seq) {
-      return a.seq - b.seq
-    }
-    return (a.timestamp || 0) - (b.timestamp || 0)
-  })
-
-  const foldedMessages: PersistedAgentMessage[] = []
-  let currentAssistant: PersistedAgentMessage | null = null
-  const toolResultsById = new Map<string, { text: string; isError?: boolean; details?: unknown }>()
-
-  // 1. 收集所有 toolResult / tool 回执
-  for (const it of sortedEntries) {
-    if (it.type !== 'message') continue
-    const m = it.message as unknown as Record<string, unknown>
-    if (m.role === 'toolResult' || m.role === 'tool') {
-      const toolCallId = String(m.toolCallId ?? '')
-      let resultText = ''
-      const content = m.content
-      if (Array.isArray(content)) {
-        for (const p of content) {
-          if (p && typeof p === 'object' && 'text' in p && typeof p.text === 'string') {
-            resultText += p.text
-          }
-        }
-      } else if (typeof content === 'string') {
-        resultText = content
-      }
-      toolResultsById.set(toolCallId, {
-        text: resultText,
-        isError: Boolean(m.isError),
-        details: m.details,
-      })
-    }
-  }
-
-  // 2. 遍历消息条目还原 user 与 assistant
-  for (const it of sortedEntries) {
-    if (it.type !== 'message') continue
-    const m = it.message as unknown as Record<string, unknown>
-    const role = m.role
-    const ts = it.timestamp || (typeof m.timestamp === 'number' ? m.timestamp : Date.now())
-    const eid = it.id
-
-    if (role === 'user') {
-      currentAssistant = null
-      let userText = ''
-      const content = m.content
-      if (Array.isArray(content)) {
-        for (const p of content) {
-          if (p && typeof p === 'object' && 'text' in p && typeof p.text === 'string') {
-            userText += p.text
-          }
-        }
-      } else if (typeof content === 'string') {
-        userText = content
-      }
-      // 存档里是带 <system_context> 的完整消息；聊天记录只展示作者原文。
-      foldedMessages.push({
-        id: eid,
-        role: 'user',
-        content: extractAuthorMessageText(userText),
-        createdAt: ts,
-      })
-    } else if (role === 'assistant') {
-      let assistantText = ''
-      const toolCalls: Record<string, unknown>[] = []
-      const content = m.content
-      if (Array.isArray(content)) {
-        for (const p of content) {
-          if (!p || typeof p !== 'object') continue
-          const part = p as Record<string, unknown>
-          if (part.type === 'text' && typeof part.text === 'string') {
-            assistantText += part.text
-          } else if (part.type === 'toolCall') {
-            const tcid = String(part.id ?? '')
-            const tname = String(part.name ?? '')
-            const targs = part.arguments as Record<string, unknown>
-            const res = toolResultsById.get(tcid)
-            toolCalls.push({
-              id: tcid,
-              toolName: tname,
-              arguments: targs ?? {},
-              status: res?.isError ? 'failed' : 'completed',
-              result: res?.text,
-              details: res?.details,
-              error: res?.isError ? res.text : undefined,
-              source: tname.startsWith('mcp__') ? 'mcp' : 'builtin',
-            })
-          }
-        }
-      } else if (typeof content === 'string') {
-        assistantText = content
-      }
-
-      // 如果上一条也是同一个回合的 assistant 消息，合并文本与工具调用
-      if (currentAssistant && foldedMessages.length > 0 && foldedMessages[foldedMessages.length - 1] === currentAssistant) {
-        if (assistantText) {
-          currentAssistant.content = currentAssistant.content
-            ? `${currentAssistant.content}\n\n${assistantText}`
-            : assistantText
-        }
-        if (toolCalls.length > 0) {
-          const prevCalls = (currentAssistant.toolCalls as Record<string, unknown>[]) || []
-          currentAssistant.toolCalls = [...prevCalls, ...toolCalls]
-        }
-      } else {
-        currentAssistant = {
-          id: eid,
-          role: 'assistant',
-          content: assistantText,
-          createdAt: ts,
-          ...(toolCalls.length > 0 ? { toolCalls } : {}),
-        }
-        foldedMessages.push(currentAssistant)
-      }
-    }
-  }
-
-  // 折叠顺序即初始排序（seq 优先，其次时间戳）：durable 条目的提交顺序是权威顺序，
-  // 消息自带的 timestamp 可能因提供方时钟/测试桩略早于实际落盘时刻，不能再按 createdAt 重排。
-  return foldedMessages
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
-}
-
-function errorCode(error: unknown): string | undefined {
-  return isRecord(error) && typeof error.code === 'string' ? error.code : undefined
-}
-
-async function pathExists(target: string): Promise<boolean> {
-  try {
-    await fsp.stat(target)
-    return true
-  } catch {
-    return false
-  }
-}
-
-function parseIndexValues(value: unknown): DurableConversationValues | undefined {
-  if (!isRecord(value)) return undefined
-  const namespaces: Array<[string, Record<string, unknown>]> = []
-  for (const [namespace, rawBucket] of Object.entries(value)) {
-    if (!isRecord(rawBucket)) continue
-    const bucket: Record<string, unknown> = {}
-    for (const [key, bucketValue] of Object.entries(rawBucket)) {
-      Object.defineProperty(bucket, key, {
-        value: bucketValue,
-        enumerable: true,
-        configurable: true,
-        writable: true,
-      })
-    }
-    namespaces.push([namespace, bucket])
-  }
-  return namespaces.length > 0 ? (Object.fromEntries(namespaces) as DurableConversationValues) : undefined
-}
-
-function parseIndexRecord(value: unknown, durableRoot: string): DurableConversationRecord | undefined {
-  if (!isRecord(value)) return undefined
-  const id = typeof value.id === 'string' && value.id ? value.id : undefined
-  const storageDir = typeof value.storageDir === 'string' && value.storageDir ? value.storageDir : undefined
-  if (!id || !storageDir) return undefined
-  if (!resolveDurableStorageDir(durableRoot, storageDir)) return undefined
-  const createdAt = finiteNumber(value.createdAt)
-  if (createdAt === undefined) return undefined
-  const modifiedAt = Math.max(createdAt, finiteNumber(value.modifiedAt) ?? createdAt)
-  const record: DurableConversationRecord = { id, storageDir, createdAt, modifiedAt }
-  if (typeof value.cwd === 'string' && value.cwd) record.cwd = value.cwd
-  if (typeof value.name === 'string') record.name = value.name
-  const values = parseIndexValues(value.values)
-  if (values) record.values = values
-  if (Array.isArray(value.legacySources)) {
-    const sources = value.legacySources.filter((source): source is string => typeof source === 'string' && source.length > 0)
-    if (sources.length > 0) record.legacySources = sources
-  }
-  return record
-}
-
-function parseIndexFile(raw: unknown, durableRoot: string): Map<string, DurableConversationRecord> {
-  if (!isRecord(raw) || raw.version !== DURABLE_INDEX_VERSION) {
-    throw new Error('Unsupported durable conversation index version')
-  }
-  const conversations = raw.conversations
-  const list: unknown[] = Array.isArray(conversations)
-    ? conversations
-    : isRecord(conversations)
-      ? Object.values(conversations)
-      : []
-  if (!Array.isArray(conversations) && !isRecord(conversations)) {
-    throw new Error('Invalid durable conversation index')
-  }
-  const records = new Map<string, DurableConversationRecord>()
-  for (const item of list) {
-    const record = parseIndexRecord(item, durableRoot)
-    if (record) records.set(record.id, record)
-  }
-  return records
-}
-
-/** 只输出索引规范里的字段，并保持字段顺序稳定。 */
-function serializeIndexRecord(record: DurableConversationRecord): DurableConversationRecord {
-  return {
-    id: record.id,
-    storageDir: record.storageDir,
-    createdAt: record.createdAt,
-    modifiedAt: record.modifiedAt,
-    ...(record.cwd !== undefined ? { cwd: record.cwd } : {}),
-    ...(record.name !== undefined ? { name: record.name } : {}),
-    ...(record.values !== undefined && Object.keys(record.values).length > 0 ? { values: record.values } : {}),
-    ...(record.legacySources !== undefined && record.legacySources.length > 0 ? { legacySources: record.legacySources } : {}),
-  }
-}
-
-/**
- * 从侧车 `values` 解析会话配置：优先 `vela/session-config`（权威快照），
- * 缺 modelId/thinkingLevel 时回退旧 `pi.lane.config/main`，并按旧逻辑用
- * `normalizeModelProfiles` 把 provider 的 modelName 映射回 Vela 的 ModelProfile.id。
- */
-function resolveConversationConfig(values: DurableConversationValues | undefined): ResolvedConversationConfig {
-  let modelId: string | null = null
-  let thinkingLevel: AssistantThinkingLevel | null = null
-  let storedAssistantType: AssistantType | undefined
-  try {
-    const velaBucket = values && Object.prototype.hasOwnProperty.call(values, 'vela') ? values.vela : undefined
-    const velaVal = velaBucket && Object.prototype.hasOwnProperty.call(velaBucket, 'session-config')
-      ? velaBucket['session-config']
-      : undefined
-    if (isRecord(velaVal)) {
-      if (typeof velaVal.modelId === 'string' && velaVal.modelId) modelId = velaVal.modelId
-      if (typeof velaVal.thinkingLevel === 'string' && isAssistantThinkingLevel(velaVal.thinkingLevel)) {
-        thinkingLevel = velaVal.thinkingLevel
-      }
-      if (isAssistantType(velaVal.assistantType)) storedAssistantType = velaVal.assistantType
-    }
-
-    if (!modelId || !thinkingLevel) {
-      const laneBucket = values && Object.prototype.hasOwnProperty.call(values, 'pi.lane.config')
-        ? values['pi.lane.config']
-        : undefined
-      const laneVal = laneBucket && Object.prototype.hasOwnProperty.call(laneBucket, AGENT_LANE_NAME)
-        ? laneBucket[AGENT_LANE_NAME]
-        : undefined
-      if (isRecord(laneVal)) {
-        if (typeof laneVal.thinkingLevel === 'string' && isAssistantThinkingLevel(laneVal.thinkingLevel)) {
-          if (!thinkingLevel) thinkingLevel = laneVal.thinkingLevel
-        }
-        const laneModel = isRecord(laneVal.model) ? laneVal.model : undefined
-        if (!modelId && laneModel && typeof laneModel.modelId === 'string' && laneModel.modelId) {
-          const rawModelId = laneModel.modelId
-          const provider = typeof laneModel.provider === 'string' ? laneModel.provider : undefined
-          let models: ReturnType<typeof normalizeModelProfiles> = []
-          try {
-            models = normalizeModelProfiles(readJsonFile<unknown[]>(MODELS_CONFIG_PATH, []))
-          } catch {
-            models = []
-          }
-          const matched = models.find(m => m.id === rawModelId)
-            ?? models.find(m => m.modelName === rawModelId && (!provider || m.provider === provider))
-            ?? models.find(m => m.modelName === rawModelId)
-          modelId = matched ? matched.id : rawModelId
-        }
-      }
-    }
-  } catch {
-    // 配置缺失或损坏时保持默认值；不影响会话本身展示。
-  }
-  return {
-    modelId,
-    thinkingLevel,
-    ...(storedAssistantType !== undefined ? { assistantType: storedAssistantType } : {}),
-  }
-}
-
 /**
  * 助手会话仓储服务（单一真实数据源）：跟着打开的项目走。
  *
@@ -414,18 +78,23 @@ function resolveConversationConfig(values: DurableConversationValues | undefined
  * 迁移来源）在 `<project>/.vela/agent-durable/index.json`。旧 v4 会话仍在
  * `<project>/.vela/agent-sessions/`，首次被列出/打开时自动导入 durable 存储；
  * 旧文件只读不改，迁移完成后记录在 `legacySources`，不会重复导入。
+ *
+ * 这个类是公开门面，只负责生命周期编排（打开/关闭/列出/重命名/删除/迁移时机与并发去重）；
+ * 索引读写与锁在 `agent-conversation/durable-conversation-index.ts`，旧文件发现/清理在
+ * `legacy-session-sources.ts`，旧格式到 durable 的规范化在 `legacy-migration.ts`，
+ * 消息折叠与展示水合在 `entry-folding.ts` / `conversation-hydration.ts`。
+ * durable 存储目录的创建/补建/删除与回滚在 `conversation-storage.ts`。
  */
 export class AgentConversationStore {
-  private readonly sessionsRoot: string
-  private readonly durableRoot: string
-  private readonly indexFile: string
   private readonly cwd: string
+  private readonly durableRoot: string
+  private readonly index: ConversationIndexRepository
+  private readonly storage: DurableConversationStorage
+  private readonly legacyScanner: LegacySessionScanner
+  private readonly mutations = new SerialTaskQueue()
   private readonly opened = new Map<string, DurableConversationSession>()
   private readonly pendingOpens = new Map<string, Promise<DurableConversationSession | null>>()
   private readonly pendingMigrations = new Map<string, Promise<void>>()
-  private records: Map<string, DurableConversationRecord> | null = null
-  private indexChain: Promise<void> = Promise.resolve()
-  private mutationChain: Promise<void> = Promise.resolve()
   private closed = false
 
   /** 助手会话存档落在当前项目内，跟随书一起备份/删除。 */
@@ -438,10 +107,16 @@ export class AgentConversationStore {
 
   constructor(root: AgentConversationStoreRoot) {
     this.cwd = root.cwd
-    this.sessionsRoot = path.resolve(root.sessionsRoot)
+    const sessionsRoot = path.resolve(root.sessionsRoot)
     // durable 根是旧 sessionsRoot 的兄弟目录：`.vela/agent-sessions` -> `.vela/agent-durable`。
-    this.durableRoot = path.join(path.dirname(this.sessionsRoot), DURABLE_SESSIONS_DIR)
-    this.indexFile = path.join(this.durableRoot, DURABLE_INDEX_FILE)
+    this.durableRoot = path.join(path.dirname(sessionsRoot), DURABLE_SESSIONS_DIR)
+    this.index = new ConversationIndexRepository({
+      durableRoot: this.durableRoot,
+      indexFile: path.join(this.durableRoot, DURABLE_INDEX_FILE),
+      isClosed: () => this.closed,
+    })
+    this.storage = new DurableConversationStorage(this.durableRoot, this.index)
+    this.legacyScanner = new LegacySessionScanner(sessionsRoot)
   }
 
   /**
@@ -499,49 +174,22 @@ export class AgentConversationStore {
     }
     if (this.closed) return
     try {
-      await this.enqueueMutation(async () => {
+      await this.mutations.run(async () => {
         if (this.closed) return
-        const record = await this.readRecord(conversationId)
-        const currentLegacy = await this.scanLegacyCandidatesFor(conversationId)
+        const record = await this.index.read(conversationId)
+        const currentLegacy = await this.legacyScanner.scanCandidatesFor(conversationId)
         const legacyPaths = new Set<string>()
         for (const source of record?.legacySources ?? []) legacyPaths.add(path.resolve(source))
         for (const candidate of currentLegacy) legacyPaths.add(candidate.filePath)
 
         // 1. 先删旧文件：即使随后索引写盘失败，下一次 list 也不会把已删除的旧会话重新导入。
-        for (const legacyPath of legacyPaths) {
-          if (!this.isRemovableLegacySource(legacyPath)) {
-            logFailure('Agent', 'refusing to delete legacy source outside the sessions root', undefined, {
-              conversationId,
-              legacyPath,
-            })
-            continue
-          }
-          try {
-            await fsp.rm(legacyPath, { force: true })
-          } catch (error) {
-            logFailure('Agent', 'failed to remove legacy conversation source', error, { conversationId, legacyPath })
-          }
-        }
+        await this.legacyScanner.removeSources(legacyPaths, conversationId)
 
         // 2. 从侧车索引移除记录（原子写盘）。
         if (record) {
-          await this.withIndexLock(async () => {
-            await this.refreshIndexLocked()
-            const current = this.records?.get(conversationId)
-            if (!current) return
-            const next = new Map(this.records ?? [])
-            next.delete(conversationId)
-            await this.persistIndexLocked(next)
-          })
+          await this.index.removeIfPresent(conversationId)
           // 3. 删除 durable 存储目录。
-          const storageDir = resolveDurableStorageDir(this.durableRoot, record.storageDir)
-          if (storageDir) {
-            try {
-              await fsp.rm(storageDir, { recursive: true, force: true })
-            } catch (error) {
-              logFailure('Agent', 'failed to remove durable conversation storage', error, { conversationId, storageDir })
-            }
-          }
+          await this.storage.remove(record, conversationId)
         }
       })
     } catch (error) {
@@ -560,7 +208,7 @@ export class AgentConversationStore {
       }
     }
     this.opened.clear()
-    this.records = null
+    this.index.reset()
   }
 
   /**
@@ -571,8 +219,8 @@ export class AgentConversationStore {
   async listConversations(): Promise<PersistedAgentConversation[]> {
     if (this.closed) return []
     try {
-      const initial = await this.readAllRecords()
-      const legacyGroups = await this.scanLegacyGroups()
+      const initial = await this.index.readAll()
+      const legacyGroups = await this.legacyScanner.scanGroups()
       for (const [conversationId, candidates] of legacyGroups) {
         if (this.closed) break
         if (initial.has(conversationId)) continue
@@ -583,21 +231,17 @@ export class AgentConversationStore {
         }
       }
 
-      const records = await this.readAllRecords()
+      const records = await this.index.readAll()
       const conversations: PersistedAgentConversation[] = []
       for (const record of records.values()) {
         if (this.closed) break
         try {
-          conversations.push(await this.hydrateRecord(record))
+          conversations.push(await hydrateConversationRecord(this.durableRoot, record))
         } catch (error) {
           logFailure('Agent', 'failed to hydrate session', error, { conversationId: record.id })
         }
       }
-      conversations.sort((a, b) => (
-        b.updatedAt - a.updatedAt
-        || b.createdAt - a.createdAt
-        || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-      ))
+      conversations.sort(compareConversationsNewestFirst)
       return conversations
     } catch (error) {
       logFailure('Agent', 'failed to scan conversation sessions', error)
@@ -611,9 +255,9 @@ export class AgentConversationStore {
     const session = await this.open(conversationId, { create: false })
     if (!session) return null
     try {
-      const record = await this.readRecord(conversationId)
+      const record = await this.index.read(conversationId)
       if (!record) return null
-      return await this.hydrateRecord(record)
+      return await hydrateConversationRecord(this.durableRoot, record)
     } catch (error) {
       logFailure('Agent', 'failed to hydrate conversation', error, { conversationId })
       return null
@@ -635,143 +279,30 @@ export class AgentConversationStore {
   }
 
   // ---------------------------------------------------------------------------
-  // 索引读写与串行化
-  // ---------------------------------------------------------------------------
-
-  private withIndexLock<T>(operation: () => Promise<T>): Promise<T> {
-    const run = this.indexChain.then(operation)
-    this.indexChain = run.then(() => undefined, () => undefined)
-    return run
-  }
-
-  private enqueueMutation<T>(operation: () => Promise<T>): Promise<T> {
-    const run = this.mutationChain.then(operation)
-    this.mutationChain = run.then(() => undefined, () => undefined)
-    return run
-  }
-
-  /** 在索引锁内从磁盘重读 `index.json`；缺失视为空索引，损坏的索引备份后从空开始。 */
-  private async refreshIndexLocked(): Promise<void> {
-    let text: string
-    try {
-      text = await fsp.readFile(this.indexFile, 'utf8')
-    } catch (error) {
-      if (errorCode(error) === 'ENOENT') {
-        this.records = new Map()
-        return
-      }
-      throw error
-    }
-    try {
-      const parsed = JSON.parse(text) as unknown
-      this.records = parseIndexFile(parsed, this.durableRoot)
-    } catch (error) {
-      logFailure('Agent', 'failed to parse durable conversation index', error, { indexFile: this.indexFile })
-      const backup = path.join(this.durableRoot, `index.corrupt-${Date.now()}.json`)
-      try {
-        await fsp.rename(this.indexFile, backup)
-      } catch {
-        // Best-effort backup; the index will be recreated on the next write.
-      }
-      this.records = new Map()
-    }
-  }
-
-  /** 原子写索引：临时文件 + rename，成功后再替换内存快照。 */
-  private async persistIndexLocked(records: Map<string, DurableConversationRecord>): Promise<void> {
-    await fsp.mkdir(this.durableRoot, { recursive: true })
-    const ordered = [...records.values()]
-      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-      .map(serializeIndexRecord)
-    const file: DurableConversationIndexFile = {
-      version: DURABLE_INDEX_VERSION,
-      conversations: Object.fromEntries(ordered.map(record => [record.id, record])),
-    }
-    const text = `${JSON.stringify(file, null, 2)}\n`
-    const tempFile = path.join(this.durableRoot, `.${DURABLE_INDEX_FILE}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`)
-    try {
-      await fsp.writeFile(tempFile, text, 'utf8')
-      await fsp.rename(tempFile, this.indexFile)
-    } catch (error) {
-      await fsp.rm(tempFile, { force: true }).catch(() => undefined)
-      throw error
-    }
-    const saved = new Map<string, DurableConversationRecord>()
-    for (const record of ordered) saved.set(record.id, record)
-    this.records = saved
-  }
-
-  private async readAllRecords(): Promise<Map<string, DurableConversationRecord>> {
-    return this.withIndexLock(async () => {
-      await this.refreshIndexLocked()
-      return new Map(this.records ?? [])
-    })
-  }
-
-  private async readRecord(conversationId: string): Promise<DurableConversationRecord | undefined> {
-    if (this.closed) return undefined
-    try {
-      return await this.withIndexLock(async () => {
-        await this.refreshIndexLocked()
-        return this.records?.get(conversationId)
-      })
-    } catch (error) {
-      logFailure('Agent', 'failed to read durable conversation record', error, { conversationId })
-      return undefined
-    }
-  }
-
-  /** 在索引锁内重读-修改-写回一条记录；记录不存在、store 已关闭或未变化时返回 undefined/当前值。 */
-  private async updateRecord(
-    conversationId: string,
-    change: (record: DurableConversationRecord) => DurableConversationRecord | undefined,
-  ): Promise<DurableConversationRecord | undefined> {
-    if (this.closed) return undefined
-    return this.withIndexLock(async () => {
-      await this.refreshIndexLocked()
-      const current = this.records?.get(conversationId)
-      if (!current) return undefined
-      const changed = change(current)
-      if (!changed) return current
-      const next = new Map(this.records ?? [])
-      next.set(conversationId, serializeIndexRecord(changed))
-      await this.persistIndexLocked(next)
-      return this.records?.get(conversationId)
-    })
-  }
-
-  // ---------------------------------------------------------------------------
-  // 打开 / 创建 / 迁移
+  // 打开 / 创建 / 迁移（编排）
   // ---------------------------------------------------------------------------
 
   private async openUncached(conversationId: string, create: boolean): Promise<DurableConversationSession | null> {
     try {
       if (!create) {
-        const existing = await this.readRecord(conversationId)
+        const existing = await this.index.read(conversationId)
         if (existing) return this.wrap(existing)
         await this.migrateLegacyIfNeeded(conversationId)
-        const migrated = await this.readRecord(conversationId)
+        const migrated = await this.index.read(conversationId)
         return migrated ? this.wrap(migrated) : null
       }
 
-      const record = await this.enqueueMutation(async () => {
+      const record = await this.mutations.run(async () => {
         if (this.closed) return undefined
-        const existing = await this.readRecord(conversationId)
+        const existing = await this.index.read(conversationId)
         if (existing) {
           // 索引已有记录但存储目录被外部清掉时，补建空的 durable 存储（不覆盖已有数据）。
-          const storageDir = resolveDurableStorageDir(this.durableRoot, existing.storageDir)
-          if (storageDir && !(await pathExists(storageDir))) {
-            try {
-              await initializeDurableConversationStorage(storageDir)
-            } catch (error) {
-              logFailure('Agent', 'failed to recreate durable conversation storage', error, { conversationId })
-            }
-          }
+          await this.storage.ensurePresent(existing, conversationId)
           return existing
         }
-        const candidates = await this.scanLegacyCandidatesFor(conversationId)
+        const candidates = await this.legacyScanner.scanCandidatesFor(conversationId)
         if (candidates.length > 0) return this.migrateLegacySession(conversationId, candidates)
-        return this.createRecordWithStorage(conversationId, [], {
+        return this.storage.create(conversationId, [], {
           createdAt: Date.now(),
           modifiedAt: Date.now(),
           cwd: this.cwd,
@@ -790,8 +321,8 @@ export class AgentConversationStore {
     if (existing && !existing.isClosed) return existing
     const host: DurableConversationSessionHost = {
       isStoreClosed: () => this.closed,
-      readRecord: conversationId => this.readRecord(conversationId),
-      updateRecord: (conversationId, change) => this.updateRecord(conversationId, change),
+      readRecord: conversationId => this.index.read(conversationId),
+      updateRecord: (conversationId, change) => this.index.update(conversationId, change),
     }
     const session = new DurableConversationSession({ record, durableRoot: this.durableRoot, host })
     this.opened.set(record.id, session)
@@ -813,11 +344,11 @@ export class AgentConversationStore {
       await pending
       return
     }
-    const task = this.enqueueMutation(async () => {
+    const task = this.mutations.run(async () => {
       if (this.closed) return
-      const existing = await this.readRecord(conversationId)
+      const existing = await this.index.read(conversationId)
       if (existing) return
-      const candidates = knownCandidates ?? await this.scanLegacyCandidatesFor(conversationId)
+      const candidates = knownCandidates ?? await this.legacyScanner.scanCandidatesFor(conversationId)
       if (candidates.length === 0) return
       await this.migrateLegacySession(conversationId, candidates)
     })
@@ -832,225 +363,14 @@ export class AgentConversationStore {
     conversationId: string,
     candidates: readonly LegacyFileCandidate[],
   ): Promise<DurableConversationRecord> {
-    const sorted = this.sortLegacyCandidates(candidates)
+    const sorted = this.legacyScanner.sortCandidates(candidates)
     const preferred = sorted[0]
     if (!preferred) {
       throw new Error(`No legacy conversation file to migrate for ${conversationId}`)
     }
 
-    const legacy = await PiSession.openFile(preferred.filePath, { fallbackCwd: this.cwd })
-    let entries: PiSessionEntry[]
-    let legacyName: string | undefined
-    let velaValue: unknown
-    let laneValue: unknown
-    let legacyCreatedAt: number
-    let legacyModifiedAt: number
-    let legacyCwd: string | undefined
-    try {
-      const branch = await legacy.branch(AGENT_LANE_NAME)
-      entries = (await branch?.findEntries({ order: 'oldestFirst' })) ?? []
-      legacyName = await legacy.getName()
-      velaValue = (await legacy.getValue<unknown>(VELA_SESSION_CONFIG))?.value
-      laneValue = (await legacy.getValue<unknown>(laneConfig(AGENT_LANE_NAME)))?.value
-      legacyCreatedAt = finiteNumber(legacy.metadata.createdAt) ?? preferred.header.createdAt
-      legacyModifiedAt = Math.max(
-        finiteNumber(legacy.metadata.modifiedAt) ?? 0,
-        preferred.header.modifiedAt ?? 0,
-        legacyCreatedAt,
-      )
-      legacyCwd = legacy.metadata.cwd ?? this.cwd
-    } finally {
-      await legacy.close().catch(() => undefined)
-    }
-
-    const modelHint = legacyModelHintFromConfig(velaValue, laneValue)
-    const plans = legacyEntriesToDurablePlans(entries, {
-      fallbackTimestamp: legacyCreatedAt,
-      modelHint,
-    })
-
-    const rawValues: DurableConversationValues = {}
-    if (isRecord(velaValue)) rawValues.vela = { 'session-config': velaValue }
-    if (isRecord(laneValue)) rawValues['pi.lane.config'] = { [AGENT_LANE_NAME]: laneValue }
-    const resolved = resolveConversationConfig(rawValues)
-    const sessionConfig: Record<string, unknown> = isRecord(velaValue) ? { ...velaValue } : {}
-    if (resolved.modelId) sessionConfig.modelId = resolved.modelId
-    if (resolved.thinkingLevel) sessionConfig.thinkingLevel = resolved.thinkingLevel
-    if (resolved.assistantType) sessionConfig.assistantType = resolved.assistantType
-    const values: DurableConversationValues | undefined = Object.keys(sessionConfig).length > 0
-      ? { vela: { 'session-config': sessionConfig } }
-      : undefined
-
-    const record = await this.createRecordWithStorage(conversationId, plans, {
-      createdAt: legacyCreatedAt,
-      modifiedAt: legacyModifiedAt,
-      cwd: legacyCwd,
-      ...(typeof legacyName === 'string' && legacyName.length > 0 ? { name: legacyName } : {}),
-      ...(values !== undefined ? { values } : {}),
-      legacySources: sorted.map(candidate => candidate.filePath),
-    })
-    return record
-  }
-
-  /**
-   * 创建 durable 存储（清掉同名无主目录后重新初始化），再写入索引记录。
-   * 索引写失败时回滚目录，保证不会留下未登记的半成品。
-   */
-  private async createRecordWithStorage(
-    conversationId: string,
-    plans: readonly DurableMessagePlan[],
-    metadata: RecordCreationMetadata,
-  ): Promise<DurableConversationRecord> {
-    const snapshot = await this.readAllRecords()
-    const storageDir = chooseDurableStorageDirName(conversationId, snapshot.values())
-    const absoluteDir = resolveDurableStorageDir(this.durableRoot, storageDir)
-    if (!absoluteDir) {
-      throw new Error(`Cannot resolve durable storage directory for conversation ${conversationId}`)
-    }
-    // 索引里没有任何记录引用这个名字；同名目录只可能是上次崩溃留下的孤儿或大小写冲突外的残留。
-    await fsp.rm(absoluteDir, { recursive: true, force: true })
-    try {
-      await initializeDurableConversationStorage(absoluteDir, plans)
-    } catch (error) {
-      await fsp.rm(absoluteDir, { recursive: true, force: true }).catch(() => undefined)
-      throw error
-    }
-
-    const record: DurableConversationRecord = {
-      id: conversationId,
-      storageDir,
-      createdAt: metadata.createdAt,
-      modifiedAt: Math.max(metadata.createdAt, metadata.modifiedAt),
-      ...(metadata.cwd !== undefined ? { cwd: metadata.cwd } : {}),
-      ...(metadata.name !== undefined ? { name: metadata.name } : {}),
-      ...(metadata.values !== undefined ? { values: metadata.values } : {}),
-      ...(metadata.legacySources !== undefined ? { legacySources: metadata.legacySources } : {}),
-    }
-    try {
-      const saved = await this.insertRecordIfAbsent(record)
-      if (saved.storageDir !== storageDir) {
-        // 另一个 store 实例抢先创建了同 id 记录；丢弃我们刚建的无主目录。
-        await fsp.rm(absoluteDir, { recursive: true, force: true }).catch(() => undefined)
-      }
-      return saved
-    } catch (error) {
-      await fsp.rm(absoluteDir, { recursive: true, force: true }).catch(() => undefined)
-      throw error
-    }
-  }
-
-  private async insertRecordIfAbsent(record: DurableConversationRecord): Promise<DurableConversationRecord> {
-    return this.withIndexLock(async () => {
-      await this.refreshIndexLocked()
-      const existing = this.records?.get(record.id)
-      if (existing) return existing
-      const next = new Map(this.records ?? [])
-      next.set(record.id, serializeIndexRecord(record))
-      await this.persistIndexLocked(next)
-      return this.records?.get(record.id) ?? serializeIndexRecord(record)
-    })
-  }
-
-  // ---------------------------------------------------------------------------
-  // 旧 v4 会话扫描与来源清理
-  // ---------------------------------------------------------------------------
-
-  private async scanLegacyGroups(): Promise<Map<string, LegacyFileCandidate[]>> {
-    const groups = new Map<string, LegacyFileCandidate[]>()
-    const files = await listPiSessionFiles(this.sessionsRoot)
-    for (const filePath of files) {
-      try {
-        const header = await readPiSessionFileHeader(filePath)
-        if (!header) continue
-        const candidate: LegacyFileCandidate = { filePath: path.resolve(filePath), header }
-        const list = groups.get(header.id)
-        if (list) list.push(candidate)
-        else groups.set(header.id, [candidate])
-      } catch (error) {
-        logFailure('Agent', 'failed to read conversation session header', error, { filePath })
-      }
-    }
-    return groups
-  }
-
-  private async scanLegacyCandidatesFor(conversationId: string): Promise<LegacyFileCandidate[]> {
-    const files = await listPiSessionFiles(this.sessionsRoot)
-    const candidates: LegacyFileCandidate[] = []
-    for (const filePath of files) {
-      try {
-        const header = await readPiSessionFileHeader(filePath)
-        if (!header || header.id !== conversationId) continue
-        candidates.push({ filePath: path.resolve(filePath), header })
-      } catch (error) {
-        logFailure('Agent', 'failed to read conversation session header', error, { filePath })
-      }
-    }
-    return candidates
-  }
-
-  /** 与旧 store 一致：扁平文件 `<sessionsRoot>/<id>.jsonl` 优先，其次修改时间更新的嵌套文件。 */
-  private sortLegacyCandidates(candidates: readonly LegacyFileCandidate[]): LegacyFileCandidate[] {
-    const flatRoot = path.resolve(this.sessionsRoot)
-    const isFlat = (candidate: LegacyFileCandidate): boolean => (
-      path.dirname(path.resolve(candidate.filePath)) === flatRoot
-    )
-    return [...candidates].sort((a, b) => {
-      const aFlat = isFlat(a)
-      const bFlat = isFlat(b)
-      if (aFlat !== bFlat) return aFlat ? -1 : 1
-      if (a.header.modifiedAt !== b.header.modifiedAt) return b.header.modifiedAt - a.header.modifiedAt
-      return a.filePath < b.filePath ? -1 : a.filePath > b.filePath ? 1 : 0
-    })
-  }
-
-  private isRemovableLegacySource(filePath: string): boolean {
-    const resolved = path.resolve(filePath)
-    const relative = path.relative(this.sessionsRoot, resolved)
-    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return false
-    return resolved.toLowerCase().endsWith('.jsonl')
-  }
-
-  // ---------------------------------------------------------------------------
-  // 读取与折叠
-  // ---------------------------------------------------------------------------
-
-  private async hydrateRecord(record: DurableConversationRecord): Promise<PersistedAgentConversation> {
-    let entries: EntryRecord[] = []
-    const storageDir = resolveDurableStorageDir(this.durableRoot, record.storageDir)
-    if (storageDir) {
-      entries = await readDurableConversationEntries(storageDir)
-    }
-    const createdFallback = record.createdAt || Date.now()
-    // durable 的 pi.user/pi.assistant/pi.tool-result 先还原成旧条目的消息形状，再走既有折叠逻辑；
-    // pi.system / pi.compaction / pi.reset 等非展示条目会被忽略。
-    const messages = foldEntriesToMessages(durableEntriesToLegacyEntries(entries, createdFallback))
-
-    let title = record.name
-    if (!title || !title.trim()) {
-      const firstUserMsg = messages.find(m => m.role === 'user')
-      if (firstUserMsg && firstUserMsg.content.trim()) {
-        const clean = firstUserMsg.content.replace(/\s+/g, ' ').trim()
-        title = clean.length > 24 ? `${clean.slice(0, 24)}…` : clean
-      } else {
-        title = '新对话'
-      }
-    }
-
-    const lastMsgTime = messages.length > 0 ? messages[messages.length - 1].createdAt : 0
-    const updatedAt = Math.max(record.modifiedAt || 0, createdFallback, lastMsgTime)
-    const { modelId, thinkingLevel, assistantType: storedAssistantType } = resolveConversationConfig(record.values)
-    const assistantType = storedAssistantType ?? assistantTypeFromConversationId(record.id)
-
-    return {
-      id: record.id,
-      title,
-      messages,
-      createdAt: createdFallback,
-      updatedAt,
-      mode: 'planning',
-      modelId,
-      thinkingLevel,
-      assistantType,
-    }
+    const legacy = await readLegacySessionData(preferred, this.cwd)
+    const { plans, metadata } = buildLegacyMigrationInput(legacy, sorted.map(candidate => candidate.filePath))
+    return this.storage.create(conversationId, plans, metadata)
   }
 }

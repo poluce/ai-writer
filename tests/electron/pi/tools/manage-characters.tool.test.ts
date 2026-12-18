@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { createManageCharactersTool } from '../../../../electron/pi/tools/manage-characters.tool.ts'
+import {
+  CHARACTER_ACTIONS,
+  createManageCharactersTool,
+  isManageCharactersWrite,
+} from '../../../../electron/pi/tools/manage-characters.tool.ts'
 import { CharacterRosterRepository } from '../../../../electron/repositories/character-roster-repository'
 import { BlueprintRepository } from '../../../../electron/repositories/blueprint-repository'
 import { SummaryRepository } from '../../../../electron/repositories/summary-repository'
@@ -514,6 +518,127 @@ describe('manage_characters tool', () => {
       const tool = createManageCharactersTool('zh-CN', rendererAction)
       await expect(tool.execute('c27', { action: 'delete', character_name: '不存在之人' }))
         .rejects.toThrow('未找到角色「不存在之人」')
+    })
+  })
+
+  // =========================================================================
+  // 8. 只读守卫与动作别名 (read-only guard & action aliases)
+  // =========================================================================
+  describe('read-only guard and action aliases', () => {
+    const rawExecute = (
+      tool: ReturnType<typeof createManageCharactersTool>,
+      id: string,
+      params: Record<string, unknown>,
+    ) => tool.execute(id, params as never)
+
+    it('keeps the tool name, label and localized read-only/full descriptions', () => {
+      const fullZh = createManageCharactersTool('zh-CN', rendererAction)
+      const fullEn = createManageCharactersTool('en-US', rendererAction)
+      const readOnlyZh = createManageCharactersTool('zh-CN', rendererAction, { readOnly: true })
+      const readOnlyEn = createManageCharactersTool('en-US', rendererAction, { readOnly: true })
+
+      expect(fullZh.name).toBe('manage_characters')
+      expect(fullZh.label).toBe('Manage Characters')
+      expect(fullZh.description).toContain('全功能人物中枢工具')
+      expect(fullEn.description).toContain('All-in-one Character Management Tool')
+      expect(readOnlyZh.description).toContain('只读人物工具')
+      expect(readOnlyEn.description).toContain('Read-only character roster tool')
+      // Public entry re-exports stay wired to the same predicates the tool uses.
+      expect(CHARACTER_ACTIONS).toEqual([
+        'read',
+        'track_appearances',
+        'create',
+        'batch_create',
+        'update',
+        'rename',
+        'update_relationship',
+        'delete',
+      ])
+      expect(fullZh.isWriteOperation).toBe(isManageCharactersWrite)
+      expect(isManageCharactersWrite({ action: 'create' })).toBe(true)
+      expect(isManageCharactersWrite({ action: 'read' })).toBe(false)
+    })
+
+    it('rejects every write action and alias in readOnly mode before checking project state', async () => {
+      const tool = createManageCharactersTool('zh-CN', rendererAction, { readOnly: true })
+      const writeActions = [
+        'create', 'batch_create', 'update', 'rename', 'update_relationship', 'delete',
+        '创建', '新建', '批量创建', '修改', '更新', '改名', '关系维护', '删除', 'archive',
+      ]
+
+      for (const action of writeActions) {
+        await expect(rawExecute(tool, `ro-${action}`, { action, character_name: '陆舟', name: '陆舟' }))
+          .rejects.toThrow('只读审稿角色')
+      }
+
+      const englishTool = createManageCharactersTool('en-US', rendererAction, { readOnly: true })
+      await expect(rawExecute(englishTool, 'ro-en', { action: 'create', name: '新人' }))
+        .rejects.toThrow('read-only for review')
+
+      expect(projectContextModule.capturePiProjectContext).not.toHaveBeenCalled()
+      expect(CharacterRosterRepository.read).not.toHaveBeenCalled()
+      expect(CharacterRosterRepository.commit).not.toHaveBeenCalled()
+      expect(BlueprintRepository.getAll).not.toHaveBeenCalled()
+      expect(SummaryRepository.readCharacterStateSnapshotAt).not.toHaveBeenCalled()
+      expect(emittedActions).toEqual([])
+    })
+
+    it('executes read and track_appearances aliases in readOnly mode without writes', async () => {
+      const tool = createManageCharactersTool('zh-CN', rendererAction, { readOnly: true })
+      const cases: Array<{ action: string; params: Record<string, unknown>; expected: Record<string, unknown> }> = [
+        { action: 'read', params: {}, expected: { total: 3, returned: 3 } },
+        { action: '读取', params: {}, expected: { total: 3, returned: 3 } },
+        { action: '查看', params: {}, expected: { total: 3, returned: 3 } },
+        { action: 'list', params: {}, expected: { total: 3, returned: 3 } },
+        { action: '列表', params: {}, expected: { total: 3, returned: 3 } },
+        { action: 'track_appearances', params: { chapter_number: 2 }, expected: { chapterNumber: 2, characterNames: ['陆舟', '苏绾'] } },
+        { action: '出场追踪', params: { character_name: '陆舟' }, expected: { characterName: '陆舟', totalAppearances: 3, chapters: [1, 2, 5], latestChapter: 5 } },
+        { action: '出场', params: { chapter_number: 2 }, expected: { chapterNumber: 2, characterNames: ['陆舟', '苏绾'] } },
+      ]
+
+      for (const [index, entry] of cases.entries()) {
+        const res = await rawExecute(tool, `ro-read-${index}`, { action: entry.action, ...entry.params })
+        expect(res.details).toMatchObject(entry.expected)
+      }
+
+      expect(CharacterRosterRepository.commit).not.toHaveBeenCalled()
+      expect(emittedActions).toEqual([])
+    })
+
+    it('classifies unknown actions as writes but lets non-readOnly execution fall back to read', async () => {
+      const tool = createManageCharactersTool('zh-CN', rendererAction)
+      expect(tool.isWriteOperation?.({ action: 'archive' })).toBe(true)
+      expect(tool.isWriteOperation?.({ action: 'read' })).toBe(false)
+
+      const res = await rawExecute(tool, 'fallback-read', { action: 'archive' })
+      expect(res.details).toMatchObject({ total: 3, returned: 3 })
+      expect(CharacterRosterRepository.commit).not.toHaveBeenCalled()
+      expect(emittedActions).toEqual([])
+    })
+
+    it('routes Chinese write aliases to their canonical handlers', async () => {
+      const tool = createManageCharactersTool('zh-CN', rendererAction)
+      const cases: Array<{ action: string; params: Record<string, unknown>; expected: Record<string, unknown> }> = [
+        { action: '创建', params: { name: '白浅浅' }, expected: { name: '白浅浅', role: 'supporting' } },
+        { action: '新建', params: { name: '新人甲' }, expected: { name: '新人甲', role: 'supporting' } },
+        { action: '批量创建', params: { characters: [{ name: '万剑一' }] }, expected: { createdCount: 1, names: ['万剑一'] } },
+        { action: '修改', params: { character_name: '陆舟', notes: '更新后的备忘' }, expected: { name: '陆舟' } },
+        { action: '更新', params: { character_name: '陆舟', motivation: '新的核心动机' }, expected: { name: '陆舟' } },
+        { action: '改名', params: { original_name: '陆舟', new_name: '陆问天' }, expected: { originalName: '陆舟', newName: '陆问天' } },
+        { action: '关系维护', params: { source_name: '苏绾', target_name: '顾岩', relation: '新的关系' }, expected: { source: '苏绾', target: '顾岩', operation: 'add' } },
+        { action: '删除', params: { character_name: '顾岩' }, expected: { deletedName: '顾岩' } },
+      ]
+
+      for (const [index, entry] of cases.entries()) {
+        const res = await rawExecute(tool, `cn-write-${index}`, { action: entry.action, ...entry.params })
+        expect(res.details).toMatchObject(entry.expected)
+      }
+
+      expect(CharacterRosterRepository.commit).toHaveBeenCalledTimes(cases.length)
+      const commitArgs = vi.mocked(CharacterRosterRepository.commit).mock.calls.map(call => call[0])
+      expect(commitArgs.every(arg => arg.intent === 'manual_edit')).toBe(true)
+      expect(commitArgs.find(arg => arg.renames)?.renames).toEqual([{ originalName: '陆舟', newName: '陆问天' }])
+      expect(emittedActions).toContainEqual({ type: 'refresh_blueprint' })
     })
   })
 })

@@ -28,7 +28,7 @@
 ### 4. 测试集中与镜像约定
 
 * 全部测试和测试辅助文件统一放在仓库根 `tests/`；`src/`、`electron/`、`scripts/`、`.release/` 下不得新增 `__tests__`、共置测试文件或测试夹具；旧根 `test/` 不再使用。
-* `tests/` 根只保留基础设施和跨模块契约：`setup-*.ts`、`source-contract.ts`、`helpers/`、`layering-contract.test.ts`、`coupling-contract.test.ts`、`source-contract.test.ts`、`test-placement-contract.test.ts`、`setup-locale.test.ts`。
+* `tests/` 根只保留基础设施和跨模块契约：`setup-*.ts`（含 `setup-renderer-services.ts`）、`source-contract.ts`、`helpers/`、`layering-contract.test.ts`、`coupling-contract.test.ts`、`source-contract.test.ts`、`test-placement-contract.test.ts`、`setup-locale.test.ts`。
 * **新增/迁移测试**按生产模块路径镜像放置：`tests/src/<生产模块目录>/<文件名>.test.ts(x)`、`tests/electron/...`、`tests/scripts/...`；脚本浏览器交互夹具放 `tests/scripts/browser-fixtures/`，发布脚本测试放 `tests/release/`。
 * 当前仍有集中搬迁和 P1 分层迁移留下的存量测试留在原领域目录（例如测试 `src/application/**` 的用例暂在 `tests/src/services/**`、`tests/src/stores/**`）。不要复制这种错位继续新增；修改这些测试时可就地更新 import，但新文件必须放镜像目录。`tests/test-placement-contract.test.ts` 只保证镜像目录存在与命名边界，不逐个强制存量测试重命名。
 * 命名与运行器边界：`*.test.ts` / `*.test.tsx` 由 Node 套件运行，`*.browser.tsx` 由真实浏览器套件运行，`*.node-test.mjs` 由显式 Node 测试入口运行。Node 与浏览器测试共用 `tests/setup-locale.ts`（locale 通过异步 `beforeEach` 重置，避免 setup 抢先加载被测试 mock 的模块）。
@@ -126,10 +126,12 @@ flowchart LR
    * 主进程需要共享逻辑时只引入环境无关的 `src/shared/**`、`src/prompts/**` 或明确列在契约测试允许范围内的纯辅助模块（如 `src/services/prompt-templates-core.ts`、`src/services/agent/assistant-identity.ts`）；不要从主进程 import 渲染层运行时。
 
 5. **渲染层组合根与端口（ADR 0012）**
-   * `src/main.tsx` 装配 React 并注入 `dialog-port` 的真实实现（`setDialogPort`）。
-   * `src/application/register-application-ports.ts` 在 `initProjectService()` 启动时注册并返回清理函数，`disposeProjectService()` 负责反注册。它连接 store 需要的端口与 application 实现：project lifecycle hooks、workflow UI listener、project workflow gate、agent editor snapshot provider、agent renderer action handler、generation runtime renderer environment。
-   * `src/services/ports/**` 与 `src/services/workflows/workflow-ui-port.ts` 是无状态端口契约；store/service 不得静态 import application 实现它们。新增端口时同步接入登记/清理生命周期，避免测试间泄漏或只注册一半。
-   * 应用层实现示例：`src/application/project/project-workflow-gate.ts`、`src/application/agent/{editor-snapshot,renderer-actions}.ts`、`src/application/generation/renderer-environment.ts`、`src/application/workflows/workflow-ui-bridge.ts`。
+   * `src/main.tsx` 在 `ReactDOM.createRoot(...)` 挂载 React 之前完成组合根装配：`installRendererServices(createRendererServices())` 一次性安装全部应用服务，并通过 `setDialogPort` 注入真实弹窗实现。
+   * `src/application/create-renderer-services.ts` 只构建并返回显式 `RendererServices` 对象，不写模块级状态。对象包含：project lifecycle hooks（`projectLifecycleHooks`）、project workflow gate、workflow UI listener、agent editor snapshot provider、agent renderer action handler、generation runtime renderer environment。
+   * `src/services/ports/renderer-services.ts` 是唯一的端口容器：负责校验全部必需端口、安装、读取和清理。`installRendererServices` 遇到缺失端口、重复安装（未清理的泄漏）立即抛错；`getRendererServices()` 在未安装时也直接抛错。`initProjectService()`/`disposeProjectService()` 只管理事件监听及其清理，不负责端口生命周期。
+   * 各单端口模块（`agent-editor-snapshot-port.ts`、`agent-renderer-action-port.ts`、`generation-runtime-environment-port.ts`、`project-workflow-gate-port.ts`、`src/services/workflows/workflow-ui-port.ts`）以及 `project-store` 只是容器适配器；缺失端口时统一 fail-fast，不再有 `return true`/`return undefined`/静默 no-op。store/service 不得静态 import application 实现。
+   * 测试 bootstrap 由 `tests/setup-renderer-services.ts` 在每个测试前延迟安装真实 `createRendererServices()`，测试结束后清理；绝大多数测试不再手工注册端口。需要局部 fake 的测试用 `tests/helpers/renderer-services.ts` 的 `replaceTestRendererServices(overrides)`，通过同一容器校验并自动清理。
+   * 应用层实现示例：`src/application/project/{project-workflow-gate,project-coordinator}.ts`、`src/application/agent/{editor-snapshot,renderer-actions}.ts`、`src/application/generation/renderer-environment.ts`、`src/application/workflows/workflow-ui-bridge.ts`。
 
 6. **当前项目读取的真实边界**
    * 渲染层非响应式的“当前项目”快照读取统一走 `src/services/active-project.ts`（`readActiveProject` / `readActiveProjectSession` / `isActiveProjectSession` / `matchActiveProjectSession`）；投影源是 `project-store` 提交时更新到 `src/shared/project-session-context.ts` 的只读镜像。不要绕过它去 import store。
@@ -140,15 +142,23 @@ flowchart LR
    * `electron/database.ts` 只允许 `electron/repositories/**` 与 `electron/database-lifecycle.ts` 导入（以及它自己的测试）；controller、Pi 工具、services、`ipc-handlers.ts` 不得直接 import `database.ts`、`getProjectDb()`、`getCurrentProjectPath()`。
    * `electron/database-lifecycle.ts` 是合法生命周期适配层，暴露打开/关闭/状态/路径查询/受控事务；`electron/controllers/project-controller.ts` 的项目打开/关闭/回滚经由它完成。领域读写走 repository；缺少仓库能力时新增 repository 方法并补测试，不要在 controller/工具里就地写 SQL。
    * `electron/controllers/db-controller.ts` 只做组合注册；具体 handler 按领域位于 `electron/controllers/db/{project-core,blueprint,character,draft,continuity,narrative,review,workflow-records}.ts`，统一会话/路径/mutation guard 包装位于 `db/shared.ts`。新增 `db:*` channel 必须接入共享注册器与契约类型，保持 channel 名、参数、返回值与 guard 语义不变。
+   * 大型仓储按领域职责拆分，公共文件保留门面/事务边界：`electron/repositories/character-roster-repository.ts` 只协调 `read`/`commit`、事务与幂等，纯归一化/投影/合并/状态/提交计划与 SQL 原语分别位于 `electron/repositories/character-roster/*`；修改时不要把聚合逻辑重新塞回门面，也不要绕过 `commit` 的 revision/idempotency/authoritative projection 语义。
 
 8. **UI 公共入口与事件边界（R10 / P4）**
    * `src/components/ui/**` 是纯展示基础组件：不得直接读取 stores，也不得直接使用事件总线。数据、文案、回调由容器或调用方注入；例如 `PostProcessStatusPanel` 由 `src/components/editor/PostProcessStatusContainer.tsx` 负责项目会话、数据加载与刷新订阅。
    * 组件读取语言统一经 `src/components/i18n/use-i18n.ts`（重导出 `src/application/ui/i18n.ts` 的 `useI18n` / `getI18nState`）；组件不得直接 import `src/stores/locale-store.ts`。非组件应用代码读取语言也使用 `getI18nState()`，使 locale-store 只作为适配核心的唯一状态源。
    * 组件不得直接 import 或 emit `globalEventBus`。跨组件领域刷新统一经 `src/application/ui/events.ts` 的适配函数（如 `emitRefreshResource`/`onRefreshResource`、`emitChapterDeletionUpdated`/`onChapterDeletionUpdated`、`onArchFileUpdated`、`onFinalizeComplete`、`onWorkflowComplete`）；适配层内部继续复用同一个总线实例，订阅返回解绑函数，行为不变。stores/services/application 自身仍可按原有契约使用 `shared/event-bus.ts`，但不要把它重新暴露给 components。
+   * 需要按界面语言生成非响应式日志/文案的 stores 读取 `src/shared/active-locale.ts` 的 `readActiveLocale()` 只读快照；`locale-store` 仍是唯一状态源并负责投影，stores 不应为文案重新直接 import `locale-store`。UI 刷新仍应使用 `useI18n`/`useLocaleStore`。
 
-9. **只减不增的耦合 ratchet（R6–R10）**
-   * `tests/coupling-contract.test.ts` 守护 service→store、store→application/components、components/store→ipc-client、原始 IPC/velaAPI 白名单、database.ts 导入者、components/ui→stores；`tests/helpers/coupling-baseline.ts` 的迁移基线已全部清零。
-   * 新增代码必须直接遵守最终规则；不得向 `coupling-baseline.ts` 添加条目或扩大集合。若你确需临时基线，先确认目标规则需要调整并有 ADR 与评审，而不是偷偷减弱测试。
+9. **P5 大型组件与热点拆分（ADR 0015）**
+   * 大型编辑器/设置容器已拆为薄 coordinator + 同目录子文件夹（`novel-config/`、`chapter-card/`、`draft-editor/`、`narrative-thread-editor/`、`src/components/panels/editor-area/`、`src/components/settings/generation-model-form/`）：数据加载/保存/取消/生成等用例放在 `use-*` hooks，纯转换/校验/选择器放在可单测的模型文件，展示片段拆成小组件。不要重新把保存、IPC、form 状态和 JSX 大规模塞回主组件。
+   * 现有源码/UI 契约测试会直接检查主文件里的少量门面调用（如 `dbBlueprintDeleteWithSession`、`dbDraftUpdateContentWithSession`、`onRefreshResource`）；保留这些薄适配绑定，新增逻辑优先放子模块。拆分出的可见文案目录已加入 `scripts/check-i18n-coverage.mjs` 的 `rendererRoots`；再提取新目录时要同步加入，避免扫描覆盖后退。
+   * 主进程热点同样保留薄入口：`electron/pi/agent-conversation-store.ts` 的门面/生命周期与 `electron/pi/agent-conversation/*` 的折叠/索引/迁移/存储/水合模块分离；`electron/pi/tools/manage-characters.tool.ts` 只做 schema/注册/分发，动作计划、输入解析、格式化与各 action handler 位于 `electron/pi/tools/manage-characters/*`。保持既有导出路径与行为。
+
+10. **只减不增的耦合 ratchet（R6–R11）**
+   * `tests/coupling-contract.test.ts` 守护 service→store、store→application/components、components/store→ipc-client、原始 IPC/velaAPI 白名单、database.ts 导入者、components/ui→stores；R6–R10 的迁移基线已全部清零。
+   * R11 守护 store→store 运行时值边：P5 通过纯账本/快照逻辑下沉 `src/shared/**`、`editor-store` 账本门面对齐、`active-locale` 只读投影，将 23 条降至 9 条；剩余 9 条登记在 `tests/helpers/coupling-baseline.ts` 的 `LEGACY_STORE_STORE_EDGES` 并逐条注明原因。该集合只减不增；若你消除了其中一条边，必须同步收缩集合（契约有 stale 检查），不得为通过测试添加条目。
+   * 新增代码必须直接遵守最终规则；不得向 `coupling-baseline.ts` 的任何集合添加条目或扩大集合。若你确需临时基线，先确认目标规则需要调整并有 ADR 与评审，而不是偷偷减弱测试。
 
 ### UI 反馈 Seam（dialog-port）
 
@@ -188,7 +198,7 @@ flowchart LR
 ### 4. 生成运行时与取消（Generation Runtime & AbortSignal）
 
 * 位于 `src/services/generation/generation-runtime.ts`；请求统一封装为 `GenerationCompletionRequest`（`modelId`、`messages`、`plan`、`signal`、可选 `submitTool` 等），并绑定标准 `AbortSignal`。
-* 运行时通过 `GenerationRuntimeEnvironment` 读取默认模型、创意策略、模型档案和实际流式完成函数；默认渲染环境由 `src/application/generation/renderer-environment.ts` 实现，在组合根经端口注册。services 不直接读 llm/project store（P1 已清零），测试若需要默认环境应显式注册或传入 environment。
+* 运行时通过 `GenerationRuntimeEnvironment` 读取默认模型、创意策略、模型档案和实际流式完成函数；默认渲染环境由 `src/application/generation/renderer-environment.ts` 实现，经组合根容器安装。services 不直接读 llm/project store（P1 已清零）；测试 bootstrap 安装真实环境，需要替身时显式传 environment 或通过 `replaceTestRendererServices` 覆盖并清理。
 * 取消/卸载必须触发 abort，运行时负责取消主进程流并清理监听；新增长时生成路径不得自建不受控的请求循环。
 
 ### 5. Pi Durable 内核与会话事实源
@@ -196,7 +206,9 @@ flowchart LR
 * **复用 Pi 原生内核**：多轮循环、工具调用、重试、压缩与恢复由 `@earendil-works/pi-durable` 的 `Harness` 承担，模型传输走 `@earendil-works/pi-ai`，领域工具通过 `electron/pi/tool-types.ts` / `submit-tools.ts` 适配。`@earendil-works/pi-agent-core` 1.10 在这里主要提供 `AgentTool`/消息类型等，不要再引入旧的实验性 `AgentHarness`/`SessionRepo`/`ExecutionEnv`/Skills API。
 * 应用自有组合位于 `electron/pi/`：`agent-session.ts` 把 domain tools、execution tools、确认钩子、系统提示、用量记账接到 durable harness；`execution-env.ts`、`confined-execution-env.ts`、`local-execution-env.ts`、`execution-tools.ts` 提供 read/write/edit/bash 的受控执行环境；`agent-system-prompt.ts` 与 `electron/services/writing-skill-catalog.ts` 负责系统提示/技能目录。
 * **会话数据唯一权威**：每个会话的 durable JSONL 位于 `<项目>/.vela/agent-durable/<id>/`（`main.jsonl` + 文档日志），由 `AgentConversationStore` + `DurableConversationSession`（`electron/pi/agent-conversation-store.ts`、`durable-conversation-store.ts`）管理；`.vela/agent-durable/index.json` 存标题、配置快照、legacy 来源。前端不得恢复 `agent-conversations.json` 双轨或防抖写盘。
+* `electron/pi/agent-conversation-store.ts` 是 `AgentConversationStore` 的公共门面与生命周期编排（打开/关闭/删除/列表/重命名/并发器）；条目折叠、索引 schema 与持久化、配置解析、legacy 扫描/迁移、会话记录/水合、存储创建/清理等实现位于 `electron/pi/agent-conversation/*`，不要恢复为单文件 God file。
 * 旧 `<项目>/.vela/agent-sessions/**/*.jsonl`（Pi v4 / 旧 vela-v1）在列出、打开、重命名时迁移进 durable 存储；旧文件只读不改（删除会话时才清理），迁移记录写入索引，不重复导入。旧读取/折叠在 `agent-session-store.ts` / `durable-entry-mapping.ts`。
+* `electron/pi/tools/manage-characters.tool.ts` 只保留工具 schema/注册、只读 guard 与分发入口；动作输入/计划/格式化以及各 action handler 位于 `electron/pi/tools/manage-characters/*`。修改角色工具时优先改对应子模块，不要重新堆回入口文件。
 * **双模态执行**：边栏有 `plan` 与 `writing` 模式。`writing` 会自动放行常规领域创作工具落盘，但不是无限制静默：`bash`、MCP 写入、`manage_skills` 安装、`delete_review_report` 等高风险/敏感操作仍走确认；`plan` 模式对配置为需确认的写入操作展示审核卡/Diff，用户确认后才提交。不要把写作模式描述成“零确认”，也不要绕过确认钩子。
 * **受控 Seam / Zero Raw Write**：大模型不得通过裸 SQL 直接写 SQLite 事实，也不得用通用文件工具绕过领域 proposal/commit 流程改定稿、细纲、角色名册等权威事实。需要改变领域事实时走对应 Domain Tool 与确认/提交 seam；通用 read/write/edit/bash 只处理工作区文件与辅助材料。
 
@@ -253,6 +265,7 @@ pnpm dev                                   # 开发服务器；vite-plugin-elect
 5. [ ] 渲染层 IPC 只用 `src/services/clients/**` 领域客户端：不新增原始 `ipc.invoke*`/`ipc.on`/`velaAPI`；异步工作流传冻结 `ProjectSessionContext`，不读当前项目绕过冻结会话。
 6. [ ] 主进程数据访问走 repository 或 `database-lifecycle.ts`/`ProjectAccess`；不 import `database.ts`，不直接 `getProjectDb()`/`getCurrentProjectPath()`；新 `db:*` handler 接入 `electron/controllers/db/**` 共享注册与 guard。
 7. [ ] 组件不直接 import `locale-store` 或 `globalEventBus`；`components/ui/**` 保持纯展示（只通过 props/hooks 适配层），事件刷新走 `src/application/ui/events.ts`；界面语言用 `useI18n`/`getI18nState`。
-8. [ ] store/service 需要应用能力时走 `src/services/ports/**` 并经 `registerApplicationPorts`/`initProjectService` 注册和清理；不静态 import application。
-9. [ ] `pnpm test -- tests/layering-contract.test.ts tests/coupling-contract.test.ts tests/test-placement-contract.test.ts` 全绿；`tests/helpers/coupling-baseline.ts` 基线保持为空，不新增/扩大条目。
+8. [ ] store/service 需要应用能力时只读取 `RendererServices` 容器（`getRendererServices()`），不新增单端口 `register*` 全局变量；新端口要加入 `RendererServices` 接口、启动校验、`createRendererServices()` 与组合根自检测试，生产入口在挂载 React 前安装，缺失即抛错。
+9. [ ] `pnpm test -- tests/layering-contract.test.ts tests/coupling-contract.test.ts tests/test-placement-contract.test.ts` 全绿；R6–R10 基线保持为空，R11 的 `LEGACY_STORE_STORE_EDGES` 只允许同步收缩（消除边后更新），绝不新增/扩大条目。
 10. [ ] 优先复用 Pi Durable/pi-ai/现有领域 Seam；不编写自研多轮循环、不裸写数据库事实、不用正则猜历史数据；改动涉及架构规则时同步更新 ADR/本文件及相应契约测试。
+11. [ ] 改动大型编辑器/设置组件或主进程热点时，按 ADR 0015 的薄 coordinator + 子模块模式维护职责边界；提取出新的可见文案目录时同步更新 `scripts/check-i18n-coverage.mjs` 的 `rendererRoots`，不要依赖旧主文件扫描覆盖。

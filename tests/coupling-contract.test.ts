@@ -8,6 +8,7 @@ import {
   LEGACY_RAW_IPC_MOVED_IN_P1,
   LEGACY_RAW_IPC_FILES,
   LEGACY_SERVICE_STORE_EDGES,
+  LEGACY_STORE_STORE_EDGES,
   LEGACY_UI_STORE_EDGES,
 } from './helpers/coupling-baseline'
 
@@ -22,6 +23,7 @@ import {
  *     R8b src 中只有 src/services/clients/** 与 ipc-client.ts 可以写原始 channel 调用或 window.velaAPI
  *  R9 主进程仅 repository 与 database-lifecycle 适配层可以导入 electron/database.ts
  *  R10 components/ui 纯展示组件不得读取 stores
+ *  R11 store→store 运行时值边只减不增：当前剩余边登记在基线中并注明原因
  */
 
 const TRANSPORT = 'src/services/ipc-client.ts'
@@ -124,5 +126,20 @@ describe('coupling contract', () => {
       LEGACY_UI_STORE_EDGES,
     )
     expect(violations, `UI 基础组件出现新的 store 依赖：\n${violations.join('\n')}`).toEqual([])
+  })
+
+  it('R11: store→store 运行时值边不得超过 P5 基线（只减不增）', () => {
+    const actual = sources
+      .filter(file => layerOf(file.rel) === 'stores')
+      .flatMap(file => file.imports
+        .filter(edge => edge.kind === 'value' && layerOf(edge.target) === 'stores')
+        .map(edge => edgeKey(file.rel, edge)))
+      .sort()
+    const baseline = [...LEGACY_STORE_STORE_EDGES].sort()
+    const unexpected = actual.filter(key => !LEGACY_STORE_STORE_EDGES.has(key))
+    expect(unexpected, `出现新的 store→store 运行时值边：\n${unexpected.join('\n')}`).toEqual([])
+    const stale = baseline.filter(key => !actual.includes(key))
+    expect(stale, `基线中的 store→store 值边已消除，请同步收缩 R11 基线：\n${stale.join('\n')}`).toEqual([])
+    expect(actual.length, 'store→store 运行时值边数量不得超过 R11 基线').toBeLessThanOrEqual(baseline.length)
   })
 })

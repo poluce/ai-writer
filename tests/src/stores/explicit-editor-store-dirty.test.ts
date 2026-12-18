@@ -5,13 +5,7 @@ import { setDialogPort } from '../../../src/shared/dialog-port'
 import { useCharacterStore, type CharacterCard } from '../../../src/stores/character-store'
 import { useEditorDraftLedgerStore } from '../../../src/stores/editor-draft-ledger-store'
 import { useEditorStore } from '../../../src/stores/editor-store'
-import { registerProjectLifecycleHooks, useProjectStore } from '../../../src/stores/project-store'
-import {
-  disableProjectBindingsPreservingDrafts,
-  onProjectClosed,
-  onProjectOpening,
-  onProjectOpened,
-} from '../../../src/application/project/project-coordinator'
+import { useProjectStore } from '../../../src/stores/project-store'
 import {
   CHARACTER_DRAFT_TAB,
   CONFIG_DRAFT_TAB,
@@ -29,14 +23,6 @@ const { alertError, invoke } = vi.hoisted(() => ({
 }))
 
 setDialogPort({ alertError })
-
-// 与生产组合根一致：注册真实生命周期钩子（旧路径由 project-store 动态装配）。
-registerProjectLifecycleHooks({
-  onProjectOpening,
-  onProjectOpened,
-  onProjectClosed,
-  disableProjectBindingsPreservingDrafts,
-})
 
 vi.mock('../../../src/services/ipc-client', () => ({
   ipc: {

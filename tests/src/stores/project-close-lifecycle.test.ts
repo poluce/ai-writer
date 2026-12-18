@@ -5,10 +5,9 @@ import { setDialogPort } from '../../../src/shared/dialog-port'
 import { useEditorDraftLedgerStore } from '../../../src/stores/editor-draft-ledger-store'
 import { useEditorStore } from '../../../src/stores/editor-store'
 import { useLocaleStore } from '../../../src/stores/locale-store'
-import { registerProjectLifecycleHooks, useProjectStore } from '../../../src/stores/project-store'
+import { useProjectStore } from '../../../src/stores/project-store'
 import { useWorkflowStore } from '../../../src/stores/workflow-store'
-import { projectWorkflowGate } from '../../../src/application/project/project-workflow-gate'
-import { registerProjectWorkflowGate } from '../../../src/services/ports/project-workflow-gate-port'
+import { replaceTestRendererServices } from '../../helpers/renderer-services'
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -34,14 +33,17 @@ vi.mock('../../../src/services/ipc-client', () => ({
 }))
 
 setDialogPort({ alertError: mocks.alertError, confirm: mocks.confirm })
-registerProjectWorkflowGate(projectWorkflowGate)
 
-// 生命周期钩子通过 Seam 注册：project-store 不再动态导入 project-service。
-registerProjectLifecycleHooks({
-  onProjectOpening: mocks.onProjectOpening,
-  onProjectOpened: mocks.onProjectOpened,
-  onProjectClosed: mocks.onProjectClosed,
-  disableProjectBindingsPreservingDrafts: mocks.disableProjectBindingsPreservingDrafts,
+// 局部 fake 仍是显式组合：用真实组合根覆盖生命周期钩子，由测试 bootstrap 自动清理。
+beforeEach(async () => {
+  await replaceTestRendererServices({
+    projectLifecycleHooks: {
+      onProjectOpening: mocks.onProjectOpening,
+      onProjectOpened: mocks.onProjectOpened,
+      onProjectClosed: mocks.onProjectClosed,
+      disableProjectBindingsPreservingDrafts: mocks.disableProjectBindingsPreservingDrafts,
+    },
+  })
 })
 
 function project(key: 'A' | 'B' | 'C'): ProjectData {

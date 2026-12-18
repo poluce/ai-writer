@@ -9,11 +9,12 @@ import type {
   FileNode} from '../shared/ipc-channels'
 import { alertError } from '../shared/dialog-port'
 import { appErrorMessage } from '../i18n/app-errors'
+import { localize } from '../i18n/core'
 import {
   cancelProjectWorkflowsAndWait,
   confirmAndCancelProjectWorkflows} from '../services/ports/project-workflow-gate-port'
-import { useEditorDraftLedgerStore } from './editor-draft-ledger-store'
-import { useLocaleStore } from './locale-store'
+import { getRendererServices } from '../services/ports/renderer-services'
+import { readActiveLocale } from '../shared/active-locale'
 import type { RecentProjectEntry } from '../shared/recent-projects'
 import { requireIpcSuccess } from '../services/ipc-result'
 import {
@@ -25,7 +26,6 @@ import {
   setActiveProjectSnapshot} from '../shared/project-session-context'
 import {
   CONFIG_DRAFT_TAB,
-  composeEditorDraftTabWriter,
   discardProjectEditorDraft,
   getProjectEditorDraft,
   mergeObjectDraftWithRemote,
@@ -33,7 +33,8 @@ import {
   persistProjectEditorDraftLedger,
   rebaseProjectEditorDraft,
   recordProjectEditorEdit,
-  settleProjectEditorSave} from './project-editor-draft-ledger'
+  settleProjectEditorSave} from '../shared/project-editor-draft-ledger'
+import { composeEditorDraftTabWriter, readEditorDraftLedger } from './editor-store'
 import { fsListDirWithSession } from '../services/clients/file-client'
 import { projectCreate, projectDeleteWithSession, projectGetRuntimeContext, projectOpen, projectRecentList, projectRecentRemove, projectSaveWithSession } from '../services/clients/project-client'
 import { dbCloseWithSession, dbProjectCoreGetWithSession } from '../services/clients/project-data-client'
@@ -51,7 +52,7 @@ type LocalizedProjectCopy = Readonly<{
 }>
 
 function projectText(zhCNText: string, enUSText: string): string {
-  return useLocaleStore.getState().text(zhCNText, enUSText)
+  return localize(readActiveLocale(), zhCNText, enUSText)
 }
 
 function projectCopy(zhCNText: string, enUSText: string): LocalizedProjectCopy {
@@ -76,7 +77,7 @@ function projectError(
   if (error === undefined || error === null || error === '') {
     return projectText(fallbackZhCN, fallbackEnUS)
   }
-  return appErrorMessage(useLocaleStore.getState().locale, error)
+  return appErrorMessage(readActiveLocale(), error)
 }
 
 function projectErrorCopy(
@@ -101,7 +102,7 @@ function projectOperationCopy(operation: 'create' | 'open'): LocalizedProjectCop
 
 function readConfigDraftLedger() {
   return parseProjectEditorDraftLedger<NovelConfig>(
-    useEditorDraftLedgerStore.getState().draftLedgers[CONFIG_DRAFT_TAB.id],
+    readEditorDraftLedger(CONFIG_DRAFT_TAB.id),
   )
 }
 
@@ -136,38 +137,22 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
     )
   })
 }
-// 项目生命周期钩子 Seam：project-service 在 initProjectService（组合根装配）
-// 时注册实现；project-store 不再动态导入 project-service，保持 stores 单向。
-export interface ProjectLifecycleHooks {
-  onProjectOpening(projectSession: ProjectSessionContext): Promise<void>
-  /** 分层加载结果；实现方返回 undefined 表示没有分层告警。 */
-  onProjectOpened(projectSession: ProjectSessionContext): Promise<{ warnings: string[] } | undefined>
-  onProjectClosed(projectPath: string | null): Promise<void>
-  disableProjectBindingsPreservingDrafts(projectPath: string | null): void
-}
-
-let projectLifecycleHooks: ProjectLifecycleHooks | null = null
-
-/** 由 project-service 的 initProjectService 调用；测试可直接注册 mock。 */
-export function registerProjectLifecycleHooks(hooks: ProjectLifecycleHooks): void {
-  projectLifecycleHooks = hooks
-}
+// 项目生命周期钩子由组合根在启动前安装的 RendererServices 提供；
+// store 只读取契约，不再持有可变的全局登记函数，缺失时直接 fail-fast。
+export type { ProjectLifecycleHooks } from '../services/ports/renderer-services'
 
 async function callProjectOpening(projectSession: ProjectSessionContext) {
-  if (!projectLifecycleHooks) return
-  await projectLifecycleHooks.onProjectOpening(projectSession)
+  await getRendererServices().projectLifecycleHooks.onProjectOpening(projectSession)
 }
 async function callProjectOpened(projectSession: ProjectSessionContext) {
-  if (!projectLifecycleHooks) return { warnings: [] }
-  return projectLifecycleHooks.onProjectOpened(projectSession)
+  return getRendererServices().projectLifecycleHooks.onProjectOpened(projectSession)
 }
 async function callProjectClosed(projectPath: string | null) {
-  if (!projectLifecycleHooks) return
-  await projectLifecycleHooks.onProjectClosed(projectPath)
+  await getRendererServices().projectLifecycleHooks.onProjectClosed(projectPath)
 }
 
 async function callDisableProjectBindingsPreservingDrafts(projectPath: string | null) {
-  projectLifecycleHooks?.disableProjectBindingsPreservingDrafts(projectPath)
+  getRendererServices().projectLifecycleHooks.disableProjectBindingsPreservingDrafts(projectPath)
 }
 
 async function detachProjectBindings(options: {

@@ -2,17 +2,15 @@ import {
   CHAPTER_CARD_TAB_ID,
   discardChapterCardProjectDraft,
   parseChapterCardDraftLedger,
-  persistChapterCardDraftLedger} from './chapter-card-draft-ledger'
+  persistChapterCardDraftLedger} from '../shared/chapter-card-draft-ledger'
 import { useCharacterStore } from './character-store'
-import { useEditorDraftLedgerStore } from './editor-draft-ledger-store'
-import { useEditorStore } from './editor-store'
+import { composeEditorDraftTabWriter, useEditorStore } from './editor-store'
 import { useProjectStore } from './project-store'
 import {
   CHARACTER_DRAFT_TAB,
   CONFIG_DRAFT_TAB,
-  composeEditorDraftTabWriter,
   createEmptyProjectEditorDraftLedger,
-  parseProjectEditorDraftLedger} from './project-editor-draft-ledger'
+  parseProjectEditorDraftLedger} from '../shared/project-editor-draft-ledger'
 import type { ProjectSessionContext } from '../shared/ipc-channels'
 import {
   projectSessionContextFromProject,
@@ -73,11 +71,10 @@ export function discardAndCloseEditorTab(
     } else if (tab.type === 'config') {
       useProjectStore.getState().discardNovelConfigDraft(projectKey, expectedProjectSession)
     } else if (tab.type === 'chapter-card') {
-      const ledger = parseChapterCardDraftLedger(
-        useEditorDraftLedgerStore.getState().draftLedgers[CHAPTER_CARD_TAB_ID],
-      )
+      const writer = composeEditorDraftTabWriter()
+      const ledger = parseChapterCardDraftLedger(writer.draftLedgers[CHAPTER_CARD_TAB_ID])
       persistChapterCardDraftLedger(
-        composeEditorDraftTabWriter(),
+        writer,
         discardChapterCardProjectDraft(ledger, projectKey),
       )
     }
@@ -108,11 +105,10 @@ export function discardCurrentProjectEditorChanges(
   useCharacterStore.getState().discardDraft(projectKey, expectedProjectSession)
   useProjectStore.getState().discardNovelConfigDraft(projectKey, expectedProjectSession)
 
-  const chapterLedger = parseChapterCardDraftLedger(
-    useEditorDraftLedgerStore.getState().draftLedgers[CHAPTER_CARD_TAB_ID],
-  )
+  const writer = composeEditorDraftTabWriter()
+  const chapterLedger = parseChapterCardDraftLedger(writer.draftLedgers[CHAPTER_CARD_TAB_ID])
   persistChapterCardDraftLedger(
-    composeEditorDraftTabWriter(),
+    writer,
     discardChapterCardProjectDraft(chapterLedger, projectKey),
   )
 
@@ -127,11 +123,11 @@ export function discardCurrentProjectEditorChanges(
  * 会被替换为空账本。最后关闭所有 dirty Tab，固定 Tab 恢复保存内容。
  */
 export function discardAllEditorChanges(): void {
-  const editorBeforeDiscard = useEditorStore.getState()
-  const ledgersBeforeDiscard = useEditorDraftLedgerStore.getState().draftLedgers
+  const writer = composeEditorDraftTabWriter()
   const dirtyTabIds = new Set(
-    editorBeforeDiscard.tabs.filter(tab => tab.dirty).map(tab => tab.id),
+    writer.tabs.filter(tab => tab.dirty).map(tab => tab.id),
   )
+  const ledgersBeforeDiscard = writer.draftLedgers
   const characterLedger = parseProjectEditorDraftLedger<unknown>(
     ledgersBeforeDiscard[CHARACTER_DRAFT_TAB.id],
   )
@@ -164,7 +160,6 @@ export function discardAllEditorChanges(): void {
     }
   }
 
-  const writer = composeEditorDraftTabWriter()
   writer.setDraftLedger(
     CHARACTER_DRAFT_TAB.id,
     JSON.stringify(createEmptyProjectEditorDraftLedger()),

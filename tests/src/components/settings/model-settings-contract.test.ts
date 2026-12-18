@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -8,14 +8,21 @@ function source(file: string): string {
 
 /** 模型设置界面已按内聚拆分为同目录模块；契约断言覆盖全部拆分文件。 */
 function settingsSurface(): string {
+  const formDir = 'src/components/settings/generation-model-form'
   return [
-    'src/components/settings/GenerationModelSettings.tsx',
-    'src/components/settings/GenerationModelForm.tsx',
-    'src/components/settings/GenerationModelChannelCard.tsx',
-    'src/components/settings/GenerationModelFetchModal.tsx',
-    'src/components/settings/GenerationModelTestStatus.tsx',
-    'src/components/settings/generation-model-settings-shared.ts',
-  ].map(source).join('\n')
+    ...[
+      'src/components/settings/GenerationModelSettings.tsx',
+      'src/components/settings/GenerationModelForm.tsx',
+      'src/components/settings/GenerationModelChannelCard.tsx',
+      'src/components/settings/GenerationModelFetchModal.tsx',
+      'src/components/settings/GenerationModelTestStatus.tsx',
+      'src/components/settings/generation-model-settings-shared.ts',
+    ].map(source),
+    ...readdirSync(resolve(process.cwd(), formDir))
+      .filter((name) => /\.tsx?$/.test(name))
+      .sort()
+      .map((name) => source(`${formDir}/${name}`)),
+  ].join('\n')
 }
 
 describe('model settings contract', () => {

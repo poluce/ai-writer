@@ -9,7 +9,8 @@ function source(file: string): string {
 
 describe('novel config generation order', () => {
   it('renders the config editor sections in the same order as the generation chain', () => {
-    const editor = source('src/components/editor/NovelConfigEditor.tsx')
+    // 正文各章节由 NovelConfigDocument 渲染；生成顺序必须与该组件的渲染顺序一致。
+    const editor = source('src/components/editor/novel-config/NovelConfigDocument.tsx')
     const renderedOrder = [...editor.matchAll(/handleFieldGenerate\('(\w+)'\)/g)]
       .map(match => match[1])
 

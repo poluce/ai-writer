@@ -23,11 +23,8 @@ import { useLLMStore } from '../../../../src/stores/llm-store'
 import { useProjectStore } from '../../../../src/stores/project-store'
 import { setDialogPort } from '../../../../src/shared/dialog-port'
 import { createGenerationRuntime } from '../../../../src/services/generation/generation-runtime'
-import { registerGenerationRuntimeEnvironmentProvider } from '../../../../src/services/ports/generation-runtime-environment-port'
-import { createRendererGenerationRuntimeEnvironment } from '../../../../src/application/generation/renderer-environment'
 
 setDialogPort({ alertError: vi.fn() })
-registerGenerationRuntimeEnvironmentProvider(createRendererGenerationRuntimeEnvironment)
 
 function project(id: string, creativeStrategy: CreativeStrategy): ProjectData {
   return {

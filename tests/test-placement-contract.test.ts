@@ -149,13 +149,20 @@ describe('centralized test placement contract', () => {
     const promotionWorkflow = readRepoFile('.github/workflows/cross-platform-runtime-artifact-promotion.yml')
 
     expect(viteConfig).toContain("include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx']")
-    expect(viteConfig).toContain(
-      "setupFiles: ['tests/setup-vela-home.ts', 'tests/setup-locale.ts', 'tests/setup-better-sqlite3.ts']",
-    )
+    for (const setupFile of [
+      'tests/setup-vela-home.ts',
+      'tests/setup-locale.ts',
+      'tests/setup-better-sqlite3.ts',
+      'tests/setup-renderer-services.ts',
+    ]) {
+      expect(viteConfig).toContain(`'${setupFile}'`)
+    }
     expect(viteConfig).not.toMatch(/['"][^'"]*__tests__/)
     expect(browserConfig).not.toMatch(/['"][^'"]*__tests__/)
     expect(browserConfig).toContain("include: ['tests/**/*.browser.tsx']")
-    expect(browserConfig).toContain("setupFiles: ['tests/setup-locale.ts']")
+    expect(browserConfig).toContain(
+      "setupFiles: ['tests/setup-locale.ts', 'tests/setup-renderer-services.ts']",
+    )
     expect(settingsBrowserConfig).not.toMatch(/['"][^'"]*__tests__/)
     for (const name of [
       'embedding-registration-entry',
@@ -174,6 +181,7 @@ describe('centralized test placement contract', () => {
       'tests/setup-vela-home.ts',
       'tests/setup-locale.ts',
       'tests/setup-better-sqlite3.ts',
+      'tests/setup-renderer-services.ts',
       'tests/source-contract.ts',
       'tests/helpers/node-test-secure-file-system.ts',
     ]) {

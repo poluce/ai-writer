@@ -43,8 +43,9 @@ import type {
   PiToolCallInfo,
   RendererActionResult,
 } from '../shared/agent-events'
-import { useLocaleStore } from './locale-store'
+import { readActiveLocale } from '../shared/active-locale'
 import type { Locale } from '../i18n/types'
+import { localize } from '../i18n/core'
 import { agentAbort, agentConfirm, agentDiscardSession, agentPrompt, agentRenameConversation, agentRendererActionResult, onAgentConversationsUpdated, onAgentEvent, onAgentRendererAction } from '../services/clients/agent-client'
 
 
@@ -459,7 +460,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
     get().initializeTools()
 
     const previous = get().getActiveConversation(type)
-    const isEn = useLocaleStore.getState().locale === 'en-US'
+    const isEn = readActiveLocale() === 'en-US'
 
     const prefix = conversationPrefixForAssistantType(type)
     const defaultTitle = isEn
@@ -676,7 +677,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
       logInfo('Agent', 'ignored send while a turn is already in flight')
       return
     }
-    const requestLocale = useLocaleStore.getState().locale
+    const requestLocale = readActiveLocale()
     const text = (zhCNText: string, enUSText: string) => requestLocale === 'en-US' ? enUSText : zhCNText
     let skillInvocation: { skill: LoadedSkill; input: string } | null = null
 
@@ -888,7 +889,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
       ?? streamingConv?.id
       ?? state.activeConversationId
     const cancelledUiLocale = (convId ? inflightTurns.get(convId)?.uiLocale : null)
-      ?? useLocaleStore.getState().locale
+      ?? readActiveLocale()
     const stoppedText = cancelledUiLocale === 'en-US'
       ? '\n\n_(Generation stopped)_'
       : '\n\n_（已停止生成）_'
@@ -921,7 +922,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
       ? { status: 'running' }
       : {
           status: 'failed',
-          error: useLocaleStore.getState().text('用户拒绝执行', 'Rejected by the user'),
+          error: localize(readActiveLocale(), '用户拒绝执行', 'Rejected by the user'),
         })
     if (!conversationId) return
     void agentConfirm(conversationId, toolCallId, confirmed)
@@ -929,7 +930,8 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
         if (result?.success !== false) return
         patchToolCall(toolCallId, {
           status: 'failed',
-          error: useLocaleStore.getState().text(
+          error: localize(
+            readActiveLocale(),
             '会话已失效，无法确认；请重新提问。',
             'The session is gone, so the confirmation was dropped. Please ask again.',
           ),
@@ -938,7 +940,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
       .catch(() => {
         patchToolCall(toolCallId, {
           status: 'failed',
-          error: useLocaleStore.getState().text('确认失败，请重试。', 'Confirmation failed; please retry.'),
+          error: localize(readActiveLocale(), '确认失败，请重试。', 'Confirmation failed; please retry.'),
         })
       })
   },
@@ -1071,7 +1073,7 @@ export function handleAgentEvent({ conversationId, event }: {
           // 日志里留原始报文，界面上给人话。
           content: describeProviderFailure(
             event.message,
-            inflightTurns.get(conversationId)?.uiLocale ?? useLocaleStore.getState().locale,
+            inflightTurns.get(conversationId)?.uiLocale ?? readActiveLocale(),
           ),
           streaming: false,
         }))
@@ -1089,7 +1091,8 @@ if (typeof window !== 'undefined') {
       if (!requestId) return
       const payload: RendererActionResult = result ?? {
         ok: false,
-        error: useLocaleStore.getState().text(
+        error: localize(
+          readActiveLocale(),
           '工作流未能注册到任务中心，已拒绝报告启动成功。',
           'The workflow was not registered in the task panel, so start was not reported as success.',
         ),
