@@ -11,8 +11,10 @@ vi.mock('../../../electron/mcp/mcp-manager', () => ({
   },
 }))
 vi.mock('../../../electron/database', () => ({
-  getCurrentProjectPath: vi.fn(() => '/workspace/novel'),
   getProjectDb: vi.fn(() => ({})),
+}))
+vi.mock('../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: () => ({ projectId: 'test-project', rootPath: '/workspace/novel' }),
 }))
 
 import { buildAgentTools, buildArchitectAgentTools, buildBlueprintAgentTools, buildReviewAgentTools, buildToolsForAssistantType, buildWriterAgentTools, confirmationToolNames, sequentialToolNames } from '../../../electron/pi/tool-builder'

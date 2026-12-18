@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, useMemo, type FocusEvent } fr
 import CodeMirror, { ReactCodeMirrorRef, ViewUpdate } from '@uiw/react-codemirror'
 import { openSearchPanel, closeSearchPanel } from '@codemirror/search'
 import { countDraftUnits } from '../../shared/draft-units'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useAgentStore } from '../../stores/agent-store'
 import { useLayoutStore } from '../../stores/layout-store'
 import { type DraftAnnotation } from '../../shared/draft-annotation'
@@ -58,8 +58,8 @@ export default function CodeMirrorEditor({
   filePath,
   onAddToAssistant,
 }: CodeMirrorEditorProps) {
-  const uiText = useLocaleStore(s => s.text)
-  const uiLocale = useLocaleStore(s => s.locale)
+  const { text: uiText } = useI18n()
+  const { locale: uiLocale } = useI18n()
   const editorRef = useRef<ReactCodeMirrorRef>(null)
 
   // 避免状态回路

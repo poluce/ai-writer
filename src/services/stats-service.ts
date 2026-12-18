@@ -4,12 +4,14 @@
  * 封装 BottomPanel ModelsView 中的 IPC 调用。
  */
 
-import { ipc } from './ipc-client'
+
 import type { ProjectSessionContext } from '../shared/ipc-channels'
 import type { LLMFinishReason } from '../shared/ipc-channels'
 import { sameProjectPathKey } from '../shared/project-session-context'
 import type { WorkflowRun } from './workflows/workflow-contracts'
 import type { SafeDiagnosticWorkflow } from './safe-call-diagnostic'
+import { dbGetLlmHistoryWithSession, dbGetLlmStatsWithSession, dbLlmCallsClearWithSession } from './clients/stats-client'
+
 
 /** LLM 调用统计 */
 export interface LLMStats {
@@ -99,11 +101,7 @@ export function diagnosticWorkflowForCall(
 
 /** 获取 LLM 调用统计 */
 export async function getLLMStats(projectSession: ProjectSessionContext): Promise<LLMStats> {
-  return ipc.invokeWithProjectSession(
-    projectSession,
-    'db:get-llm-stats',
-    projectSession.projectPath,
-  )
+  return dbGetLlmStatsWithSession(projectSession, projectSession.projectPath)
 }
 
 /** 获取最近 LLM 调用记录 */
@@ -111,21 +109,12 @@ export async function getLLMHistory(
   projectSession: ProjectSessionContext,
   limit = 30,
 ): Promise<LLMCallRecord[]> {
-  return (await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:get-llm-history',
-    limit,
-    projectSession.projectPath,
-  )) as unknown as LLMCallRecord[]
+  return (await dbGetLlmHistoryWithSession(projectSession, limit, projectSession.projectPath)) as unknown as LLMCallRecord[]
 }
 
 /** 清空本项目的模型调用记录 */
 export async function clearLLMHistory(projectSession: ProjectSessionContext): Promise<{ success: boolean; deleted: number }> {
-  return ipc.invokeWithProjectSession(
-    projectSession,
-    'db:llm-calls-clear',
-    projectSession.projectPath,
-  )
+  return dbLlmCallsClearWithSession(projectSession, projectSession.projectPath)
 }
 
 /** 同时加载统计和历史（常用组合） */

@@ -2,11 +2,13 @@ import { useState, useEffect, useRef } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useThemeStore, FONT_OPTIONS, type FontId } from '../../stores/theme-store'
 import { NativeSelect } from '../ui/NativeSelect'
-import { ipc } from '../../services/ipc-client'
+
 import { Switch } from '../ui/Switch'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { logFailure } from '../../shared/fail-log'
 import type { Locale } from '../../i18n/types'
+import { configGet, configSet } from '../../services/clients/config-client'
+
 
 function thrownMessage(error: unknown): string {
   if (error instanceof Error) return error.message
@@ -45,7 +47,7 @@ function FontSelect({
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const { locale, text } = useLocaleStore()
+  const { locale, text } = useI18n()
   const current = FONT_OPTIONS.find((o) => o.id === value) ?? FONT_OPTIONS[0]
 
   useEffect(() => {
@@ -148,13 +150,13 @@ function FontSelect({
 
 export function EditorSection() {
   const { writingFont, setWritingFont, uiFont, setUiFont } = useThemeStore()
-  const { locale, setLocale, t, text } = useLocaleStore()
+  const { locale, setLocale, t, text } = useI18n()
   const [autoOpenNextChapterAfterFinalize, setAutoOpenNextChapterAfterFinalize] = useState(false)
   const [autoOpenNextSaving, setAutoOpenNextSaving] = useState(false)
   const [autoOpenNextError, setAutoOpenNextError] = useState<string | null>(null)
 
   useEffect(() => {
-    ipc.invoke('config:get').then((config) => {
+    configGet().then((config) => {
       setAutoOpenNextChapterAfterFinalize(config.autoOpenNextChapterAfterFinalize === true)
     }).catch((error) => {
       logFailure('Settings', 'failed to load editor auto-open-next-chapter config', error)
@@ -167,7 +169,7 @@ export function EditorSection() {
     setAutoOpenNextSaving(true)
     setAutoOpenNextError(null)
     try {
-      const result = await ipc.invoke('config:set', { autoOpenNextChapterAfterFinalize: checked })
+      const result = await configSet({ autoOpenNextChapterAfterFinalize: checked })
       if (!result.success) throw new Error(result.error || text('未知错误', 'Unknown error'))
     } catch (error) {
       setAutoOpenNextChapterAfterFinalize(previous)

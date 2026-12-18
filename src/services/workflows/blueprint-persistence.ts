@@ -12,12 +12,14 @@ import {
   type BlueprintSemanticItem,
 } from '../../shared/blueprint-semantic-contract'
 import { structuredContractDiagnostic } from '../../shared/structured-contract-diagnostic'
-import { ipc } from '../ipc-client'
+
 import type { BlueprintData } from '../../shared/blueprint'
 import type {
   BlueprintRangeCommitMode,
   BlueprintRangeCommitReceipt,
 } from '../../shared/contracts/blueprint-commit'
+import { dbBlueprintCommitRangeWithSession } from '../clients/blueprint-client'
+
 
 /** 章节蓝图类型（由 blueprint-domain 定义）。 */
 type ChapterBlueprint = BlueprintData
@@ -96,18 +98,13 @@ export async function commitDirectoryBlueprintRange(
   operationId: string,
   projectSession: ProjectSessionContext,
 ): Promise<BlueprintRangeCommitReceipt> {
-  const result = await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:blueprint-commit-range',
-    {
+  const result = await dbBlueprintCommitRangeWithSession(projectSession, {
       mode: range.mode,
       operationId,
       startChapter: range.startChapter,
       endChapter: range.endChapter,
       blueprints,
-    },
-    expectedProjectPath,
-  )
+    }, expectedProjectPath)
   if (!result.success || !result.receipt) {
     throw new Error(result.error || '提交章节蓝图失败')
   }

@@ -38,7 +38,7 @@ import { confirm } from '../ui/Confirm'
 import { Input } from '../ui/Input'
 import { NativeSelect } from '../ui/NativeSelect'
 import { toast } from '../ui/Toast'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useLayoutStore } from '../../stores/layout-store'
 import {
   captureProjectSession,
@@ -138,8 +138,8 @@ function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
   const updateNovelConfig = useProjectStore(s => s.updateNovelConfig)
   const saveProject = useProjectStore(s => s.saveProject)
   const addLog = useWorkflowStore.getState().addLog
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
 
   const [generatingField, setGeneratingField] = useState<GeneratableField | null>(null)
   const [editingField, setEditingField] = useState<ProseFieldKey | null>(null)

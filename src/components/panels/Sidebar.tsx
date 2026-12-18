@@ -18,14 +18,14 @@ import {
   registerMenuSetter, unregisterMenuSetter,
   type SidebarMenuState,
 } from './sidebar/sidebar-menu'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 /** 左侧面板 */
 export default function Sidebar() {
   const sidebarView = useLayoutStore(s => s.sidebarView)
   const activeRailItem = useLayoutStore(s => s.activeRailItem)
   const currentProject = useProjectStore(s => s.currentProject)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   // 全局右键菜单状态
   const [sidebarMenu, setSidebarMenu] = useState<SidebarMenuState | null>(null)
 

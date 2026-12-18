@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ipc } from '../services/ipc-client'
+
 import type { ProjectSessionContext } from '../shared/ipc-channels'
 import { sameProjectSessionContext } from '../shared/project-session-context'
 import {
@@ -37,6 +37,8 @@ import {
   setCharacterDraftRenames,
   updateCharacterRename,
 } from './character-rename-ledger'
+import { dbCharacterRosterCommitWithSession, dbCharacterRosterReadWithSession } from '../services/clients/character-client'
+
 
 export type CharacterCurrentState = CharacterStateData
 export type CharacterCard = CharacterData
@@ -297,11 +299,7 @@ export const useCharacterStore = create<CharacterState>()((set, get) => ({
       if (isStaleCharacterLoad(projectSession, requestSequence)) return
     }
     try {
-      const roster = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:character-roster-read',
-        requestedProjectKey,
-      )
+      const roster = await dbCharacterRosterReadWithSession(projectSession, requestedProjectKey)
       if (isStaleCharacterLoad(projectSession, requestSequence)) return
 
       const draftLedger = readCharacterDraftLedger(requestedProjectKey)
@@ -597,19 +595,14 @@ export const useCharacterStore = create<CharacterState>()((set, get) => ({
     async function save(): Promise<void> {
       // 角色主键改名、删除、蓝图结构化引用、角色图谱、revision 和 receipt
       // 都由主进程 roster seam 在同一事务内完成。
-      const result = await ipc.invokeWithProjectSession(
-        activeSession,
-        'db:character-roster-commit',
-        {
+      const result = await dbCharacterRosterCommitWithSession(activeSession, {
           operationId: `manual-character-save-${randomUUID()}`,
           expectedRevision: committedRevision,
           schemaVersion: 1,
           intent: 'manual_edit',
           entries: characterRosterEntriesFromCards(savedCharacters),
           ...(savedRenames.length > 0 ? { renames: savedRenames } : {}),
-        },
-        activeProjectKey,
-      )
+        }, activeProjectKey)
       if (!result.success || !result.receipt) {
         throw new Error(result.error ?? '角色卡保存失败')
       }

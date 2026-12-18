@@ -5,7 +5,7 @@ import {
 } from '../../../services/workflows/commands/base-command'
 import { useProjectStore } from '../../../stores/project-store'
 import { sharedInternalPrompt } from '../../../prompts/internal/load'
-import { ipc } from '../../../services/ipc-client'
+
 import {
   projectSessionContextFromProject,
   sameProjectSessionContext,
@@ -24,6 +24,8 @@ import {
   CHARACTER_ROSTER_JSON_REPAIR_SYSTEM,
   parseCharacterRosterJsonResponse,
 } from '../../../services/workflows/commands/character-roster-json-contract'
+import { dbCharacterRosterCommitWithSession, dbCharacterRosterReadWithSession } from '../../../services/clients/character-client'
+
 
 /**
  * 旧项目修复的模型契约与新架构生成保持相同的版本化输出形状。旧 Markdown
@@ -156,11 +158,7 @@ export class RepairLegacyCharacterRosterCommand extends BaseWorkflowCommand<stri
     this.assertNotCancelled(context)
     assertLegacyRepairSessionCurrent(projectSession)
 
-    const currentSnapshot = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:character-roster-read',
-      expectedProjectPath,
-    )
+    const currentSnapshot = await dbCharacterRosterReadWithSession(projectSession, expectedProjectPath)
     this.assertNotCancelled(context)
     assertLegacyRepairSessionCurrent(projectSession)
     assertExistingCardsAdoptionRequired(currentSnapshot)
@@ -168,10 +166,7 @@ export class RepairLegacyCharacterRosterCommand extends BaseWorkflowCommand<stri
       throw new Error('旧角色图谱已变更，未使用过期快照重建图谱')
     }
 
-    const commitResult = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:character-roster-commit',
-      {
+    const commitResult = await dbCharacterRosterCommitWithSession(projectSession, {
         operationId: context.runId,
         expectedRevision: currentSnapshot.revision,
         schemaVersion: CHARACTER_ROSTER_SCHEMA_VERSION,
@@ -184,9 +179,7 @@ export class RepairLegacyCharacterRosterCommand extends BaseWorkflowCommand<stri
         }),
         intent: 'legacy_cards_adoption',
         expectedLegacyMarkdown: currentSnapshot.legacyMarkdown ?? '',
-      } satisfies CharacterRosterCommitRequest,
-      expectedProjectPath,
-    )
+      } satisfies CharacterRosterCommitRequest, expectedProjectPath)
     if (!commitResult.success) {
       throw new Error(commitResult.error || '既有角色卡采用失败，未改动任何角色数据')
     }
@@ -217,11 +210,7 @@ export class RepairLegacyCharacterRosterCommand extends BaseWorkflowCommand<stri
     assertLegacyRepairSessionCurrent(projectSession)
     const { expectedProjectPath, genre } = this.input
 
-    const sourceSnapshot = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:character-roster-read',
-      expectedProjectPath,
-    )
+    const sourceSnapshot = await dbCharacterRosterReadWithSession(projectSession, expectedProjectPath)
     this.assertNotCancelled(context)
     assertLegacyRepairSessionCurrent(projectSession)
     if (sourceSnapshot.migrationState === 'legacy_cards_preserved') {
@@ -252,11 +241,7 @@ export class RepairLegacyCharacterRosterCommand extends BaseWorkflowCommand<stri
 
     // 模型运行期间作者可能已经手工创建角色卡或重新打开项目；重新读取快照后
     // 以 revision 和原始证据双门禁拒绝陈旧候选。
-    const currentSnapshot = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:character-roster-read',
-      expectedProjectPath,
-    )
+    const currentSnapshot = await dbCharacterRosterReadWithSession(projectSession, expectedProjectPath)
     this.assertNotCancelled(context)
     assertLegacyRepairSessionCurrent(projectSession)
     assertRepairRequired(currentSnapshot)
@@ -264,19 +249,14 @@ export class RepairLegacyCharacterRosterCommand extends BaseWorkflowCommand<stri
       throw new Error('旧角色图谱已变更，未保存过期修复结果')
     }
 
-    const commitResult = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:character-roster-commit',
-      {
+    const commitResult = await dbCharacterRosterCommitWithSession(projectSession, {
         operationId: context.runId,
         expectedRevision: currentSnapshot.revision,
         schemaVersion: candidate.schemaVersion as typeof CHARACTER_ROSTER_SCHEMA_VERSION,
         entries: candidate.entries as CharacterRosterEntry[],
         intent: 'legacy_repair',
         expectedLegacyMarkdown: legacyMarkdown,
-      } satisfies CharacterRosterCommitRequest,
-      expectedProjectPath,
-    )
+      } satisfies CharacterRosterCommitRequest, expectedProjectPath)
     if (!commitResult.success) {
       throw new Error(commitResult.error || '旧角色图谱修复失败，未保存任何角色数据')
     }

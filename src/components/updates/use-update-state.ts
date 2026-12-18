@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { ipc } from '../../services/ipc-client'
+
 import {
   getUpdatePresentation,
   type UpdateError,
   type UpdateState,
 } from '../../services/update-presentation'
+import { isElectron } from '../../services/clients/environment-client'
+import { onUpdateState, updateCheck, updateDeferReminder, updateDownload, updateGetState, updateOpenRelease, updateQuitAndInstall } from '../../services/clients/update-client'
+
 
 const disabledState: UpdateState = {
   status: 'disabled',
@@ -99,15 +102,15 @@ export function useUpdateState() {
   const [lastReminderDays, setLastReminderDays] = useState<7 | 30>(7)
 
   useEffect(() => {
-    if (!ipc.isElectron) return undefined
+    if (!isElectron()) return undefined
 
     let mounted = true
     const applyState = (nextState?: UpdateState) => {
       // 通道未实现或返回空值时按“更新不可用”处理，保证消费方总能拿到稳定状态。
       if (mounted) setState(nextState ?? disabledState)
     }
-    const unsubscribe = ipc.on('update:state', applyState)
-    void ipc.invoke('update:get-state').then(applyState).catch(() => applyState(disabledState))
+    const unsubscribe = onUpdateState(applyState)
+    void updateGetState().then(applyState).catch(() => applyState(disabledState))
 
     return () => {
       mounted = false
@@ -117,7 +120,7 @@ export function useUpdateState() {
 
   useEffect(() => {
     if (
-      !ipc.isElectron
+      !isElectron()
       || !state.availableVersion
       || !state.reminderUntil
       || !state.isReminderDeferred
@@ -126,7 +129,7 @@ export function useUpdateState() {
     let active = true
     const cancel = scheduleReminderRefresh(state.reminderUntil, async () => {
       try {
-        const refreshed = await ipc.invoke('update:get-state')
+        const refreshed = await updateGetState()
         if (active) setState(refreshed)
       } catch {
         // 下一次主进程状态事件或手动检查仍可恢复；不制造误导性错误卡。
@@ -144,11 +147,11 @@ export function useUpdateState() {
   )
 
   const checkForUpdates = useCallback(async () => {
-    if (!presentation.canCheck || !ipc.isElectron) return
+    if (!presentation.canCheck || !isElectron()) return
     setManualCheckRequested(true)
     setManualActionError(undefined)
     try {
-      const response = await ipc.invoke('update:check')
+      const response = await updateCheck()
       setState(response.state)
       setManualActionError(response.error)
     } catch {
@@ -157,12 +160,12 @@ export function useUpdateState() {
   }, [presentation.canCheck])
 
   const deferReminder = useCallback(async (days: 7 | 30) => {
-    if (!presentation.canDefer || !ipc.isElectron) return
+    if (!presentation.canDefer || !isElectron()) return
     setLastReminderDays(days)
     setIsDeferring(true)
     setManualActionError(undefined)
     try {
-      const response = await ipc.invoke('update:defer-reminder', days)
+      const response = await updateDeferReminder(days)
       setState(response.state)
       setManualActionError(response.error)
       if (response.success) setManualCheckRequested(false)
@@ -174,10 +177,10 @@ export function useUpdateState() {
   }, [presentation.canDefer])
 
   const downloadUpdate = useCallback(async () => {
-    if (!presentation.canDownload || !ipc.isElectron) return
+    if (!presentation.canDownload || !isElectron()) return
     setManualActionError(undefined)
     try {
-      const response = await ipc.invoke('update:download')
+      const response = await updateDownload()
       setState(response.state)
       setManualActionError(response.error)
     } catch {
@@ -186,10 +189,10 @@ export function useUpdateState() {
   }, [presentation.canDownload])
 
   const openRelease = useCallback(async () => {
-    if (!presentation.canOpenRelease || !ipc.isElectron) return
+    if (!presentation.canOpenRelease || !isElectron()) return
     setManualActionError(undefined)
     try {
-      const response = await ipc.invoke('update:open-release')
+      const response = await updateOpenRelease()
       setState(response.state)
       setManualActionError(response.error)
     } catch {
@@ -198,10 +201,10 @@ export function useUpdateState() {
   }, [presentation.canOpenRelease])
 
   const requestInstall = useCallback(async () => {
-    if (!presentation.canInstall || !ipc.isElectron) return
+    if (!presentation.canInstall || !isElectron()) return
     setManualActionError(undefined)
     try {
-      const response = await ipc.invoke('update:quit-and-install')
+      const response = await updateQuitAndInstall()
       setState(response.state)
       setManualActionError(response.error)
     } catch {

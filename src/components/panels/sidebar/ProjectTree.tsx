@@ -34,14 +34,14 @@ import { showSidebarMenu } from './sidebar-menu'
 import { createProjectArchTabId } from '../../editor/arch-file-refresh-policy'
 import DraftBoxGroup from './DraftBoxGroup'
 import ManuscriptGroup from './ManuscriptGroup'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import { LatestRequestGate } from '../../editor/latest-request-gate'
 import { beginProjectTreeIdentityTransition } from './project-tree-refresh-policy'
 import {
   captureProjectSession,
   isProjectSessionCurrent,
 } from '../../project-session-gate'
-import { globalEventBus } from '../../../shared/event-bus'
+import { onRefreshResource, onArchFileUpdated } from '../../../application/ui/events'
 import { shouldRefreshBlueprints } from '../../editor/blueprint-refresh'
 
 const ARCH_FILE_EN: Record<string, { label: string; desc: string }> = {
@@ -53,7 +53,7 @@ const ARCH_FILE_EN: Record<string, { label: string; desc: string }> = {
 export default function ProjectTree() {
   const currentProject = useProjectStore(s => s.currentProject)
   const projectSessionEpoch = useProjectStore(s => s.projectSessionEpoch)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   // refreshFileTree / loadAllDrafts 在 refreshAll 内通过 getState() 调用
   // 只订阅 activeRuns
@@ -149,12 +149,12 @@ export default function ProjectTree() {
     })
   }, [currentProject?.path, projectSessionEpoch, refreshAll]) // eslint-disable-line react-hooks/exhaustive-deps -- currentProject 对象引用变化不每次都需重跑
 
-  useEffect(() => globalEventBus.on('ARCH_FILE_UPDATED', (payload) => {
+  useEffect(() => onArchFileUpdated((payload) => {
     if (!isProjectSessionCurrent(payload.projectSession)) return
     void refreshAll()
   }), [refreshAll])
 
-  useEffect(() => globalEventBus.on('REFRESH_RESOURCE', (payload) => {
+  useEffect(() => onRefreshResource((payload) => {
     if (!isProjectSessionCurrent(payload.projectSession)) return
     if (!shouldRefreshBlueprints(payload.resources)) return
     void refreshAll()
@@ -437,7 +437,7 @@ function WorldBuildingGroup({
   onCleared: () => void | Promise<void>
 }) {
   const [open, setOpen] = useState(true)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   const doneCount = ARCH_FILES.filter(f => archStatus[f.key]).length
   const allDone = doneCount === ARCH_FILES.length
@@ -511,7 +511,7 @@ function ArchFileRow({
   isGenerated: boolean
   onCleared: () => void | Promise<void>
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const english = ARCH_FILE_EN[f.key] ?? { label: f.label, desc: f.desc }
   const label = text(f.label, english.label)
   const isCharacterProjection = f.key === 'characters'

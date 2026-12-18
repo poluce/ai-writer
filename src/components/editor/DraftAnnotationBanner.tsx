@@ -4,7 +4,7 @@
  */
 
 import { X } from 'lucide-react'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import type { DraftAnnotation } from '../../shared/draft-annotation'
 
 export interface DraftAnnotationBannerProps {
@@ -14,7 +14,7 @@ export interface DraftAnnotationBannerProps {
 }
 
 export function DraftAnnotationBanner({ open, annotations, onRemove }: DraftAnnotationBannerProps) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   if (!open || annotations.length === 0) return null
 
   return (

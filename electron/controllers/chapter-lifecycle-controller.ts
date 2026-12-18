@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 
 import { isProjectSessionContext } from '../../src/shared/project-session-context'
 import type { DeleteFinalizedChapterRequest } from '../../src/shared/chapter-deletion'
-import { getCurrentProjectPath } from '../database'
+import { getActiveProjectPath } from '../database-lifecycle'
 import {
   chapterDeletionService,
   type ChapterDeletionService,
@@ -21,7 +21,7 @@ export function registerChapterLifecycleController(
       const context = isProjectSessionContext(candidate) ? candidate : undefined
       if (context) args.pop()
       try {
-        const lease = projectAccess.assertCurrentProjectContext(context, getCurrentProjectPath())
+        const lease = projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
         return await (handler as (event: unknown, ...handlerArgs: unknown[]) => unknown)(
           event,
           ...args,

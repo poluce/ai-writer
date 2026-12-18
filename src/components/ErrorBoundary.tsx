@@ -1,7 +1,7 @@
 import { Component, createContext } from 'react'
 import type { ReactNode, ErrorInfo, ContextType } from 'react'
 import { AlertTriangle } from 'lucide-react'
-import { useLocaleStore } from '../stores/locale-store'
+import { getI18nState } from './i18n/use-i18n'
 
 interface Props {
   children: ReactNode
@@ -35,7 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      const text = useLocaleStore.getState().text
+      const text = getI18nState().text
       return (
         <div
           style={{

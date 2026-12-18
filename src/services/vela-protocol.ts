@@ -6,7 +6,12 @@
  */
 
 import type { ProjectSessionContext } from '../shared/ipc-channels'
-import { ipc } from './ipc-client'
+import { dbCharacterRosterReadWithSession } from './clients/character-client'
+import { dbDraftGetFullWithSession, dbRevisionGetFullWithSession } from './clients/draft-client'
+import { dbProjectCoreGetWithSession, dbProjectCoreUpdateWithSession } from './clients/project-data-client'
+import { dbReviewGetFullWithSession } from './clients/review-client'
+
+
 
 // ===== vela://core/ 架构字段映射 =====
 
@@ -32,22 +37,14 @@ export async function readCoreContent(
 ): Promise<string> {
     const key = velaPath.replace('vela://core/', '')
     if (key === 'characters') {
-        const roster = await ipc.invokeWithProjectSession(
-            projectSession,
-            'db:character-roster-read',
-            projectSession.projectPath,
-        )
+        const roster = await dbCharacterRosterReadWithSession(projectSession, projectSession.projectPath)
         // 角色图谱是 roster 的只读投影；未 ready 时仅展示已存档的旧文本证据，
         // 绝不从 project_core.charactersArch 把不一致投影伪装成事实。
         return roster.status === 'ready'
             ? roster.renderedMarkdown
             : roster.legacyMarkdown ?? ''
     }
-    const core = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:project-core-get',
-        projectSession.projectPath,
-    )
+    const core = await dbProjectCoreGetWithSession(projectSession, projectSession.projectPath)
     if (!core) throw new Error('无法读取故事架构内容')
     const fieldMap: Record<string, string> = {
         premise: core.premise || '',
@@ -66,12 +63,7 @@ export async function writeCoreContent(
     if (velaPath === 'vela://core/characters') return false
     const dbField = parseCoreField(velaPath)
     if (!dbField) return false
-    const res = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:project-core-update',
-        { [dbField]: content },
-        projectSession.projectPath,
-    )
+    const res = await dbProjectCoreUpdateWithSession(projectSession, { [dbField]: content }, projectSession.projectPath)
     return res.success === true
 }
 
@@ -85,36 +77,21 @@ export async function readVelaContent(
     if (filePath.startsWith('vela://draft/') || filePath.startsWith('vela://manuscript/')) {
         const prefix = filePath.startsWith('vela://draft/') ? 'vela://draft/' : 'vela://manuscript/'
         const draftId = parseInt(filePath.replace(prefix, ''))
-        const full = await ipc.invokeWithProjectSession(
-            projectSession,
-            'db:draft-get-full',
-            draftId,
-            projectSession.projectPath,
-        )
+        const full = await dbDraftGetFullWithSession(projectSession, draftId, projectSession.projectPath)
         if (!full) throw new Error('虚拟草稿不存在或无法读取')
         return full.content
     }
 
     if (filePath.startsWith('vela://revision/')) {
         const revId = parseInt(filePath.replace('vela://revision/', ''))
-        const full = await ipc.invokeWithProjectSession(
-            projectSession,
-            'db:revision-get-full',
-            revId,
-            projectSession.projectPath,
-        )
+        const full = await dbRevisionGetFullWithSession(projectSession, revId, projectSession.projectPath)
         if (!full) throw new Error('虚拟修稿不存在或无法读取')
         return full.content
     }
 
     if (filePath.startsWith('vela://review/')) {
         const revId = parseInt(filePath.replace('vela://review/', ''))
-        const full = await ipc.invokeWithProjectSession(
-            projectSession,
-            'db:review-get-full',
-            revId,
-            projectSession.projectPath,
-        )
+        const full = await dbReviewGetFullWithSession(projectSession, revId, projectSession.projectPath)
         if (!full) throw new Error('虚拟审稿不存在或无法读取')
         return full.content
     }

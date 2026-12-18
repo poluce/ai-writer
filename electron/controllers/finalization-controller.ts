@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 
-import { getCurrentProjectPath } from '../database'
+import { getActiveProjectPath } from '../database-lifecycle'
 import { projectAccess } from '../services/project-access'
 import { FinalizationService } from '../services/finalization-service'
 import type { ProjectSessionContext } from '../../src/shared/ipc-channels'
@@ -51,7 +51,7 @@ export function registerFinalizationController(): void {
       if (!isProjectSessionContext(context) || !snapshotMatchesContext(candidate, context)) {
         throw new Error('定稿快照与项目会话不匹配')
       }
-      const active = projectAccess.assertCurrentProjectContext(context, getCurrentProjectPath())
+      const active = projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
       return await finalizationService.finalize({
         projectRoot: active.rootPath,
         draftId: candidate.draftId,
@@ -76,7 +76,7 @@ export function registerFinalizationController(): void {
       if (!isProjectSessionContext(context)) {
         throw new Error('缺少项目会话，已拒绝实体稿重试')
       }
-      const active = projectAccess.assertCurrentProjectContext(context, getCurrentProjectPath())
+      const active = projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
       return await finalizationService.retry({
         projectRoot: active.rootPath,
         finalizationId})

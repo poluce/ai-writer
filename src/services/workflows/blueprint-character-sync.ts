@@ -6,7 +6,7 @@ import {
 } from '../../shared/character-roster'
 import type { BlueprintNewCharacterCandidate } from '../../shared/blueprint-semantic-contract'
 import { normalizeCharacterRole } from '../../shared/character-role'
-import { ipc } from '../ipc-client'
+
 import {
   normalizeCharacterCardsForPersistence,
   normalizeCharacterRelationshipEdges,
@@ -14,6 +14,8 @@ import {
 } from './character-card-normalizer'
 import { characterRosterEntryFromCard } from '../character-roster-client'
 import { randomUUID } from '../../utils/id'
+import { dbCharacterRosterCommitWithSession, dbCharacterRosterReadWithSession } from '../clients/character-client'
+
 
 export interface BlueprintCharacterCandidateSource {
   chapterNumber: number
@@ -189,11 +191,7 @@ export async function syncBlueprintCharacterCandidates(
     && !blueprints.some(blueprint => hasRelationshipHints(blueprint.relationshipHints))
   ) return null
 
-  const roster = await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:character-roster-read',
-    expectedProjectPath,
-  )
+  const roster = await dbCharacterRosterReadWithSession(projectSession, expectedProjectPath)
   if (roster.status !== 'ready' && roster.status !== 'empty') {
     throw new Error('角色名单当前不可安全同步；请先完成旧项目修复或处理数据不一致状态')
   }
@@ -244,10 +242,7 @@ export async function syncBlueprintCharacterCandidates(
   }
 
   if (changedExisting.length === 0 && candidates.length === 0) return null
-  const result = await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:character-roster-commit',
-    {
+  const result = await dbCharacterRosterCommitWithSession(projectSession, {
       operationId,
       expectedRevision: roster.revision,
       schemaVersion: 1,
@@ -256,9 +251,7 @@ export async function syncBlueprintCharacterCandidates(
       // keeps legacy free-text relationship evidence read-only and lets the
       // deep module merge only the changed/new structured entries.
       entries: [...changedExisting, ...candidates],
-    },
-    expectedProjectPath,
-  )
+    }, expectedProjectPath)
   assertIpcSuccess(result)
   if (!result.receipt) {
     throw new Error('同步蓝图角色候选未返回已验证的角色名单回执')

@@ -34,7 +34,7 @@ const finalizationClient = vi.hoisted(() => ({
   commitFinalizationSnapshot: vi.fn(),
 }))
 
-vi.mock('../../../../../src/services/finalization-client', () => finalizationClient)
+vi.mock('../../../../../src/services/clients/finalization-client', () => finalizationClient)
 
 const PROJECT_PATH = 'C:\\novels\\blueprint-entities'
 const PROJECT_SESSION = Object.freeze({

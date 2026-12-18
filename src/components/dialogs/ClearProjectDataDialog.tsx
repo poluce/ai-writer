@@ -4,7 +4,7 @@ import { AlertTriangle, FileText, FolderTree, Loader2, Map, Trash2 } from 'lucid
 import { clearProjectData, type ClearProjectDataOptions } from '../../application/project/project-clear-service'
 import { alertError } from '../ui/AlertDialog'
 import { Button } from '../ui/Button'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useProjectStore } from '../../stores/project-store'
 import {
   captureProjectSession,
@@ -76,7 +76,7 @@ function ClearProjectDataDialogContents({
   const currentProject = useProjectStore(s => s.currentProject)
   const [clearingSession, setClearingSession] = useState<ProjectSessionContext | null>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   const selectedCount = useMemo(
     () => OPTIONS.filter(option => selected[option.key]).length,

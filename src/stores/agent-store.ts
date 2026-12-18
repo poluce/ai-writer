@@ -34,7 +34,7 @@ import {
   formatDraftPassageCitations,
   type DraftPassageCitation,
 } from '../shared/draft-excerpt'
-import { ipc } from '../services/ipc-client'
+
 import { logFailure, logInfo } from '../shared/fail-log'
 import { describeProviderFailure } from '../shared/provider-error-message'
 import { describeAgentTurnRefusal } from '../shared/agent-turn-refusal'
@@ -45,6 +45,8 @@ import type {
 } from '../shared/agent-events'
 import { useLocaleStore } from './locale-store'
 import type { Locale } from '../i18n/types'
+import { agentAbort, agentConfirm, agentDiscardSession, agentPrompt, agentRenameConversation, agentRendererActionResult, onAgentConversationsUpdated, onAgentEvent, onAgentRendererAction } from '../services/clients/agent-client'
+
 
 // ===== 类型定义 =====
 
@@ -494,7 +496,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
 
   deleteConversation: (id) => {
     // Pi 会话存档跟着一起删。
-    void ipc.invoke('agent:discard-session', id).catch((error) => {
+    void agentDiscardSession(id).catch((error) => {
       logFailure('Agent', 'discard conversation session failed', error, { conversationId: id })
     })
     set(state => {
@@ -510,7 +512,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
   },
 
   renameConversation: (id, title) => {
-    void ipc.invoke('agent:rename-conversation', id, title).catch(() => {})
+    void agentRenameConversation(id, title).catch(() => {})
     set(state => ({
       conversations: state.conversations.map(c => c.id === id ? { ...c, title, updatedAt: Date.now() } : c),
     }))
@@ -522,7 +524,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
       ? state.conversations.filter(c => (c.assistantType ?? 'general') === type)
       : state.conversations
     for (const conversation of toDelete) {
-      void ipc.invoke('agent:discard-session', conversation.id).catch((error) => {
+      void agentDiscardSession(conversation.id).catch((error) => {
         logFailure('Agent', 'discard conversation session failed', error, {
           conversationId: conversation.id,
         })
@@ -690,7 +692,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
           case 'clear': {
             const activeConv = get().getActiveConversation(type)
             if (activeConv) {
-              void ipc.invoke('agent:discard-session', activeConv.id).catch((error) => {
+              void agentDiscardSession(activeConv.id).catch((error) => {
                 logFailure('Agent', 'discard conversation session on clear failed', error, { conversationId: activeConv.id })
               })
               set(state => ({
@@ -810,7 +812,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
       ),
     }))
     if (isFirstMsg) {
-      void ipc.invoke('agent:rename-conversation', convId, newTitle).catch(() => {})
+      void agentRenameConversation(convId, newTitle).catch(() => {})
     }
     // 辅助函数：更新助手消息
     const updateAssistantMsg = (updater: (msg: AgentMessage) => AgentMessage) => {
@@ -836,18 +838,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
       // 技能目录随系统提示词一起下发：注册表可能刚开始加载（例如刚清空会话后
       // 新建第一条），先等它，别把空目录发给模型。
       await skillRegistry.ensureLoaded()
-      const result = await ipc.invoke(
-        'agent:prompt',
-        convId,
-        content.trim(),
-        modelId,
-        captureAgentEditorSnapshot(),
-        toAgentPromptHistory(conv.messages),
-        buildAgentSkillCatalog(executionContext.writingLanguage),
-        thinkingLevel,
-        get().executionMode,
-        resolvedAssistantType,
-      )
+      const result = await agentPrompt(convId, content.trim(), modelId, captureAgentEditorSnapshot(), toAgentPromptHistory(conv.messages), buildAgentSkillCatalog(executionContext.writingLanguage), thinkingLevel, get().executionMode, resolvedAssistantType)
       if (!result.success) {
         logFailure('Agent', 'renderer prompt returned failure', undefined, {
           conversationId: convId,
@@ -903,7 +894,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
       : '\n\n_（已停止生成）_'
     // 通知主进程中止当前会话的 Agent
     if (convId) {
-      await ipc.invoke('agent:abort', convId)
+      await agentAbort(convId)
       inflightTurns.delete(convId)
     }
 
@@ -933,7 +924,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
           error: useLocaleStore.getState().text('用户拒绝执行', 'Rejected by the user'),
         })
     if (!conversationId) return
-    void ipc.invoke('agent:confirm', conversationId, toolCallId, confirmed)
+    void agentConfirm(conversationId, toolCallId, confirmed)
       .then(result => {
         if (result?.success !== false) return
         patchToolCall(toolCallId, {
@@ -1091,9 +1082,9 @@ export function handleAgentEvent({ conversationId, event }: {
 }
 
 if (typeof window !== 'undefined') {
-  ipc.on('agent:event', handleAgentEvent)
+  onAgentEvent(handleAgentEvent)
 
-  ipc.on('agent:renderer-action', ({ action, requestId }) => {
+  onAgentRendererAction(({ action, requestId }) => {
     void dispatchAgentRendererAction(action).then((result) => {
       if (!requestId) return
       const payload: RendererActionResult = result ?? {
@@ -1103,18 +1094,18 @@ if (typeof window !== 'undefined') {
           'The workflow was not registered in the task panel, so start was not reported as success.',
         ),
       }
-      return ipc.invoke('agent:renderer-action-result', requestId, payload)
+      return agentRendererActionResult(requestId, payload)
     }).catch((error) => {
       logFailure('Agent', 'renderer action reply failed', error, { requestId })
       if (!requestId) return
-      return ipc.invoke('agent:renderer-action-result', requestId, {
+      return agentRendererActionResult(requestId, {
         ok: false,
         error: error instanceof Error ? error.message : String(error),
       })
     })
   })
 
-  ipc.on('agent:conversations-updated', async () => {
+  onAgentConversationsUpdated(async () => {
     const currentSession = useAgentStore.getState().dataProjectSession
     if (!currentSession) return
     try {

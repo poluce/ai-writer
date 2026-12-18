@@ -7,7 +7,7 @@ import type {
   PlotTreeSnapshot,
   PlotTreeSourceReference,
 } from '../../shared/plot-tree'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { Button } from '../ui/Button'
 import { Label } from '../ui/Label'
 import { NativeSelect } from '../ui/NativeSelect'
@@ -84,7 +84,7 @@ export default function PlotTreeView({
   onClear,
   onOpenSource,
 }: PlotTreeViewProps) {
-  const text = useLocaleStore(state => state.text)
+  const { text } = useI18n()
   const viewportRef = useRef<HTMLDivElement>(null)
   const [selectedEvent, setSelectedEvent] = useState<PlotTreeEvent | null>(null)
   const [requestedWindowStart, setRequestedWindowStart] = useState<number | null>(null)

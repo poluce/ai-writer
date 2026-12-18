@@ -10,7 +10,7 @@ import {
 import type { GlobalConfig, LLMFinishReason, LLMRequest, ModelDiscoveryRequest, ModelProfile, TokenUsage } from '../../src/shared/ipc-channels'
 import { isProjectSessionContext } from '../../src/shared/project-session-context'
 import { resolveGenerationParameters, type ResolvedGenerationParameters } from '../llm/generation-parameter-policy'
-import { getCurrentProjectPath } from '../database'
+import { getActiveProjectPath } from '../database-lifecycle'
 import { LLMHistoryRepository } from '../repositories/llm-repository'
 import { projectAccess } from '../services/project-access'
 import { ModelDiscoveryService } from '../services/model-discovery-service'
@@ -185,7 +185,7 @@ function recordProviderOutcome(
 ): void {
   if (!isProjectSessionContext(request.projectSession)) return
   try {
-    projectAccess.assertCurrentProjectContext(request.projectSession, getCurrentProjectPath())
+    projectAccess.assertCurrentProjectContext(request.projectSession, getActiveProjectPath())
     LLMHistoryRepository.logCall({
       modelId: model.id,
       modelName: model.name || model.modelName,

@@ -5,12 +5,16 @@
  * 避免组件直接与 IPC 通信。
  */
 
-import { ipc } from './ipc-client'
+
 import type {
   AppErrorCode,
   AppFailure,
   ProjectSessionContext,
 } from '../shared/ipc-channels'
+import { fsGrantReadFile } from './clients/file-client'
+import { kbBackfillVectors, kbClearAll, kbGetVectorlessCount, kbImportPlanningTextWithSession, kbListDocuments, kbRemoveDocument, kbStats } from './clients/knowledge-client'
+import { dialogSelectKnowledgeFiles } from './clients/window-client'
+
 
 export interface PlanningMaterial {
   fileName: string
@@ -74,41 +78,41 @@ export interface VectorRebuildStatus {
 
 /** 加载文档列表 */
 export async function listDocuments(expectedProjectPath: string): Promise<KBDocument[]> {
-  return unwrapKnowledgeValue(await ipc.invoke('kb:list-documents', expectedProjectPath))
+  return unwrapKnowledgeValue(await kbListDocuments(expectedProjectPath))
 }
 
 /** 获取知识库统计 */
 export async function getStats(expectedProjectPath: string): Promise<KBStatsData> {
-  return unwrapKnowledgeValue(await ipc.invoke('kb:stats', expectedProjectPath))
+  return unwrapKnowledgeValue(await kbStats(expectedProjectPath))
 }
 
 /** 获取缺失向量的文档块数量 */
 export async function getVectorlessCount(expectedProjectPath: string): Promise<number> {
-  const result = unwrapKnowledgeValue(await ipc.invoke('kb:get-vectorless-count', expectedProjectPath))
+  const result = unwrapKnowledgeValue(await kbGetVectorlessCount(expectedProjectPath))
   return result.count
 }
 
 /** 执行向量回填 */
 export async function backfillVectors(expectedProjectPath: string): Promise<{ success: boolean; processed: number; failed: number; error?: string }> {
-  return ipc.invoke('kb:backfill-vectors', expectedProjectPath) as Promise<{ success: boolean; processed: number; failed: number; error?: string }>
+  return kbBackfillVectors(expectedProjectPath) as Promise<{ success: boolean; processed: number; failed: number; error?: string }>
 }
 
 /** 清空当前项目知识库 */
 export async function clearKnowledgeBase(expectedProjectPath: string): Promise<{ success: boolean; error?: string }> {
-  return ipc.invoke('kb:clear-all', expectedProjectPath)
+  return kbClearAll(expectedProjectPath)
 }
 
 export async function removeKnowledgeDocument(docId: string, expectedProjectPath: string) {
-  return ipc.invoke('kb:remove-document', docId, expectedProjectPath)
+  return kbRemoveDocument(docId, expectedProjectPath)
 }
 
 /** 读取用户通过系统文件选择器明确授权的创作资料。 */
 export async function selectPlanningMaterials(): Promise<PlanningMaterial[]> {
-  const grants = await ipc.invoke('dialog:select-knowledge-files')
+  const grants = await dialogSelectKnowledgeFiles()
   if (!grants) return []
   const materials: PlanningMaterial[] = []
   for (const grant of grants) {
-    const result = await ipc.invoke('fs:grant-read-file', grant.grantId)
+    const result = await fsGrantReadFile(grant.grantId)
     if (!result.success) throw new Error(result.error || `Could not read ${grant.displayName}`)
     materials.push({ fileName: grant.displayName, text: result.content })
   }
@@ -120,11 +124,5 @@ export async function importPlanningMaterial(
   projectSession: ProjectSessionContext,
   material: PlanningMaterial,
 ) {
-  return ipc.invokeWithProjectSession(
-    projectSession,
-    'kb:import-planning-text',
-    material.text,
-    material.fileName,
-    projectSession.projectPath,
-  )
+  return kbImportPlanningTextWithSession(projectSession, material.text, material.fileName, projectSession.projectPath)
 }

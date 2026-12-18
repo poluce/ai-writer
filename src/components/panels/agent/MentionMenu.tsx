@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { searchMentionTargets, type MentionTarget } from '../../../services/agent/intent-router'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 
 const mentionTargetIcons = {
   architecture: Map,
@@ -37,8 +37,8 @@ interface Props {
 }
 
 export default function MentionMenu({ query, onSelect, onClose, position }: Props) {
-  const locale = useLocaleStore(state => state.locale)
-  const text = useLocaleStore(state => state.text)
+  const { locale } = useI18n()
+  const { text } = useI18n()
   const [selectedIndex, setSelectedIndex] = useState(0)
   const menuRef = useRef<HTMLDivElement>(null)
 

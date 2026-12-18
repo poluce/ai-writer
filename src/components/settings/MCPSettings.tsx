@@ -13,7 +13,7 @@ import {
   Layers,
 } from 'lucide-react'
 import { useMCPStore } from '../../stores/mcp-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { Label } from '../ui/Label'
@@ -74,7 +74,7 @@ function linesOf(value: string): string[] {
  * 全部变更走主进程原子写盘。
  */
 export default function MCPSettings() {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const {
     configs,
     servers,

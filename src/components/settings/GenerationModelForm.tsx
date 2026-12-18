@@ -23,7 +23,7 @@ import { Label } from '../ui/Label'
 import { NativeSelect } from '../ui/NativeSelect'
 import { cn } from '../../lib/utils'
 import { useLLMStore } from '../../stores/llm-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { randomUUID } from '../../utils/id'
 import { toast } from '../ui/Toast'
 import {
@@ -93,8 +93,8 @@ export function ModelForm({
   /** 把发现到的模型批量加成同一渠道下的新档案。 */
   onAddModels: (template: ModelProfile, modelNames: readonly string[]) => Promise<void>
 }) {
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   const [showKey, setShowKey] = useState(false)
   const [showDiscoveryModal, setShowDiscoveryModal] = useState(false)
 

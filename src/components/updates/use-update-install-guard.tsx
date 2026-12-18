@@ -4,7 +4,7 @@ import { Download } from 'lucide-react'
 import { countUnsavedEditorItems } from '../../stores/editor-unsaved'
 import { useEditorDraftLedgerStore } from '../../stores/editor-draft-ledger-store'
 import { useEditorStore } from '../../stores/editor-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow-store'
 import { Button } from '../ui/Button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/Dialog'
@@ -22,7 +22,7 @@ export interface UpdateInstallGuardOptions {
  * 欢迎页更新卡与全局更新提醒共用同一套守卫与对话框，保证两条入口行为一致。
  */
 export function useUpdateInstallGuard({ requestInstall, onBlockedDialogClose }: UpdateInstallGuardOptions) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const tabs = useEditorStore(s => s.tabs)
   const draftLedgers = useEditorDraftLedgerStore(s => s.draftLedgers)
   const activeRuns = useWorkflowStore(s => s.activeRuns)

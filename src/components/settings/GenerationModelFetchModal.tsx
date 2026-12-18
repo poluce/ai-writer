@@ -8,7 +8,7 @@ import type { DiscoveredModel } from '../../shared/ipc-channels'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { cn } from '../../lib/utils'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 export function FetchModelsModal({
   open,
@@ -23,7 +23,7 @@ export function FetchModelsModal({
   alreadyAddedModelNames: string[]
   onAddModels: (modelNames: string[]) => void
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
 

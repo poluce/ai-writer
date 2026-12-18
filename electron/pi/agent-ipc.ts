@@ -20,7 +20,7 @@ import {
   GLOBAL_CONFIG_PATH,
   DEFAULT_GLOBAL_CONFIG,
 } from '../utils/config-utils'
-import { getCurrentProjectPath } from '../database'
+import { capturePiProjectContext } from './project-context'
 import { logFailure } from '../../src/shared/fail-log'
 import { ProjectCoreRepository } from '../repositories/project-core-repository'
 import { buildAssistantPromptPreview } from './assistant-prompt'
@@ -68,13 +68,18 @@ function resolveLanguage(): WritingLanguage {
   return core?.writingLanguage ?? DEFAULT_WRITING_LANGUAGE
 }
 
+/** 当前助手项目根：仅取自冻结的可信项目会话租约，不直接读取数据库全局路径。 */
+function activeAgentProjectPath(): string | null {
+  return capturePiProjectContext()?.rootPath ?? null
+}
+
 function resolveSystemPrompt(
   skills?: readonly AgentSkillCatalogEntry[],
   assistantType: AssistantType = 'general',
 ): string {
   // 助手只在项目内工作：L0 项目事实与项目级模块覆盖都以当前书为准。
   const core = ProjectCoreRepository.get()
-  const projectPath = getCurrentProjectPath()
+  const projectPath = activeAgentProjectPath()
   const language = core?.writingLanguage ?? DEFAULT_WRITING_LANGUAGE
   return buildAssistantPromptPreview({
     assistantType,
@@ -109,7 +114,7 @@ let conversationStore: AgentConversationStore | null = null
 let conversationStorePath: string | null = null
 
 function resolveConversationStore(): AgentConversationStore | null {
-  const projectPath = getCurrentProjectPath()
+  const projectPath = activeAgentProjectPath()
   if (!projectPath) {
     closeConversationStore()
     return null
@@ -176,7 +181,7 @@ export function registerAgentController(): void {
     resolveConversationStore: () => resolveConversationStore(),
     // 执行工具的沙箱钉在项目根；没有项目时助手整体不可用。
     resolveToolEnvironment: () => {
-      const projectPath = getCurrentProjectPath()
+      const projectPath = activeAgentProjectPath()
       return projectPath ? projectExecutionEnv(projectPath) : null
     },
     // 技能正文以磁盘为准：只有落在技能根内的路径才允许直读。
@@ -184,7 +189,7 @@ export function registerAgentController(): void {
       const roots: string[] = []
       const userRoot = userSkillsRoot()
       if (userRoot) roots.push(userRoot)
-      const projectPath = getCurrentProjectPath()
+      const projectPath = activeAgentProjectPath()
       if (projectPath) roots.push(projectSkillsRoot(projectPath))
       return roots
     },
@@ -257,7 +262,7 @@ export function registerAgentController(): void {
         language,
         core,
         skills: catalog,
-        projectPath: getCurrentProjectPath(),
+        projectPath: activeAgentProjectPath(),
       })
       return {
         success: true,

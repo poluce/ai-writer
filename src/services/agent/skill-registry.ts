@@ -10,7 +10,7 @@
  * Skill 格式兼容 Cursor 的 SKILL.md 生态。
  */
 
-import { ipc } from '../ipc-client'
+
 import { logFailure } from '../../shared/fail-log'
 import { readActiveProject } from '../active-project'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
@@ -25,6 +25,8 @@ import type {
   WritingSkillCatalogDiagnostic,
   WritingSkillCatalogRecord,
 } from '../../shared/writing-skill-catalog'
+import { skillsLoadCatalogWithSession, skillsLoadUserCatalog } from '../clients/skills-client'
+
 
 // ===== 类型定义 =====
 
@@ -118,12 +120,8 @@ class SkillRegistryImpl {
     const projectSession = projectSessionContextFromProject(readActiveProject())
     try {
       const catalog = projectSession
-        ? await ipc.invokeWithProjectSession(
-          projectSession,
-          'skills:load-catalog',
-          projectSession.projectPath,
-        )
-        : await ipc.invoke('skills:load-user-catalog')
+        ? await skillsLoadCatalogWithSession(projectSession, projectSession.projectPath)
+        : await skillsLoadUserCatalog()
       this.diagnostics = catalog?.diagnostics ?? []
       let count = 0
       for (const record of catalog?.skills ?? []) {

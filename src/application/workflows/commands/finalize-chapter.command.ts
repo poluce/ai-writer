@@ -7,9 +7,9 @@ import type { StepCallbacks, WorkflowContext } from '../../../stores/workflow-st
 import { useProjectStore } from '../../../stores/project-store'
 import { resolvePromptTemplate } from '../../../services/prompt-templates'
 import { PostProcessPromptBuilder } from '../../../services/prompts/prompt-builder'
-import { ipc } from '../../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../../services/ipc-result'
-import { commitFinalizationSnapshot } from '../../../services/finalization-client'
+import { commitFinalizationSnapshot } from '../../../services/clients/finalization-client'
 import type { FinalizationSnapshot } from '../../../services/finalization-snapshot'
 import {
   projectSessionContextFromProject,
@@ -45,6 +45,12 @@ import {
 import { writingLanguageText } from '../../../shared/writing-language'
 import { localize } from '../../../i18n/core'
 import type { Locale } from '../../../i18n/types'
+import { dbBlueprintGetWithSession, dbBlueprintUpdateNotesWithSession } from '../../../services/clients/blueprint-client'
+import { dbCharacterRosterCommitWithSession, dbCharacterRosterReadWithSession, dbContinuitySaveCharacterStateCandidatesWithSession } from '../../../services/clients/character-client'
+import { dbFinalizationLinkKnowledgeDocumentWithSession } from '../../../services/clients/finalization-data-client'
+import { kbImportTextWithSession } from '../../../services/clients/knowledge-client'
+import { dbContinuityReadSourceWithSession, dbContinuitySaveFinalizedWithSession } from '../../../services/clients/project-data-client'
+
 
 export interface FinalizeChapterParams {
   draftPath: string
@@ -262,13 +268,7 @@ export function buildFinalizePostProcessSteps(
             `Chapter ${chapterNumber} ${chapterTitle}.txt`,
           )
         : `chapter_${chapterNumber}.txt`
-      const result = await ipc.invokeWithProjectSession(
-        projectSession,
-        'kb:import-text',
-        draftContent,
-        contentFileName,
-        _project.path,
-      ) as { success: boolean; error?: string; chunkCount?: number; docId?: string }
+      const result = await kbImportTextWithSession(projectSession, draftContent, contentFileName, _project.path) as { success: boolean; error?: string; chunkCount?: number; docId?: string }
       requireIpcSuccess(result, text('导入知识库', 'Import into knowledge base'))
       if (finalizedDraftId !== undefined) {
         if (!result.docId) throw new Error(workflowUiText(
@@ -276,13 +276,7 @@ export function buildFinalizePostProcessSteps(
           '知识库导入成功但缺少文档身份收据',
           'The knowledge-base import succeeded but returned no document identity receipt.',
         ))
-        const linked = await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:finalization-link-knowledge-document',
-          finalizedDraftId,
-          result.docId,
-          _project.path,
-        )
+        const linked = await dbFinalizationLinkKnowledgeDocumentWithSession(projectSession, finalizedDraftId, result.docId, _project.path)
         requireIpcSuccess(linked, text(
           '登记定稿知识文档身份',
           'Link finalized knowledge document identity',
@@ -343,19 +337,14 @@ export function buildFinalizePostProcessSteps(
             draftContent,
             chapterEntities,
           )
-          const continuityResult = await ipc.invokeWithProjectSession(
-            projectSession,
-            'db:continuity-save-finalized',
-            {
+          const continuityResult = await dbContinuitySaveFinalizedWithSession(projectSession, {
               draftId: finalizedDraftId,
               chapterNumber,
               chapterNotes: cleanNotes,
               facts,
               projectionGeneration: projectionGeneration!,
               source: finalizedSource!,
-            },
-            _project.path,
-          )
+            }, _project.path)
           requireIpcSuccess(continuityResult, text(
             '保存定稿连续性事实',
             'Save finalized continuity facts',
@@ -369,13 +358,7 @@ export function buildFinalizePostProcessSteps(
 
         // 兼容已有蓝图项目；作者原稿无蓝图时，权威事实仍已由定稿投影保存。
         if (context?.cancelled) throw new Error(workflowUiText(context, '工作流已取消', 'Workflow was cancelled.'))
-        const result = await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:blueprint-update-notes',
-          chapterNumber,
-          cleanNotes,
-          _project.path,
-        )
+        const result = await dbBlueprintUpdateNotesWithSession(projectSession, chapterNumber, cleanNotes, _project.path)
         requireIpcSuccess(result, text('写入章节剧情要点', 'Write chapter plot notes'))
         callbacks.log(
           result.updated === false
@@ -411,11 +394,7 @@ export function buildFinalizePostProcessSteps(
         ))
         // 章节定稿只更新已存在的结构化角色状态。新角色必须来自作者确认
         // 或已提交蓝图的明确候选，不能由正文后处理模型自由创建。
-        const roster = await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:character-roster-read',
-          _project.path,
-        )
+        const roster = await dbCharacterRosterReadWithSession(projectSession, _project.path)
         if (roster.status !== 'ready' && roster.status !== 'empty') {
           throw new Error(workflowUiText(
             context,
@@ -489,10 +468,7 @@ export function buildFinalizePostProcessSteps(
 
         if (updatedCount > 0) {
           if (context?.cancelled) throw new Error(workflowUiText(context, '工作流已取消', 'Workflow was cancelled.'))
-          const result = await ipc.invokeWithProjectSession(
-            projectSession,
-            'db:character-roster-commit',
-            {
+          const result = await dbCharacterRosterCommitWithSession(projectSession, {
               operationId: `chapter-progress-${context.runId}-${chapterNumber}`,
               expectedRevision: roster.revision,
               schemaVersion: 1,
@@ -501,9 +477,7 @@ export function buildFinalizePostProcessSteps(
               // chapter_progress only carries changed state for confirmed
               // characters; it never echoes untouched legacy relationship notes.
               entries: changedEntries,
-            },
-            _project.path,
-          )
+            }, _project.path)
           if (!result.success || !result.receipt) {
             throw new Error(result.error || workflowUiText(
               context,
@@ -519,18 +493,13 @@ export function buildFinalizePostProcessSteps(
                 'The character-state candidates are missing the continuity projection watermark.',
               ))
             }
-            const candidateResult = await ipc.invokeWithProjectSession(
-              projectSession,
-              'db:continuity-save-character-state-candidates',
-              {
+            const candidateResult = await dbContinuitySaveCharacterStateCandidatesWithSession(projectSession, {
                 draftId: finalizedDraftId!,
                 chapterNumber,
                 candidates: blockedCandidates,
                 projectionGeneration,
                 source: finalizedSource!,
-              },
-              _project.path,
-            )
+              }, _project.path)
             requireIpcSuccess(candidateResult, text(
               '保存角色状态原文定位候选',
               'Save character-state prose locators',
@@ -577,12 +546,7 @@ export class RunFinalizePostProcessCommand extends BaseWorkflowCommand<PostProce
 
   private async executeWithinGeneration({ context, callbacks }: CommandExecuteParams): Promise<PostProcessStatus> {
     const projectSession = requireWorkflowProjectSession(context)
-    const finalizedSource = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:continuity-read-source',
-      this.params.draftId,
-      this.params.project.path,
-    )
+    const finalizedSource = await dbContinuityReadSourceWithSession(projectSession, this.params.draftId, this.params.project.path)
     const frozen = finalizedSource.status === 'valid' ? finalizedSource.snapshot : null
     if (
       !frozen
@@ -747,12 +711,7 @@ export class FinalizeChapterCommand extends BaseWorkflowCommand<void> {
     )
     const chapterEntities = this.params.chapterInfo.characters.length > 0
       ? this.params.chapterInfo.characters
-      : (await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:blueprint-get',
-          snapshot.chapterNumber,
-          project.path,
-        ))?.characters ?? []
+      : (await dbBlueprintGetWithSession(projectSession, snapshot.chapterNumber, project.path))?.characters ?? []
     await new RunFinalizePostProcessCommand({
       project,
       chapterNumber: snapshot.chapterNumber,

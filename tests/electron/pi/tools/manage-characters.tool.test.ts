@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createManageCharactersTool } from '../../../../electron/pi/tools/manage-characters.tool.ts'
 import { CharacterRosterRepository } from '../../../../electron/repositories/character-roster-repository'
 import { BlueprintRepository } from '../../../../electron/repositories/blueprint-repository'
-import * as databaseModule from '../../../../electron/database'
+import { SummaryRepository } from '../../../../electron/repositories/summary-repository'
+import * as lifecycleModule from '../../../../electron/database-lifecycle'
+import * as projectContextModule from '../../../../electron/pi/project-context'
 import type { CharacterRosterEntry } from '../../../../src/shared/character-roster'
 
 vi.mock('../../../../electron/repositories/character-roster-repository', () => ({
@@ -19,9 +21,18 @@ vi.mock('../../../../electron/repositories/blueprint-repository', () => ({
   },
 }))
 
-vi.mock('../../../../electron/database', () => ({
-  getCurrentProjectPath: vi.fn(),
-  getProjectDb: vi.fn(),
+vi.mock('../../../../electron/repositories/summary-repository', () => ({
+  SummaryRepository: {
+    readCharacterStateSnapshotAt: vi.fn(),
+  },
+}))
+
+vi.mock('../../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: vi.fn(),
+}))
+
+vi.mock('../../../../electron/database-lifecycle', () => ({
+  isProjectDatabaseOpen: vi.fn(),
 }))
 
 function textOf(res: { content: Array<{ type: string; text?: string }> }): string {
@@ -35,7 +46,6 @@ function textOf(res: { content: Array<{ type: string; text?: string }> }): strin
 describe('manage_characters tool', () => {
   let mockEntries: CharacterRosterEntry[]
   let mockSnapshot: { revision: number; status: string; entries: CharacterRosterEntry[] }
-  let mockDb: { prepare: ReturnType<typeof vi.fn> }
   let mockBlueprints: Array<{ chapterNumber: number; title: string; characters: string[] }>
   let emittedActions: unknown[]
 
@@ -138,16 +148,11 @@ describe('manage_characters tool', () => {
       { chapterNumber: 5, title: '黑市风云', characters: ['陆舟'] },
     ]
 
-    mockDb = {
-      prepare: vi.fn().mockReturnValue({
-        get: vi.fn(),
-        all: vi.fn(),
-        run: vi.fn(),
-      }),
-    }
-
-    vi.mocked(databaseModule.getCurrentProjectPath).mockReturnValue('/workspace/novel')
-    vi.mocked(databaseModule.getProjectDb).mockReturnValue(mockDb as never)
+    vi.mocked(projectContextModule.capturePiProjectContext).mockReturnValue({
+      projectId: 'test-project',
+      rootPath: '/workspace/novel',
+    })
+    vi.mocked(lifecycleModule.isProjectDatabaseOpen).mockReturnValue(true)
     vi.mocked(CharacterRosterRepository.read).mockReturnValue(mockSnapshot as never)
     vi.mocked(BlueprintRepository.getAll).mockReturnValue(mockBlueprints as never)
     vi.mocked(BlueprintRepository.getByChapter).mockImplementation((num: number) => {
@@ -214,18 +219,17 @@ describe('manage_characters tool', () => {
     })
 
     it('retrieves chapter historical snapshot when chapter_number is provided', async () => {
-      mockDb.prepare.mockReturnValue({
-        get: vi.fn().mockReturnValue({
-          chapter_number: 1,
-          character_states: '陆舟在第一章结束时受了轻伤，缴获半块古玉。',
-        }),
-      } as never)
+      vi.mocked(SummaryRepository.readCharacterStateSnapshotAt).mockReturnValueOnce({
+        chapterNumber: 1,
+        characterStates: '陆舟在第一章结束时受了轻伤，缴获半块古玉。',
+      })
 
       const tool = createManageCharactersTool('zh-CN', rendererAction)
       const res = await tool.execute('c7', { action: 'read', character_name: '陆舟', chapter_number: 1 })
 
       expect(textOf(res)).toContain('第 1 章历史状态快照')
       expect(textOf(res)).toContain('半块古玉')
+      expect(SummaryRepository.readCharacterStateSnapshotAt).toHaveBeenCalledWith(1, '陆舟')
     })
 
     it('throws when character not found', async () => {

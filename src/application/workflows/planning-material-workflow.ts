@@ -3,7 +3,7 @@ import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { projectSessionContextFromProject, sameProjectSessionContext } from '../../shared/project-session-context'
 import { localize } from '../../i18n/core'
 import type { Locale } from '../../i18n/types'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../ui/i18n'
 import { useProjectStore } from '../../stores/project-store'
 import { workflowResourceKey, type WorkflowDefinition } from '../../stores/workflow-store'
 import { importPlanningMaterial, type PlanningMaterial } from '../../services/knowledge-service'
@@ -19,7 +19,7 @@ export interface PlanningMaterialCharacterWorkflowParams extends PlanningMateria
 
 export function createPlanningMaterialWorkflow(
   params: PlanningMaterialWorkflowParams,
-  uiLocale: Locale = useLocaleStore.getState().locale,
+  uiLocale: Locale = getI18nState().locale,
 ): WorkflowDefinition {
   const text = (zhCNText: string, enUSText: string) => localize(uiLocale, zhCNText, enUSText)
   if (!sameProjectSessionContext(
@@ -72,7 +72,7 @@ export function createPlanningMaterialWorkflow(
 
 export function createPlanningMaterialCharacterExtractionWorkflow(
   params: PlanningMaterialCharacterWorkflowParams,
-  uiLocale: Locale = useLocaleStore.getState().locale,
+  uiLocale: Locale = getI18nState().locale,
 ): WorkflowDefinition {
   const text = (zhCNText: string, enUSText: string) => localize(uiLocale, zhCNText, enUSText)
   if (!sameProjectSessionContext(

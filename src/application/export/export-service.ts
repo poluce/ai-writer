@@ -6,10 +6,10 @@
  * - 分章 Markdown（每章一个 .md）
  * - 纯文本 TXT
  */
-import { ipc } from '../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../services/ipc-result'
 import { useWorkflowStore } from '../../stores/workflow-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../ui/i18n'
 import type { Locale } from '../../i18n/types'
 import type { FileWriteCommitState, ProjectSessionContext } from '../../shared/ipc-channels'
 import type {
@@ -21,6 +21,10 @@ import {
   sameProjectSessionContext} from '../../shared/project-session-context'
 import type { WritingLanguage } from '../../shared/writing-language'
 import { randomUUID } from '../../utils/id'
+import { dbDraftExportAuthorityCurrentWithSession, dbDraftExportSnapshotWithSession } from '../../services/clients/draft-client'
+import { fsGrantMkdir, fsGrantWriteFile } from '../../services/clients/file-client'
+import { dbProjectCoreGetWithSession } from '../../services/clients/project-data-client'
+
 
 
 export type ExportFormat = 'merged-md' | 'split-md' | 'txt'
@@ -233,7 +237,7 @@ export async function exportNovel(
   project: ExportProjectSnapshot,
   projectSession: ProjectSessionContext,
 ): Promise<{ success: boolean; path?: string; error?: string }> {
-  const uiLocale = useLocaleStore.getState().locale
+  const uiLocale = getI18nState().locale
   const text = (zhCNText: string, enUSText: string) => uiLocale === 'en-US' ? enUSText : zhCNText
   const writtenSplitFiles: string[] = []
   let activeWritePath: string | undefined
@@ -248,11 +252,7 @@ export async function exportNovel(
   ), uiLocale)
 
   try {
-    const frozenDrafts = requireFinalizedExportSnapshot(await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:draft-export-snapshot',
-      projectSession.projectPath,
-    ))
+    const frozenDrafts = requireFinalizedExportSnapshot(await dbDraftExportSnapshotWithSession(projectSession, projectSession.projectPath))
     const authorityReceipt = exportAuthorityReceipt(frozenDrafts)
     if (!isProjectSessionCurrent(projectSession)) return staleExportResult(uiLocale)
     const chapterContents = frozenDrafts.map(draft => ({
@@ -290,11 +290,7 @@ export async function exportNovel(
 
         // 可选：包含大纲
         if (options.includeOutline) {
-          const core = await ipc.invokeWithProjectSession(
-            projectSession,
-            'db:project-core-get',
-            projectSession.projectPath,
-          )
+          const core = await dbProjectCoreGetWithSession(projectSession, projectSession.projectPath)
           if (!isProjectSessionCurrent(projectSession)) return staleExportResult(uiLocale)
           if (core?.synopsis) {
             content += core.synopsis + '\n\n---\n\n'
@@ -307,16 +303,11 @@ export async function exportNovel(
         }
 
         outputPath = `${projectFileStem}.md`
-        const authorityCurrent = await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:draft-export-authority-current',
-          authorityReceipt,
-          projectSession.projectPath,
-        )
+        const authorityCurrent = await dbDraftExportAuthorityCurrentWithSession(projectSession, authorityReceipt, projectSession.projectPath)
         if (!isProjectSessionCurrent(projectSession)) return staleExportResult(uiLocale)
         if (!authorityCurrent) return changedFinalizationResult(uiLocale)
         activeWritePath = outputPath
-        const writeResult = await ipc.invoke('fs:grant-write-file', options.grantId, outputPath, content)
+        const writeResult = await fsGrantWriteFile(options.grantId, outputPath, content)
         requireExportWriteSuccess(
           writeResult,
           text('写入导出文件', 'Write export file'),
@@ -332,15 +323,10 @@ export async function exportNovel(
       case 'split-md': {
         // 每章一个 Markdown
         const splitDir = `${projectFileStem}-${randomUUID()}`
-        const authorityCurrent = await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:draft-export-authority-current',
-          authorityReceipt,
-          projectSession.projectPath,
-        )
+        const authorityCurrent = await dbDraftExportAuthorityCurrentWithSession(projectSession, authorityReceipt, projectSession.projectPath)
         if (!isProjectSessionCurrent(projectSession)) return staleExportResult(uiLocale)
         if (!authorityCurrent) return changedFinalizationResult(uiLocale)
-        const mkdirResult = await ipc.invoke('fs:grant-mkdir', options.grantId, splitDir)
+        const mkdirResult = await fsGrantMkdir(options.grantId, splitDir)
         if (!isProjectSessionCurrent(projectSession)) return staleExportResult(uiLocale)
         requireIpcSuccess(
           mkdirResult,
@@ -349,18 +335,13 @@ export async function exportNovel(
         )
 
         for (const ch of chapterContents) {
-          const stillCurrent = await ipc.invokeWithProjectSession(
-            projectSession,
-            'db:draft-export-authority-current',
-            authorityReceipt,
-            projectSession.projectPath,
-          )
+          const stillCurrent = await dbDraftExportAuthorityCurrentWithSession(projectSession, authorityReceipt, projectSession.projectPath)
           if (!isProjectSessionCurrent(projectSession)) {
             return staleSplitExportResult(uiLocale, writtenSplitFiles)
           }
           if (!stillCurrent) return changedFinalizationResult(uiLocale, writtenSplitFiles)
           activeWritePath = `${splitDir}/${ch.name}`
-          const writeResult = await ipc.invoke('fs:grant-write-file', options.grantId, activeWritePath, ch.markdownContent)
+          const writeResult = await fsGrantWriteFile(options.grantId, activeWritePath, ch.markdownContent)
           requireExportWriteSuccess(
             writeResult,
             text(`导出章节 ${ch.name}`, `Export chapter ${ch.name}`),
@@ -400,16 +381,11 @@ export async function exportNovel(
         }
 
         outputPath = `${projectFileStem}.txt`
-        const authorityCurrent = await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:draft-export-authority-current',
-          authorityReceipt,
-          projectSession.projectPath,
-        )
+        const authorityCurrent = await dbDraftExportAuthorityCurrentWithSession(projectSession, authorityReceipt, projectSession.projectPath)
         if (!isProjectSessionCurrent(projectSession)) return staleExportResult(uiLocale)
         if (!authorityCurrent) return changedFinalizationResult(uiLocale)
         activeWritePath = outputPath
-        const writeResult = await ipc.invoke('fs:grant-write-file', options.grantId, outputPath, content)
+        const writeResult = await fsGrantWriteFile(options.grantId, outputPath, content)
         requireExportWriteSuccess(
           writeResult,
           text('写入导出文件', 'Write export file'),

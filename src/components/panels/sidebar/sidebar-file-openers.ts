@@ -3,10 +3,10 @@ import type {
   ProjectData,
   ProjectSessionContext} from '../../../shared/ipc-channels'
 import type { DraftStatus } from '../../../shared/draft-status'
-import { ipc } from '../../../services/ipc-client'
+
 import { useEditorStore } from '../../../stores/editor-store'
 import { useProjectStore } from '../../../stores/project-store'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { getI18nState } from '../../i18n/use-i18n'
 import { toast } from '../../ui/Toast'
 import {
   captureProjectSession,
@@ -14,6 +14,9 @@ import {
 import {
   createProjectArchTabId,
   shouldSyncProjectArchTab} from '../../editor/arch-file-refresh-policy'
+import { dbDraftGetMetaWithSession } from '../../../services/clients/draft-client'
+import { fsReadFileWithSession } from '../../../services/clients/file-client'
+
 
 type SessionProject = Pick<ProjectData, 'id' | 'path'>
 
@@ -35,7 +38,7 @@ export async function confirmCurrentProjectSession(
 }
 
 function reportFileReadFailure(error: string | undefined): void {
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   toast.error(text(
     `无法读取文件：${error ?? '未知错误'}`,
     `Could not read file: ${error ?? 'Unknown error'}`,
@@ -59,12 +62,7 @@ export async function openArchFile(filePath: string, name: string): Promise<void
       return
     }
   } else {
-    const result = await ipc.invokeWithProjectSession(
-      projectSession,
-      'fs:read-file',
-      filePath,
-      projectKey,
-    )
+    const result = await fsReadFileWithSession(projectSession, filePath, projectKey)
     if (!result.success) {
       if (isProjectSessionCurrent(projectSession)) reportFileReadFailure(result.error)
       return
@@ -108,20 +106,10 @@ export async function openChapterFile(filePath: string, name: string): Promise<v
       if (!isProjectSessionCurrent(projectSession)) return
       const draftIdMatch = filePath.match(/^vela:\/\/(?:draft|manuscript)\/(\d+)$/)
       if (draftIdMatch) {
-        draftMeta = await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:draft-get-meta',
-          Number(draftIdMatch[1]),
-          projectKey,
-        )
+        draftMeta = await dbDraftGetMetaWithSession(projectSession, Number(draftIdMatch[1]), projectKey)
       }
     } else {
-      const result = await ipc.invokeWithProjectSession(
-        projectSession,
-        'fs:read-file',
-        filePath,
-        projectKey,
-      )
+      const result = await fsReadFileWithSession(projectSession, filePath, projectKey)
       if (!result.success) {
         if (isProjectSessionCurrent(projectSession)) reportFileReadFailure(result.error)
         return

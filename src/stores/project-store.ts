@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ipc } from '../services/ipc-client'
+
 import type {
   CreateProjectConfig,
   ProjectChannels,
@@ -34,6 +34,10 @@ import {
   rebaseProjectEditorDraft,
   recordProjectEditorEdit,
   settleProjectEditorSave} from './project-editor-draft-ledger'
+import { fsListDirWithSession } from '../services/clients/file-client'
+import { projectCreate, projectDeleteWithSession, projectGetRuntimeContext, projectOpen, projectRecentList, projectRecentRemove, projectSaveWithSession } from '../services/clients/project-client'
+import { dbCloseWithSession, dbProjectCoreGetWithSession } from '../services/clients/project-data-client'
+
 
 let refreshFileTreeRequestSequence = 0
 let openProjectRequestSequence = 0
@@ -239,7 +243,7 @@ async function reconcileStaleProjectResponse(options: {
   let runtimeContext: ProjectChannels['project:get-runtime-context']['return']
   const operation = projectOperationCopy(options.operation)
   try {
-    runtimeContext = await ipc.invoke('project:get-runtime-context')
+    runtimeContext = await projectGetRuntimeContext()
   } catch (error) {
     const rendererProjectPath = options.getRendererProjectPath()
     await detachProjectBindings({
@@ -356,12 +360,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         || !sameRendererProject(rendererProject, get().currentProject)
       ) return false
       const requestToken = `create-${Date.now()}-${Math.random().toString(36).slice(2)}`
-      const result = await ipc.invoke(
-        'project:create',
-        config,
-        requestToken,
-        rendererProjectPath,
-      )
+      const result = await projectCreate(config, requestToken, rendererProjectPath)
       if (
         !isLatestRequest()
         || result.stale
@@ -450,7 +449,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         if (!await confirmAndCancelProjectWorkflows(activeProjectPath, 'open', isLatestRequest)) return false
         if (!isLatestRequest() || !sameRendererProject(rendererProject, get().currentProject)) return false
       }
-      const result = await ipc.invoke('project:open', projectPath, requestToken, rendererProjectPath)
+      const result = await projectOpen(projectPath, requestToken, rendererProjectPath)
       if (!isLatestRequest() || result.stale || result.requestToken !== requestToken) {
         await reconcileStaleProjectResponse({
           getRendererProjectPath: () => get().currentProject?.path ?? null,
@@ -613,13 +612,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
       const plainData = toPlainProjectData(project)
       console.log('[project-store.saveProject] 准备调用 IPC，数据大小:', JSON.stringify(plainData).length)
       const result = await withTimeout(
-        ipc.invokeWithProjectSession(
-          projectSession,
-          'project:save',
-          plainData.id,
-          plainData,
-          project.path,
-        ),
+        projectSaveWithSession(projectSession, plainData.id, plainData, project.path),
         15_000,
         'project:save',
       )
@@ -669,11 +662,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
     const projectSession = projectSessionContextFromProject(project)
     if (!projectSession) return
     try {
-      const core = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:project-core-get',
-        project.path,
-      )
+      const core = await dbProjectCoreGetWithSession(projectSession, project.path)
       if (!core) return
       const current = get().currentProject
       if (!current || !sameProjectSessionContext(projectSession, projectSessionContextFromProject(current))) return
@@ -748,12 +737,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
     const projectPath = project.path
     const projectSessionEpoch = expectedProjectSessionEpoch ?? state.projectSessionEpoch
     const requestId = ++refreshFileTreeRequestSequence
-    const tree = await ipc.invokeWithProjectSession(
-      projectSession,
-      'fs:list-dir',
-      projectPath,
-      projectPath,
-    )
+    const tree = await fsListDirWithSession(projectSession, projectPath, projectPath)
     if (
       requestId !== refreshFileTreeRequestSequence
       || !sameProjectSessionContext(
@@ -767,7 +751,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
 
   loadRecentProjects: async () => {
     const requestId = ++recentProjectsRequestSequence
-    const list = await ipc.invoke('project:recent-list')
+    const list = await projectRecentList()
     if (requestId !== recentProjectsRequestSequence) return
     const seenProjectPaths = new Set<string>()
     const recentProjects = list.filter((project) => {
@@ -781,7 +765,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
 
   removeRecentProject: async (projectPath) => {
     try {
-      const result = await ipc.invoke('project:recent-remove', projectPath)
+      const result = await projectRecentRemove(projectPath)
       if (!result.success) {
         alertError(
           projectError(result.error),
@@ -824,12 +808,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         projectSession,
         projectSessionContextFromProject(get().currentProject),
       )) return false
-      const result = await ipc.invokeWithProjectSession(
-        projectSession,
-        'project:delete',
-        projectPath,
-        activeProject.id,
-      )
+      const result = await projectDeleteWithSession(projectSession, projectPath, activeProject.id)
       if (!sameProjectSessionContext(
         projectSession,
         projectSessionContextFromProject(get().currentProject),
@@ -951,7 +930,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         }
         const { flushAgentConversations } = await import('../services/agent/conversation-archive')
         await flushAgentConversations(projectSession)
-        const result = await ipc.invokeWithProjectSession(projectSession, 'db:close', projectPath)
+        const result = await dbCloseWithSession(projectSession, projectPath)
         requireIpcSuccess(result, '关闭项目数据库')
         if (!sameProjectSessionContext(
           projectSession,
@@ -998,13 +977,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
     const updated = { ...project, characterStates: states }
     try {
       const result = await withTimeout(
-        ipc.invokeWithProjectSession(
-          projectSession,
-          'project:save',
-          project.id,
-          toPlainProjectData(updated),
-          project.path,
-        ),
+        projectSaveWithSession(projectSession, project.id, toPlainProjectData(updated), project.path),
         15_000,
         'project:save(characterStates)',
       )
@@ -1024,9 +997,6 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
     }
     // 【迁移优化】: project:save 已经持久化到 project_core 表的 characterStates 字段，
     // 此处无需为了全局（-1）再进行一次 db:save-summary-snapshot 的冗余调用。
-    // try {
-    //   await ipc.invoke('db:save-summary-snapshot', -1, states)
-    // } catch { /* SQLite 可能未初始化 */ }
   }}))
 
 // 任何 currentProject 提交都会同步刷新 IPC 的默认会话与只读项目快照登记处；

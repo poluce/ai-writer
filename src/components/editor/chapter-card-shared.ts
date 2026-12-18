@@ -18,7 +18,7 @@ import {
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { AuthoritativeChapterSequenceError } from '../../services/authoritative-chapter-sequence'
 import type { ChapterBlueprint } from '../../services/blueprint-domain'
-import { globalEventBus } from '../../shared/event-bus'
+import { emitRefreshResource } from '../../application/ui/events'
 
 export const ROLES = ['建置', '铺垫', '发展', '冲突', '高潮', '转折', '收尾']
 
@@ -172,7 +172,7 @@ export function emitBlueprintResourceRefresh(
   projectKey: string,
   projectSession: ProjectSessionContext,
 ): void {
-  globalEventBus.emit('REFRESH_RESOURCE', {
+  emitRefreshResource({
     resources: ['blueprints', 'fileTree'],
     projectPath: projectKey,
     projectSession,

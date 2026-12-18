@@ -4,10 +4,12 @@ import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { Label } from '../ui/Label'
 import { NativeSelect } from '../ui/NativeSelect'
-import { ipc } from '../../services/ipc-client'
+
 import { Switch } from '../ui/Switch'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { logFailure } from '../../shared/fail-log'
+import { configGet, configSet } from '../../services/clients/config-client'
+
 
 function thrownMessage(error: unknown): string {
   if (error instanceof Error) return error.message
@@ -15,7 +17,7 @@ function thrownMessage(error: unknown): string {
 }
 
 export function ProxySection() {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const [proxy, setProxy] = useState<{
     enabled: boolean; type: 'http' | 'socks5'; host: string; port: number
   }>({ enabled: false, type: 'http', host: '', port: 7890 })
@@ -24,7 +26,7 @@ export function ProxySection() {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   useEffect(() => {
-    ipc.invoke('config:get').then((cfg) => {
+    configGet().then((cfg) => {
       if (cfg?.proxy) {
         setProxy({
           enabled: cfg.proxy.enabled ?? false, // 明确默认关闭
@@ -42,7 +44,7 @@ export function ProxySection() {
     setSaving(true)
     setSaveError(null)
     try {
-      const result = await ipc.invoke('config:set', { proxy })
+      const result = await configSet({ proxy })
       if (!result.success) throw new Error(result.error || text('未知错误', 'Unknown error'))
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)

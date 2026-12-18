@@ -24,10 +24,10 @@ import { useProjectStore } from '../../stores/project-store'
 import { registerEditorExitSaveHandler, useEditorStore, type EditorTab } from '../../stores/editor-store'
 import { discardAndCloseEditorTab } from '../../stores/editor-discard'
 import { useLayoutStore } from '../../stores/layout-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n, getI18nState } from '../i18n/use-i18n'
 
 
-import { ipc } from '../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../services/ipc-result'
 import { toast } from '../ui/Toast'
 import {
@@ -38,6 +38,8 @@ import {
 
 import { savePhysicalChapterForSession } from './editor-area-physical-save'
 import '../editor/novel-editor.css'
+import { dbRecoveryCandidateUpdateWithSession } from '../../services/clients/recovery-client'
+
 
 function batchCloseConfirmDescription(
   tabIds: string[] | null,
@@ -71,7 +73,7 @@ function ProseEditorWrapper({
   const fileName = tab.name
   // 追踪当前编辑器内容，供保存按钮使用（不触发重渲染）
   const currentContentRef = useRef(tab.content ?? '')
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   const handleSave = useCallback(async (text: string) => {
     if (!onSave) return
@@ -178,7 +180,7 @@ const EMPTY_WORKSPACE_TITLES: Record<string, readonly [string, string]> = {
 }
 
 export default function EditorArea() {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const currentProject = useProjectStore((s) => s.currentProject)
   const tabs = useEditorStore(s => s.tabs)
   const activeTabId = useEditorStore(s => s.activeTabId)
@@ -200,7 +202,7 @@ export default function EditorArea() {
     if (!projectPath) return
     openFile({
       id: 'config',
-      name: useLocaleStore.getState().text('作品设定', 'Story settings'),
+      name: getI18nState().text('作品设定', 'Story settings'),
       type: 'config',
       projectKey: projectPath,
     })
@@ -659,13 +661,7 @@ export default function EditorArea() {
               const tab = useEditorStore.getState().tabs.find(candidate => candidate.id === activeTab.id)
               if (!tab) return
               const snapshot = { content, contentRevision: tab.contentRevision ?? 0 }
-              const result = await ipc.invokeWithProjectSession(
-                projectSession,
-                'db:recovery-candidate-update',
-                candidateId,
-                content,
-                projectSession.projectPath,
-              )
+              const result = await dbRecoveryCandidateUpdateWithSession(projectSession, candidateId, content, projectSession.projectPath)
               requireIpcSuccess(result, '保存恢复候选')
               if (!isProjectSessionCurrent(projectSession)) return
               useEditorStore.getState().settleTabSave(activeTab.id, snapshot)

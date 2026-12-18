@@ -1,9 +1,11 @@
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
-import { ipc } from '../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../services/ipc-result'
 import { useEditorStore } from '../../stores/editor-store'
 import { clearChapterTitleCache } from './sidebar/manuscript-title-cache'
 import { isProjectSessionCurrent } from '../project-session-gate'
+import { fsWriteFileWithSession } from '../../services/clients/file-client'
+
 
 interface PhysicalChapterSaveRequest {
   tabId: string
@@ -30,13 +32,7 @@ export async function savePhysicalChapterForSession(
     contentRevision: tab.contentRevision ?? 0,
   }
 
-  const result = await ipc.invokeWithProjectSession(
-    projectSession,
-    'fs:write-file',
-    filePath,
-    content,
-    projectSession.projectPath,
-  )
+  const result = await fsWriteFileWithSession(projectSession, filePath, content, projectSession.projectPath)
   requireIpcSuccess(result, '保存章节文件')
 
   if (!isProjectSessionCurrent(projectSession)) return false

@@ -21,7 +21,7 @@ import { useOutsideClick } from '../../../hooks/useOutsideClick'
 import SlashCommandMenu from './SlashCommandMenu'
 import MentionMenu from './MentionMenu'
 import type { SlashCommand, MentionTarget } from '../../../services/agent/intent-router'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import { cn } from '../../../lib/utils'
 import type { AssistantType } from '../../../shared/agent-conversation-archive'
 import { ASSISTANT_UI_COPY } from './assistant-ui-copy'
@@ -34,7 +34,7 @@ const MAX_HEIGHT = 200
  * 卡片式圆角容器，底部工具栏含模式/模型/发送
  */
 export default function AgentInputBox({ assistantType = 'general' }: { assistantType?: AssistantType }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const [inputText, setInputText] = useState(() => useAgentStore.getState().composerDrafts[assistantType] ?? '')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const { sendMessage, cancelGeneration, setModelId, setThinkingLevel, removeComposerCitation, setExecutionMode, setComposerDraft } = useAgentStore()
@@ -695,7 +695,7 @@ function SelectPaneHeader({
   title: string
   onBack: () => void
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   return (
     <div className="flex items-center gap-1 px-2 py-1.5 border-b border-[var(--color-border)] mb-1">
       <button
@@ -750,7 +750,7 @@ function ContextMenuItem({
   onClick: () => void
   disabled?: boolean
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   return (
     <button
       onClick={!disabled ? onClick : undefined}

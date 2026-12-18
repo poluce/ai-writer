@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { closeProjectDatabase, initProjectDatabase } from '../../../../electron/database'
+import { projectAccess } from '../../../../electron/services/project-access'
 import { seedFinalizedDrafts } from '../../repositories/finalized-draft-seed'
 import { NarrativeThreadRepository } from '../../../../electron/repositories/narrative-thread-repository'
 import { countDraftUnits } from '../../../../src/shared/draft-units'
@@ -23,10 +24,12 @@ function textOf(result: { content: Array<{ type: string; text?: string }> }): st
 beforeEach(() => {
   projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-thread-tool-'))
   initProjectDatabase(projectRoot)
+  projectAccess.beginSession({ kind: 'manifest', projectId: 'test-project', rootPath: projectRoot })
 })
 
 afterEach(() => {
   closeProjectDatabase()
+  projectAccess.invalidateCurrentSession()
   fs.rmSync(projectRoot, { recursive: true, force: true })
 })
 

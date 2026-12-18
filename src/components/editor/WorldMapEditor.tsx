@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 
 import { useProjectStore } from '../../stores/project-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useLLMStore } from '../../stores/llm-store'
 import { useLayoutStore } from '../../stores/layout-store'
 import { toast } from '../ui/Toast'
@@ -64,8 +64,8 @@ function relationSummary(data: WorldMapData, factionId: string, text: (zh: strin
 }
 
 export default function WorldMapEditor({ projectKey }: { projectKey: string }) {
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   const currentProject = useProjectStore(s => s.currentProject)
   const [status, setStatus] = useState<PageStatus>('loading')
   const [data, setData] = useState<WorldMapData | null>(null)

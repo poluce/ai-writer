@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createReadFileTool } from '../../../../electron/pi/tools/read-file.tool.ts'
 
-vi.mock('../../../../electron/database', () => ({
-  getCurrentProjectPath: vi.fn(),
+vi.mock('../../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: vi.fn(),
 }))
 vi.mock('../../../../electron/utils/project-context', () => ({
   assertProjectFilePath: vi.fn(),
@@ -13,23 +13,23 @@ vi.mock('../../../../electron/security/windows-safe-file-system', () => ({
   windowsSafeFileSystem: { readText: vi.fn() },
 }))
 
-import { getCurrentProjectPath } from '../../../../electron/database'
+import { capturePiProjectContext } from '../../../../electron/pi/project-context'
 import { assertProjectFilePath } from '../../../../electron/utils/project-context'
 import { windowsSafeFileSystem } from '../../../../electron/security/windows-safe-file-system'
 
-const projectPathMock = getCurrentProjectPath as ReturnType<typeof vi.fn>
+const projectContextMock = capturePiProjectContext as ReturnType<typeof vi.fn>
 const assertPathMock = assertProjectFilePath as ReturnType<typeof vi.fn>
 const readTextMock = windowsSafeFileSystem.readText as ReturnType<typeof vi.fn>
 
 beforeEach(() => {
-  projectPathMock.mockReset()
+  projectContextMock.mockReset()
   assertPathMock.mockReset()
   readTextMock.mockReset()
 })
 
 describe('read_file', () => {
   it('reads a project file and returns its content', async () => {
-    projectPathMock.mockReturnValue('/proj')
+    projectContextMock.mockReturnValue({ projectId: 'test-project', rootPath: '/proj' })
     assertPathMock.mockReturnValue(undefined)
     readTextMock.mockResolvedValue('文件内容')
 
@@ -40,7 +40,7 @@ describe('read_file', () => {
   })
 
   it('throws when the path escapes the project', async () => {
-    projectPathMock.mockReturnValue('/proj')
+    projectContextMock.mockReturnValue({ projectId: 'test-project', rootPath: '/proj' })
     assertPathMock.mockImplementation(() => { throw new Error('outside') })
 
     const tool = createReadFileTool('zh-CN')
@@ -48,7 +48,7 @@ describe('read_file', () => {
   })
 
   it('throws when trying to read inside .vela directory', async () => {
-    projectPathMock.mockReturnValue('/proj')
+    projectContextMock.mockReturnValue({ projectId: 'test-project', rootPath: '/proj' })
     assertPathMock.mockReturnValue(undefined)
 
     const tool = createReadFileTool('zh-CN')

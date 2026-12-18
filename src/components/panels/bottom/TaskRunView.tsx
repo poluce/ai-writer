@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   CheckCircle2, Clock, Loader2, Pause, Play, StopCircle, X, XCircle, Zap,
 } from 'lucide-react'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import { useProjectStore } from '../../../stores/project-store'
 import { useWorkflowStore, type WorkflowRun } from '../../../stores/workflow-store'
 import { RecoveryCandidatesBar } from './RecoveryCandidatesBar'
@@ -20,8 +20,8 @@ function isRunActiveStatus(status: WorkflowRun['status']): boolean {
 }
 
 export function TaskRunView() {
-  const text = useLocaleStore(s => s.text)
-  const currentLocale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale: currentLocale } = useI18n()
   const currentProject = useProjectStore(s => s.currentProject)
   const activeRuns = useWorkflowStore(s => s.activeRuns)
   const history = useWorkflowStore(s => s.history)

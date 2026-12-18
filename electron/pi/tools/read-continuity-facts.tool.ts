@@ -1,7 +1,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
-import { getCurrentProjectPath } from '../../database'
+import { capturePiProjectContext } from '../project-context'
 import { SummaryRepository } from '../../repositories/summary-repository'
 import type { FinalizedContinuityProjection } from '../../../src/shared/finalized-continuity'
 import {
@@ -35,7 +35,7 @@ export function createReadContinuityFactsTool(
       : '读取某一章之前已定稿的连续性事实：各章要点，以及定稿时抽取的结构化事实（角色状态、关键道具、人物关系、连续性事件）。这是"已经发生过的事实"的唯一来源；蓝图只是计划而不是历史。默认返回最近 6 章。',
     parameters: Schema,
     execute: async (_id, params) => {
-      if (!getCurrentProjectPath()) {
+      if (!capturePiProjectContext()) {
         throw new Error(text('未打开小说项目', 'No novel project is currently open'))
       }
 

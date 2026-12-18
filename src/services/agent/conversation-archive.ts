@@ -1,7 +1,9 @@
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import type { AgentConversationArchive } from '../../shared/agent-conversation-archive'
 import { logFailure } from '../../shared/fail-log'
-import { ipc } from '../ipc-client'
+import { agentListConversations } from '../clients/agent-client'
+
+
 
 /**
  * 唯一的真实数据源由主进程底层的 Pi Agent（JsonlSessionRepo）掌管。
@@ -12,7 +14,7 @@ export async function loadProjectAgentConversations(
   _projectSession?: ProjectSessionContext | null,
 ): Promise<AgentConversationArchive> {
   try {
-    const result = await ipc.invoke('agent:list-conversations')
+    const result = await agentListConversations()
     return {
       version: 1,
       activeConversationId: result.activeConversationId ?? null,

@@ -13,7 +13,7 @@ import type {
   PlotTreeSourceReference} from '../../shared/plot-tree'
 import { hasUsablePlotTreeEventSource } from '../../shared/plot-tree'
 import { resolveWritingLanguage } from '../../shared/writing-language'
-import { ipc } from '../../services/ipc-client'
+
 import {
   narrativeThreadCandidateGenerator,
   type NarrativeThreadCandidateGenerator,
@@ -31,7 +31,7 @@ import {
   type PlotTreeGenerationErrorCode,
   type PlotTreeResponseErrorCode} from '../../services/plot-tree-generator'
 import { useLLMStore } from '../../stores/llm-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n, getI18nState } from '../i18n/use-i18n'
 import { useProjectStore } from '../../stores/project-store'
 import { useWorkflowStore } from '../../stores/workflow-store'
 import { captureProjectSession, isProjectSessionCurrent, isProjectSessionPath } from '../project-session-gate'
@@ -46,6 +46,10 @@ import { toast } from '../ui/Toast'
 import { openBuiltinEditor } from '../../application/editor/editor-file-openers'
 import { openChapterFile } from '../panels/sidebar/sidebar-file-openers'
 import PlotTreeView from './PlotTreeView'
+import { dbBlueprintGetAllWithSession } from '../../services/clients/blueprint-client'
+import { dbDraftGetFullWithSession, dbDraftListAllWithSession } from '../../services/clients/draft-client'
+import { dbNarrativeThreadEventConfirmWithSession, dbNarrativeThreadListWithSession, dbNarrativeThreadPlanCreateWithSession, dbNarrativeThreadPlanDeleteWithSession, dbNarrativeThreadPlanUpdateWithSession, dbPlotTreeClearWithSession, dbPlotTreeReadWithSession, dbPlotTreeSaveWithSession } from '../../services/clients/narrative-client'
+
 
 const EMPTY_PLAN: NarrativeThreadPlanInput = {
   title: '', type: '', targetStartChapter: 1, targetEndChapter: 1, authorIntent: ''}
@@ -183,7 +187,7 @@ export default function NarrativeThreadEditor({
   viewRequest,
   plotTreeGenerator = generatePlotTree}: NarrativeThreadEditorProps) {
   const currentProject = useProjectStore(s => s.currentProject)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const models = useLLMStore(s => s.models)
   const defaultModelId = useLLMStore(s => s.defaultModelId)
   const loadedModels = useLLMStore(s => s.loaded)
@@ -253,9 +257,9 @@ export default function NarrativeThreadEditor({
     if (!session || !isProjectSessionPath(session, projectKey)) return
     try {
       const [nextThreads, drafts, nextBlueprints] = await Promise.all([
-        ipc.invokeWithProjectSession(session, 'db:narrative-thread-list', projectKey),
-        ipc.invokeWithProjectSession(session, 'db:draft-list-all', projectKey),
-        ipc.invokeWithProjectSession(session, 'db:blueprint-get-all', projectKey),
+        dbNarrativeThreadListWithSession(session, projectKey),
+        dbDraftListAllWithSession(session, projectKey),
+        dbBlueprintGetAllWithSession(session, projectKey),
       ])
       if (!isProjectSessionCurrent(session)) return
       const finalized = drafts.filter(draft => draft.status === 'finalized')
@@ -273,11 +277,7 @@ export default function NarrativeThreadEditor({
     const session = captureProjectSession(useProjectStore.getState().currentProject)
     if (!session || !isProjectSessionPath(session, projectKey)) return
     try {
-      const sources = await ipc.invokeWithProjectSession(
-        session,
-        'db:plot-tree-read',
-        projectKey,
-      )
+      const sources = await dbPlotTreeReadWithSession(session, projectKey)
       if (!isProjectSessionCurrent(session)) return
       setPlotSources(sources)
       setPlotError('')
@@ -331,7 +331,7 @@ export default function NarrativeThreadEditor({
 
   const refreshPlotTree = async () => {
     const session = captureProjectSession(useProjectStore.getState().currentProject)
-    const uiLocale = useLocaleStore.getState().locale
+    const uiLocale = getI18nState().locale
     const uiText: LocaleText = (zhCNText, enUSText) => uiLocale === 'en-US' ? enUSText : zhCNText
     const frozenModelId = selectedPlotModel?.id
     if (!session || !isProjectSessionPath(session, projectKey) || !plotSources
@@ -352,13 +352,7 @@ export default function NarrativeThreadEditor({
       if (!isProjectSessionCurrent(session) || controller.signal.aborted) return
       let saved
       try {
-        saved = await ipc.invokeWithProjectSession(
-          session,
-          'db:plot-tree-save',
-          snapshot,
-          plotSources.sourceRevision,
-          projectKey,
-        )
+        saved = await dbPlotTreeSaveWithSession(session, snapshot, plotSources.sourceRevision, projectKey)
       } catch {
         failureCode = 'save_failed'
         throw new Error('剧情树快照保存失败')
@@ -415,11 +409,7 @@ export default function NarrativeThreadEditor({
     if (!session || !isProjectSessionPath(session, projectKey) || !plotSources?.snapshot) return
     setPlotError('')
     try {
-      const result = await ipc.invokeWithProjectSession(
-        session,
-        'db:plot-tree-clear',
-        projectKey,
-      )
+      const result = await dbPlotTreeClearWithSession(session, projectKey)
       if (!isProjectSessionCurrent(session)) return
       if (!result.success) throw new Error(result.error ?? text(
         '无法清除剧情总览。',
@@ -518,9 +508,7 @@ export default function NarrativeThreadEditor({
     setAiError('')
     setEventCandidates([])
     try {
-      const fullDraft = await ipc.invokeWithProjectSession(
-        session, 'db:draft-get-full', draftSnapshot.id, projectKey,
-      )
+      const fullDraft = await dbDraftGetFullWithSession(session, draftSnapshot.id, projectKey)
       if (!fullDraft || !isProjectSessionCurrent(session) || controller.signal.aborted) return
       const candidates = await candidateGenerator.generateEventCandidates({
         modelId: frozenModelId,
@@ -554,9 +542,7 @@ export default function NarrativeThreadEditor({
     if (!session || !isProjectSessionPath(session, projectKey) || busy) return
     setBusy(true)
     try {
-      const result = await ipc.invokeWithProjectSession(
-        session, 'db:narrative-thread-plan-create', candidate, projectKey,
-      )
+      const result = await dbNarrativeThreadPlanCreateWithSession(session, candidate, projectKey)
       if (!result.success) throw new Error(result.error)
       if (!isProjectSessionCurrent(session)) return
       setPlanCandidates(previous => previous.filter(item => item !== candidate))
@@ -573,7 +559,7 @@ export default function NarrativeThreadEditor({
     if (!session || !isProjectSessionPath(session, projectKey) || busy) return
     setBusy(true)
     try {
-      const result = await ipc.invokeWithProjectSession(session, 'db:narrative-thread-event-confirm', {
+      const result = await dbNarrativeThreadEventConfirmWithSession(session, {
         planId: candidate.planId,
         draftId: candidate.draftId,
         type: candidate.type,
@@ -596,8 +582,8 @@ export default function NarrativeThreadEditor({
     setBusy(true)
     try {
       const result = editingId === null
-        ? await ipc.invokeWithProjectSession(session, 'db:narrative-thread-plan-create', plan, projectKey)
-        : await ipc.invokeWithProjectSession(session, 'db:narrative-thread-plan-update', editingId, plan, projectKey)
+        ? await dbNarrativeThreadPlanCreateWithSession(session, plan, projectKey)
+        : await dbNarrativeThreadPlanUpdateWithSession(session, editingId, plan, projectKey)
       if (!result.success) throw new Error(result.error)
       if (!isProjectSessionCurrent(session)) return
       setPlan(EMPTY_PLAN)
@@ -615,7 +601,7 @@ export default function NarrativeThreadEditor({
     if (!session || !isProjectSessionPath(session, projectKey) || busy) return
     setBusy(true)
     try {
-      const result = await ipc.invokeWithProjectSession(session, 'db:narrative-thread-plan-delete', id, projectKey)
+      const result = await dbNarrativeThreadPlanDeleteWithSession(session, id, projectKey)
       if (!result.success) throw new Error(result.error)
       if (isProjectSessionCurrent(session)) await reload()
     } catch {
@@ -631,7 +617,7 @@ export default function NarrativeThreadEditor({
     setBusy(true)
     setEventError('')
     try {
-      const result = await ipc.invokeWithProjectSession(session, 'db:narrative-thread-event-confirm', {
+      const result = await dbNarrativeThreadEventConfirmWithSession(session, {
         planId: eventPlanId, draftId: eventDraftId, type: eventType,
         evidence: eventEvidence, reason: eventReason}, projectKey)
       if (!result.success) {

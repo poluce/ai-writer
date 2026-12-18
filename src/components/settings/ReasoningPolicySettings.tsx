@@ -11,13 +11,13 @@ import type {
   ReasoningOverride,
   ReasoningResolutionStatus,
 } from '../../shared/reasoning-types'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useProjectStore } from '../../stores/project-store'
 import { Label } from '../ui/Label'
 import { NativeSelect } from '../ui/NativeSelect'
 
 export function ProjectCreativeStrategySettings() {
-  const text = useLocaleStore(state => state.text)
+  const { text } = useI18n()
   const currentProject = useProjectStore(state => state.currentProject)
   const updateNovelConfig = useProjectStore(state => state.updateNovelConfig)
   const saveProject = useProjectStore(state => state.saveProject)
@@ -66,7 +66,7 @@ export function ModelReasoningOverrideSettings({
   model: ModelProfile
   onModelChange: (model: ModelProfile) => void
 }) {
-  const text = useLocaleStore(state => state.text)
+  const { text } = useI18n()
   const creativeStrategy = useProjectStore(state => state.currentProject?.novelConfig.creativeStrategy ?? 'auto')
   const effortLabel = (value: ReasoningEffort | EffectiveReasoningEffort | null): string => {
     if (value === null) return '—'

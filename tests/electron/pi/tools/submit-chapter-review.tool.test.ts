@@ -8,7 +8,7 @@ import { DraftRepository } from '../../../../electron/repositories/draft-reposit
 import { ProjectCoreRepository } from '../../../../electron/repositories/project-core-repository'
 import { ReviewRepository } from '../../../../electron/repositories/review-repository'
 import { SummaryRepository } from '../../../../electron/repositories/summary-repository'
-import * as databaseModule from '../../../../electron/database'
+import * as projectContextModule from '../../../../electron/pi/project-context'
 
 vi.mock('../../../../electron/repositories/blueprint-repository', () => ({
   BlueprintRepository: { getByChapter: vi.fn() },
@@ -38,8 +38,8 @@ vi.mock('../../../../electron/repositories/summary-repository', () => ({
   SummaryRepository: { listFinalizedContinuityBefore: vi.fn() },
 }))
 
-vi.mock('../../../../electron/database', () => ({
-  getCurrentProjectPath: vi.fn(),
+vi.mock('../../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: vi.fn(),
 }))
 
 const DRAFT_BODY = '陆舟站在山门前，雨声很密。他握紧玉佩，忽然听见脚步。'
@@ -91,7 +91,10 @@ describe('submit_chapter_review tool', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(databaseModule.getCurrentProjectPath).mockReturnValue('/workspace/novel')
+    vi.mocked(projectContextModule.capturePiProjectContext).mockReturnValue({
+      projectId: 'test-project',
+      rootPath: '/workspace/novel',
+    })
     vi.mocked(ProjectCoreRepository.get).mockReturnValue({ writingLanguage: 'zh-CN' } as never)
     vi.mocked(DraftRepository.getLatestByChapter).mockReturnValue(draftMeta() as never)
     vi.mocked(DraftRepository.getFull).mockReturnValue({ ...draftMeta(), content: DRAFT_BODY } as never)

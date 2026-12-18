@@ -1,7 +1,7 @@
-import type { FinalizationResult } from '../shared/contracts/finalization'
-import { getActiveProjectSessionContext, sameProjectSessionContext } from '../shared/project-session-context'
-import type { ProjectSessionContext } from '../shared/ipc-channels'
-import type { FinalizationSnapshot } from './finalization-snapshot'
+import type { FinalizationResult } from '../../shared/contracts/finalization'
+import { getActiveProjectSessionContext, sameProjectSessionContext } from '../../shared/project-session-context'
+import type { ProjectSessionContext } from '../../shared/ipc-channels'
+import type { FinalizationSnapshot } from '../finalization-snapshot'
 
 interface VelaInvokeApi {
   invoke(channel: string, ...args: unknown[]): Promise<unknown>

@@ -7,7 +7,7 @@ import { registerEditorExitSaveHandler, useEditorStore } from '../../stores/edit
 import { useAgentStore } from '../../stores/agent-store'
 import { useLayoutStore } from '../../stores/layout-store'
 import { useWorkflowStore } from '../../stores/workflow-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n, getI18nState } from '../i18n/use-i18n'
 import CodeMirrorEditor from './CodeMirrorEditor'
 import { Button } from '../ui/Button'
 import { toast } from '../ui/Toast'
@@ -22,9 +22,9 @@ import {
   type FrozenDraftSourceIdentity} from '../../application/workflows/chapter-workflow'
 import { getPendingRevisions, getReviewsForVersion, type RevisionEntry } from '../../services/draft-index'
 import { readDraftBody } from '../../stores/draft-store'
-import { ipc } from '../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../services/ipc-result'
-import { retryFinalizationPublication } from '../../services/finalization-client'
+import { retryFinalizationPublication } from '../../services/clients/finalization-client'
 import { captureFinalizationSnapshot } from '../../services/finalization-snapshot'
 
 import { DRAFT_STATUS_LABEL, DRAFT_STATUS_COLOR } from '../../shared/draft-status'
@@ -32,13 +32,17 @@ import { REVIEW_DIMENSION_KEYS, REVIEW_DIMENSIONS, formatReviewFocus } from '../
 import { countDraftUnits } from '../../shared/draft-units'
 import { type DraftAnnotation } from '../../shared/draft-annotation'
 import { useDraftDiffProposals } from './use-draft-diff-proposals'
-import { PostProcessStatusPanel } from '../ui/PostProcessStatusPanel'
+import { PostProcessStatusContainer } from './PostProcessStatusContainer'
 import { getChapterFinalizeScope } from '../../services/workflows/workflow-utils'
 import { guardRepairPostProcess } from '../../application/workflows/workflow-guards'
 import {
   captureProjectSession,
   isProjectSessionCurrent,
   isProjectSessionPath} from '../project-session-gate'
+import { dbBlueprintGetAllWithSession } from '../../services/clients/blueprint-client'
+import { dbDraftGetFullWithSession, dbDraftListAnnotationsWithSession, dbDraftListWithSession, dbDraftReplaceAnnotationsWithSession, dbDraftUpdateContentWithSession, dbRevisionGetFullWithSession } from '../../services/clients/draft-client'
+import { fsWriteFileWithSession } from '../../services/clients/file-client'
+
 
 /** 无批注时共用的空数组：派生值保持同一引用，下游 effect 不会每轮重跑。 */
 const EMPTY_ANNOTATIONS: DraftAnnotation[] = []
@@ -80,8 +84,8 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
     state => state.tabs.find(tab => tab.id === tabId && tab.projectKey === projectKey),
   )
   const currentProject = useProjectStore(s => s.currentProject)
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   const projectMatches = currentProject?.path === projectKey
   const tabDraftStatus = editorTab?.draftStatus
   const [pendingRevisions, setPendingRevisions] = useState<RevisionEntry[]>([])
@@ -125,11 +129,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
       if (!projectSession || !isProjectSessionPath(projectSession, projectKey)) return
       const m = await parseDraftMeta(filePath, projectKey, projectSession)
       if (cancelled || !isProjectSessionCurrent(projectSession) || !m) return
-      const bps = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:blueprint-get-all',
-        projectSession.projectPath,
-      )
+      const bps = await dbBlueprintGetAllWithSession(projectSession, projectSession.projectPath)
       if (cancelled || !isProjectSessionCurrent(projectSession)) return
       const bp = Array.isArray(bps)
         ? bps.find((b: unknown) => (b as { chapterNumber?: number }).chapterNumber === m.chapterNumber)
@@ -144,12 +144,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
         createdAt: m.updatedAt ?? m.createdAt,
       })
       // 章节版本清单：供工具栏切换查看历史版本。
-      const versionList = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:draft-list',
-        m.chapterNumber,
-        projectKey,
-      )
+      const versionList = await dbDraftListWithSession(projectSession, m.chapterNumber, projectKey)
       if (!cancelled && isProjectSessionCurrent(projectSession) && Array.isArray(versionList)) {
         setDraftVersions(
           [...versionList]
@@ -225,7 +220,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
     const session = captureProjectSession(currentProject)
     if (!session || !isProjectSessionPath(session, projectKey)) return
     let cancelled = false
-    void ipc.invokeWithProjectSession(session, 'db:draft-list-annotations', meta.id, projectKey)
+    void dbDraftListAnnotationsWithSession(session, meta.id, projectKey)
       .then((rows) => {
         if (!cancelled && isProjectSessionCurrent(session) && Array.isArray(rows)) {
           setAnnotationState({ key: annotationKey, rows, ready: true })
@@ -242,13 +237,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
     const session = captureProjectSession(currentProject)
     if (!session || !isProjectSessionPath(session, projectKey)) return
     const timer = setTimeout(() => {
-      void ipc.invokeWithProjectSession(
-        session,
-        'db:draft-replace-annotations',
-        meta.id,
-        annotations,
-        projectKey,
-      ).catch(() => {})
+      void dbDraftReplaceAnnotationsWithSession(session, meta.id, annotations, projectKey).catch(() => {})
     }, 300)
     return () => clearTimeout(timer)
   }, [annotations, annotationsReady, currentProject, isReadonly, meta?.id, projectKey])
@@ -292,24 +281,11 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
       if (filePath.startsWith('vela://draft/') || filePath.startsWith('vela://manuscript/')) {
         const prefix = filePath.startsWith('vela://draft/') ? 'vela://draft/' : 'vela://manuscript/'
         const draftId = parseInt(filePath.replace(prefix, ''))
-        const result = await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:draft-update-content',
-          draftId,
-          saveSnapshot.content,
-          countDraftUnits(saveSnapshot.content),
-          projectSession.projectPath,
-        )
+        const result = await dbDraftUpdateContentWithSession(projectSession, draftId, saveSnapshot.content, countDraftUnits(saveSnapshot.content), projectSession.projectPath)
         if (!result.success) throw new Error(result.error || text('草稿保存失败', 'Could not save the draft'))
       } else {
         requireIpcSuccess(
-          await ipc.invokeWithProjectSession(
-            projectSession,
-            'fs:write-file',
-            filePath,
-            saveSnapshot.content,
-            projectSession.projectPath,
-          ),
+          await fsWriteFileWithSession(projectSession, filePath, saveSnapshot.content, projectSession.projectPath),
           '保存草稿文件',
         )
       }
@@ -397,7 +373,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
       // 侧重点与项目助手委派审稿用同一套维度名，中英各自成句。
       const focus = formatReviewFocus(
         REVIEW_DIMS.filter(d => reviewDims[d.key]).map(d => d.key),
-        useLocaleStore.getState().locale,
+        getI18nState().locale,
       )
       const prompt = text(
         `请审查第 ${meta.chapterNumber} 章《${meta.chapterTitle || '未命名'}》的草稿（draft_id: ${meta.id}）。先读取最新草稿、本章蓝图与已定稿的连续性事实，再逐项审查；${focus}。每条问题引用原文，最后调用 submit_chapter_review 提交审稿报告。`,
@@ -545,7 +521,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
     // 读取原稿和修稿
     const [currentSavedContent, revision] = await Promise.all([
       readDraftBody(filePath, projectKey, projectSession),
-      ipc.invokeWithProjectSession(projectSession, 'db:revision-get-full', rev.id, projectKey),
+      dbRevisionGetFullWithSession(projectSession, rev.id, projectKey),
     ])
     if (!isProjectSessionCurrent(projectSession)) return
     if (!revision) return
@@ -658,12 +634,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
     if (!projectSession || !isProjectSessionPath(projectSession, projectKey)) return
     setVersionLoading(true)
     try {
-      const full = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:draft-get-full',
-        versionId,
-        projectKey,
-      )
+      const full = await dbDraftGetFullWithSession(projectSession, versionId, projectKey)
       if (!isProjectSessionCurrent(projectSession) || !full) return
       setHistoryView({
         filePath,
@@ -957,7 +928,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
       {/* 后处理状态面板（仅定稿草稿显示） */}
       {status === 'finalized' && meta && (
         <div className="px-3 py-1.5" style={{ borderBottom: '1px solid var(--color-border)' }}>
-          <PostProcessStatusPanel
+          <PostProcessStatusContainer
             scope={getChapterFinalizeScope(meta.chapterNumber)}
             onRetry={doRepairFinalize}
             onStatusLoad={setHasProcessFailure}

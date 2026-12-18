@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { closeProjectDatabase, getProjectDb, initProjectDatabase } from '../../../../electron/database'
+import { projectAccess } from '../../../../electron/services/project-access'
 import { DraftRepository } from '../../../../electron/repositories/draft-repository'
 import { ReviewRepository } from '../../../../electron/repositories/review-repository'
 import { RevisionRepository } from '../../../../electron/repositories/revision-repository'
@@ -80,10 +81,12 @@ describe('manage_review_reports / delete_review_report tools', () => {
     beforeEach(() => {
         projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-review-lifecycle-'))
         initProjectDatabase(projectRoot)
+        projectAccess.beginSession({ kind: 'manifest', projectId: 'test-project', rootPath: projectRoot })
     })
 
     afterEach(() => {
         closeProjectDatabase()
+        projectAccess.invalidateCurrentSession()
     })
 
     describe('manage_review_reports', () => {

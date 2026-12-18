@@ -2,7 +2,8 @@ import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
 import { StringEnum } from './string-enum'
-import { getCurrentProjectPath, getProjectDb } from '../../database'
+import { isProjectDatabaseOpen } from '../../database-lifecycle'
+import { capturePiProjectContext } from '../project-context'
 import { DraftRepository } from '../../repositories/draft-repository'
 import {
   ReviewRepository,
@@ -38,10 +39,10 @@ function resolveReviewReportAction(rawAction: string): ReviewReportAction {
 }
 
 function requireOpenProject(text: (zhCN: string, enUS: string) => string): void {
-  if (!getCurrentProjectPath()) {
+  if (!capturePiProjectContext()) {
     throw new Error(text('未打开小说项目', 'No novel project is currently open'))
   }
-  if (!getProjectDb()) {
+  if (!isProjectDatabaseOpen()) {
     throw new Error(text('项目数据库未初始化', 'Project database is not initialized'))
   }
 }

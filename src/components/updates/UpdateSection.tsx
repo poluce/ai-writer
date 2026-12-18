@@ -1,13 +1,15 @@
 import { useCallback, useState } from 'react'
 import { ExternalLink, RefreshCw } from 'lucide-react'
 
-import { useLocaleStore } from '../../stores/locale-store'
-import { ipc } from '../../services/ipc-client'
+import { useI18n } from '../i18n/use-i18n'
+
 import { getOfficialHomepageOpenError } from '../../shared/official-homepage'
 import { Button } from '../ui/Button'
 import { UpdateStatusCard } from './UpdateStatusCard'
 import { useUpdateInstallGuard } from './use-update-install-guard'
 import { useUpdateState } from './use-update-state'
+import { officialHomepageOpen } from '../../services/clients/official-homepage-client'
+
 
 function updateCheckButtonLabel(
   checking: boolean,
@@ -19,8 +21,8 @@ function updateCheckButtonLabel(
 
 /** 欢迎页中的更新入口与非阻断状态卡。 */
 export function UpdateSection() {
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   const [officialHomepageError, setOfficialHomepageError] = useState<string | null>(null)
   const {
     state,
@@ -39,7 +41,7 @@ export function UpdateSection() {
   const handleOfficialHomepageClick = useCallback(async () => {
     setOfficialHomepageError(null)
     try {
-      const result = await ipc.invoke('official-homepage:open')
+      const result = await officialHomepageOpen()
       if (!result.success) throw new Error(result.error)
     } catch {
       setOfficialHomepageError(getOfficialHomepageOpenError(locale))

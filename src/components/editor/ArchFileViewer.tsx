@@ -10,7 +10,7 @@ import {
   serializeDynamicArchSections,
   type ActiveSectionItem,
 } from './arch-structured-sections'
-import { ipc } from '../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../services/ipc-result'
 import { CORE_FIELD_MAP, parseCoreField } from '../../services/vela-protocol'
 import { appErrorMessage } from '../../i18n/app-errors'
@@ -18,9 +18,9 @@ import { toast } from '../ui/Toast'
 import { CharacterCardImportButton } from '../characters/CharacterCardImportButton'
 import CodeMirrorEditor from './CodeMirrorEditor'
 import { useProjectStore } from '../../stores/project-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n, getI18nState } from '../i18n/use-i18n'
 import { handoffToArchitect } from '../../application/agent/assistant-handoff'
-import { globalEventBus } from '../../shared/event-bus'
+import { onArchFileUpdated } from '../../application/ui/events'
 import {
   ARCH_REFRESH_BLOCKED_MESSAGE,
   ARCH_PROJECT_MISMATCH_MESSAGE,
@@ -41,6 +41,9 @@ import {
   captureProjectSession,
   isProjectSessionCurrent,
   isProjectSessionPath} from '../project-session-gate'
+import { fsReadFileWithSession, fsWriteFileWithSession } from '../../services/clients/file-client'
+import { dbProjectCoreGetWithSession, dbProjectCoreUpdateWithSession } from '../../services/clients/project-data-client'
+
 
 type ArchStepKey = 'premise' | 'characters' | 'worldbuilding' | 'synopsis'
 
@@ -106,7 +109,7 @@ function ArchFileViewerSession({
     : null
   const meta = stepKey ? ARCH_META[stepKey] : null
   const currentProject = useProjectStore(s => s.currentProject)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const currentProjectKey = currentProject?.path
   const projectMatches = isArchProjectCurrent(projectKey, currentProjectKey)
 
@@ -241,23 +244,12 @@ function ArchFileViewerSession({
       if (filePath.startsWith('vela://core/')) {
         const dbField = parseCoreField(filePath)
         if (!dbField) return
-        requireIpcSuccess(await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:project-core-update',
-          { [dbField]: md },
-          projectSession.projectPath,
-        ), '保存架构文件')
+        requireIpcSuccess(await dbProjectCoreUpdateWithSession(projectSession, { [dbField]: md }, projectSession.projectPath), '保存架构文件')
       } else {
         // DB 化后架构文件不应有物理路径；如果意外触发，尝试 FS 写入兜底
         console.warn('[ArchFileViewer] 非预期的物理路径保存:', filePath)
         requireIpcSuccess(
-          await ipc.invokeWithProjectSession(
-            projectSession,
-            'fs:write-file',
-            filePath,
-            md,
-            projectSession.projectPath,
-          ),
+          await fsWriteFileWithSession(projectSession, filePath, md, projectSession.projectPath),
           '保存架构文件',
         )
       }
@@ -276,7 +268,7 @@ function ArchFileViewerSession({
       }
     } catch (error) {
       if (isProjectSessionCurrent(projectSession)) {
-        toast.error(appErrorMessage(useLocaleStore.getState().locale, error))
+        toast.error(appErrorMessage(getI18nState().locale, error))
       }
       // Exit-save must reject so the caller cannot close an unsaved document.
       if (propagateFailure) throw error
@@ -320,11 +312,7 @@ function ArchFileViewerSession({
     try {
       let newContent = ''
       if (filePath.startsWith('vela://core/')) {
-        const core = await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:project-core-get',
-          projectSession.projectPath,
-        )
+        const core = await dbProjectCoreGetWithSession(projectSession, projectSession.projectPath)
         const dbField = parseCoreField(filePath)
         newContent = dbField && core
           ? String(core[dbField as keyof typeof core] ?? '')
@@ -332,12 +320,7 @@ function ArchFileViewerSession({
       } else {
         // 数据库存储后，架构文件不应再有物理路径。
         console.warn('[ArchFileViewer] 非预期的物理路径刷新:', filePath)
-        const res = await ipc.invokeWithProjectSession(
-          projectSession,
-          'fs:read-file',
-          filePath,
-          projectSession.projectPath,
-        )
+        const res = await fsReadFileWithSession(projectSession, filePath, projectSession.projectPath)
         if (res.success) newContent = res.content
       }
       const currentTab = useEditorStore.getState().tabs.find(tab => tab.id === tabId)
@@ -397,7 +380,7 @@ function ArchFileViewerSession({
 
   // 监听架构更新事件，自动刷新当前页面
   useEffect(() => {
-    const unsubArchUpdated = globalEventBus.on('ARCH_FILE_UPDATED', (payload) => {
+    const unsubArchUpdated = onArchFileUpdated((payload) => {
       const projectSession = captureProjectSession(useProjectStore.getState().currentProject)
       if (!projectSession || !isProjectSessionCurrent(projectSession)) return
       if (payload.projectPath !== projectKey) return

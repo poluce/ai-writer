@@ -10,10 +10,10 @@ import { useEditorStore } from '../../../stores/editor-store'
 import { confirm } from '../../ui/Confirm'
 import { DRAFT_STATUS_LABEL, DRAFT_STATUS_COLOR } from '../../../shared/draft-status'
 import { showSidebarMenu } from './sidebar-menu'
-import { ipc } from '../../../services/ipc-client'
+
 import { toast } from '../../ui/Toast'
-import { globalEventBus } from '../../../shared/event-bus'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { emitRefreshResource, onRefreshResource } from '../../../application/ui/events'
+import { useI18n } from '../../i18n/use-i18n'
 import { useProjectStore } from '../../../stores/project-store'
 import {
   captureProjectSession,
@@ -23,6 +23,10 @@ import { parseReport } from '../../editor/review-report-shared'
 import { openReviewReportTab } from '../../../application/editor/open-review-report'
 import type { ReviewMeta } from '../../../shared/contracts/review'
 import { deleteFinalizedChapter } from './finalized-chapter-deletion'
+import { dbBlueprintGetWithSession } from '../../../services/clients/blueprint-client'
+import { dbDraftDeleteWithSession } from '../../../services/clients/draft-client'
+import { dbReviewDeleteWithSession, dbReviewGetFullWithSession, dbReviewListWithSession } from '../../../services/clients/review-client'
+
 
 const DRAFT_STATUS_EN: Record<string, string> = {
   draft: 'Draft', revising: 'Revising', reviewed: 'Reviewed', finalized: 'Finalized', archived: 'Archived'}
@@ -34,7 +38,7 @@ export default function DraftBoxGroup({
   draftsByChapter: Record<number, DraftMeta[]>
 }) {
   const [open, setOpen] = useState(true)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const projectKey = useProjectStore(s => s.currentProject?.path)
   if (!projectKey) return null
 
@@ -107,7 +111,7 @@ function DraftChapterGroup({
   drafts: DraftMeta[]
   projectKey: string
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const currentProject = useProjectStore(s => s.currentProject)
   const [open, setOpen] = useState(true)
 
@@ -121,7 +125,7 @@ function DraftChapterGroup({
     let cancelled = false
     const projectSession = captureProjectSession(currentProject)
     if (!projectSession || !isProjectSessionPath(projectSession, projectKey)) return
-    ipc.invokeWithProjectSession(projectSession, 'db:blueprint-get', chapterNumber, projectKey).then(bp => {
+    dbBlueprintGetWithSession(projectSession, chapterNumber, projectKey).then(bp => {
       if (!cancelled && isProjectSessionCurrent(projectSession) && bp?.title) {
         setBpTitle({ projectKey, title: bp.title })
       }
@@ -189,7 +193,7 @@ function DraftItem({
   projectKey: string
   archived?: boolean
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const currentProject = useProjectStore(s => s.currentProject)
   const statusLabel = text(DRAFT_STATUS_LABEL[draft.status] || draft.status, DRAFT_STATUS_EN[draft.status] || draft.status)
   /** 打开草稿到编辑器 */
@@ -232,12 +236,7 @@ function DraftItem({
       { title: text('删除这一稿', 'Delete draft'), confirmText: text('删除', 'Delete'), danger: true }
     )
     if (!ok || !isProjectSessionCurrent(projectSession)) return
-    const result = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:draft-delete',
-      draft.id,
-      projectKey,
-    )
+    const result = await dbDraftDeleteWithSession(projectSession, draft.id, projectKey)
     if (!isProjectSessionCurrent(projectSession)) return
     if (result.errorCode === 'FINALIZED_DRAFT_DELETE_REQUIRED') {
       await useDraftStore.getState().loadChapterDrafts(
@@ -271,7 +270,7 @@ function DraftItem({
       projectSession,
     )
     if (!isProjectSessionCurrent(projectSession)) return
-    globalEventBus.emit('REFRESH_RESOURCE', {
+    emitRefreshResource({
       resources: ['drafts', 'fileTree'],
       projectPath: projectKey,
       projectSession})
@@ -374,7 +373,7 @@ function DraftReviewReports({
   draft: DraftMeta
   projectKey: string
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const currentProject = useProjectStore(s => s.currentProject)
   const editorTabs = useEditorStore(s => s.tabs)
   const [reviewData, setReviewData] = useState<DraftReviewData | null>(null)
@@ -387,7 +386,7 @@ function DraftReviewReports({
   const dataKey = `${sessionKey}\u0000${draft.id}`
 
   // 侧栏只刷新本项目会话的审查数据（新增审稿后由渲染端动作广播）。
-  useEffect(() => globalEventBus.on('REFRESH_RESOURCE', (payload) => {
+  useEffect(() => onRefreshResource((payload) => {
     if (!payload.resources.includes('reviews') && !payload.resources.includes('all')) return
     if (!isProjectSessionCurrent(payload.projectSession)) return
     if (!isProjectSessionPath(payload.projectSession, projectKey)) return
@@ -401,12 +400,7 @@ function DraftReviewReports({
 
     void (async () => {
       try {
-        const listed = await ipc.invokeWithProjectSession(
-          frozenSession,
-          'db:review-list',
-          draft.id,
-          projectKey,
-        )
+        const listed = await dbReviewListWithSession(frozenSession, draft.id, projectKey)
         if (cancelled || !isProjectSessionCurrent(frozenSession)) return
         // 侧栏只展示 AI 审稿报告；人工确认快照是派生记录，不单独作为「审查报告 #N」。
         const ordered = Array.isArray(listed)
@@ -418,12 +412,7 @@ function DraftReviewReports({
 
         const latest = ordered[ordered.length - 1]
         if (!latest) return
-        const full = await ipc.invokeWithProjectSession(
-          frozenSession,
-          'db:review-get-full',
-          latest.id,
-          projectKey,
-        )
+        const full = await dbReviewGetFullWithSession(frozenSession, latest.id, projectKey)
         if (cancelled || !isProjectSessionCurrent(frozenSession) || !full) return
         // 摘要只关心严重/建议条数，不需要文案映射，故不传兜底分类。
         const { issues } = parseReport(full.content, '')
@@ -447,12 +436,7 @@ function DraftReviewReports({
     const frozenSession = captureProjectSession(currentProject)
     if (!frozenSession || !isProjectSessionPath(frozenSession, projectKey)) return
     try {
-      const full = await ipc.invokeWithProjectSession(
-        frozenSession,
-        'db:review-get-full',
-        review.id,
-        projectKey,
-      )
+      const full = await dbReviewGetFullWithSession(frozenSession, review.id, projectKey)
       if (!isProjectSessionCurrent(frozenSession) || !full) return
       openReviewReportTab({
         review: full,
@@ -494,12 +478,7 @@ function DraftReviewReports({
     )
     if (!confirmed || !isProjectSessionCurrent(frozenSession)) return
     try {
-      const result = await ipc.invokeWithProjectSession(
-        frozenSession,
-        'db:review-delete',
-        review.id,
-        projectKey,
-      )
+      const result = await dbReviewDeleteWithSession(frozenSession, review.id, projectKey)
       if (!isProjectSessionCurrent(frozenSession)) return
       if (!result.success) {
         toast.error(result.errorCode === 'REVIEW_IN_USE_BY_PENDING_REVISION'
@@ -514,7 +493,7 @@ function DraftReviewReports({
         return
       }
       closeReview(review)
-      globalEventBus.emit('REFRESH_RESOURCE', {
+      emitRefreshResource({
         resources: ['reviews'],
         projectPath: projectKey,
         projectSession: frozenSession,

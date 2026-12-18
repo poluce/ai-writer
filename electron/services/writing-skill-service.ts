@@ -11,7 +11,7 @@ import {
 } from '../../src/shared/writing-skills'
 import { mainText } from '../i18n'
 import { VELA_HOME } from '../utils/config-utils'
-import { getCurrentProjectPath } from '../database'
+import { getActiveProjectPath } from '../database-lifecycle'
 
 const WRITING_SKILL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const MAX_WRITING_SKILL_BYTES = 64 * 1024
@@ -280,7 +280,7 @@ interface CustomSkillLocation {
 }
 
 function resolveCustomSkillLocation(name: string, projectPath?: string | null): CustomSkillLocation | null {
-  const projPath = projectPath ?? getCurrentProjectPath()
+  const projPath = projectPath ?? getActiveProjectPath()
   if (projPath) {
     const projectDir = path.join(projPath, '.vela', 'skills', name)
     const projectFile = path.join(projectDir, 'SKILL.md')
@@ -318,7 +318,7 @@ export async function createCustomWritingSkill(params: {
     }
     let targetDir: string
     if (scope === 'project') {
-      const projPath = params.projectPath ?? getCurrentProjectPath()
+      const projPath = params.projectPath ?? getActiveProjectPath()
       if (!projPath) {
         throw new Error(text('未打开小说项目，无法创建项目级技能', 'No project is open to create project skill'))
       }

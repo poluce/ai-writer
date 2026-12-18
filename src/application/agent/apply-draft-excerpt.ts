@@ -5,11 +5,13 @@ import {
   type ExcerptReplacementItem,
 } from '../../shared/draft-excerpt'
 import { projectSessionContextFromProject } from '../../shared/project-session-context'
-import { ipc } from '../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../services/ipc-result'
 import { useEditorStore } from '../../stores/editor-store'
 import { readActiveProject } from '../../services/active-project'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../ui/i18n'
+import { dbDraftGetFullWithSession, dbDraftGetLatestWithSession, dbDraftUpdateContentWithSession } from '../../services/clients/draft-client'
+
 
 export interface ReplaceDraftExcerptRequest {
   chapterNumber: number
@@ -32,7 +34,7 @@ function findDraftTab(request: ReplaceDraftExcerptRequest, projectPath: string) 
 export async function applyDraftExcerptReplace(
   request: ReplaceDraftExcerptRequest,
 ): Promise<RendererActionResult> {
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   const project = readActiveProject()
   const session = projectSessionContextFromProject(project)
   if (!project || !session) {
@@ -64,12 +66,7 @@ export async function applyDraftExcerptReplace(
   let body = tab?.content
   if (body == null || draftId == null) {
     if (draftId == null) {
-      const latest = await ipc.invokeWithProjectSession(
-        session,
-        'db:draft-get-latest',
-        request.chapterNumber,
-        project.path,
-      )
+      const latest = await dbDraftGetLatestWithSession(session, request.chapterNumber, project.path)
       draftId = latest && typeof latest === 'object' && 'id' in latest
         ? Number((latest as { id: number }).id)
         : undefined
@@ -80,7 +77,7 @@ export async function applyDraftExcerptReplace(
         `Chapter ${request.chapterNumber} has no editable draft.`,
       ) }
     }
-    const full = await ipc.invokeWithProjectSession(session, 'db:draft-get-full', draftId, project.path)
+    const full = await dbDraftGetFullWithSession(session, draftId, project.path)
     if (!full || typeof full.content !== 'string') {
       return { ok: false, error: text('读取草稿失败。', 'Could not read the draft.') }
     }
@@ -97,14 +94,7 @@ export async function applyDraftExcerptReplace(
   }
 
   const wordCount = countDraftUnits(replaced.next)
-  const saved = await ipc.invokeWithProjectSession(
-    session,
-    'db:draft-update-content',
-    draftId,
-    replaced.next,
-    wordCount,
-    project.path,
-  )
+  const saved = await dbDraftUpdateContentWithSession(session, draftId, replaced.next, wordCount, project.path)
   requireIpcSuccess(saved, text('保存局部替换', 'Save the passage replacement'))
 
   const openTab = findDraftTab({ ...request, draftId }, project.path)

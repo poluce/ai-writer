@@ -18,7 +18,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import type { ToolCallInfo } from '../../../shared/agent-ui-types'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n, type I18nText } from '../../i18n/use-i18n'
 import { useEditorStore } from '../../../stores/editor-store'
 
 interface Props {
@@ -29,7 +29,7 @@ interface Props {
 function formatToolCallTitle(
   toolName: string,
   args: Record<string, unknown>,
-  text: ReturnType<typeof useLocaleStore.getState>['text'],
+  text: I18nText,
 ): string {
   if (toolName === 'delegate_to_assistant') {
     const assistant = args.assistant
@@ -91,7 +91,7 @@ function StatusIcon({ status }: { status: ToolCallInfo['status'] }) {
 /** 状态文字 */
 function statusLabel(
   status: ToolCallInfo['status'],
-  text: ReturnType<typeof useLocaleStore.getState>['text'],
+  text: I18nText,
 ): string {
   switch (status) {
     case 'completed': return text('完成', 'Completed')
@@ -105,7 +105,7 @@ function statusLabel(
 }
 
 export default function ToolCallBlock({ toolCall }: Props) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const tabs = useEditorStore(s => s.tabs)
   const [expanded, setExpanded] = useState(false)
   const { toolName, arguments: args, status, result, error, source } = toolCall

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ipc } from '../services/ipc-client'
+
 import { logFailure } from '../shared/fail-log'
 import type {
   MCPResourceDescription,
@@ -9,6 +9,8 @@ import type {
   MCPServerSummary,
   MCPToolDescription,
 } from '../shared/ipc-channels'
+import { mcpConnect, mcpDeleteServer, mcpDisconnect, mcpDisconnectAll, mcpGetConfigPath, mcpGetServerConfig, mcpGetServersStatus, mcpListResources, mcpListTools, mcpLoadConfig, mcpSaveServer, onMcpConfigChanged } from '../services/clients/mcp-client'
+
 
 interface MCPState {
   servers: MCPServerStatus[]
@@ -52,10 +54,10 @@ export const useMCPStore = create<MCPState>()((set, get) => {
     init: async () => {
       set({ loading: true, error: null })
       try {
-        const configPath = await ipc.invoke('mcp:get-config-path')
+        const configPath = await mcpGetConfigPath()
         set({ configPath })
 
-        const result = await ipc.invoke('mcp:load-config')
+        const result = await mcpLoadConfig()
         if (!result.success) {
           set({ loading: false, configs: [], error: result.error ?? 'MCP 配置加载失败' })
           return
@@ -65,7 +67,7 @@ export const useMCPStore = create<MCPState>()((set, get) => {
         for (const server of result.servers ?? []) {
           if (server.disabled) continue
           try {
-            const connection = await ipc.invoke('mcp:connect', server.id)
+            const connection = await mcpConnect(server.id)
             if (!connection.success) {
               set({ error: connection.error ?? '连接失败' })
             }
@@ -84,7 +86,7 @@ export const useMCPStore = create<MCPState>()((set, get) => {
     },
 
     reloadConfig: async () => {
-      const result = await ipc.invoke('mcp:load-config')
+      const result = await mcpLoadConfig()
       if (!result.success) {
         set({ configs: [], error: result.error ?? 'MCP 配置加载失败' })
         return
@@ -94,7 +96,7 @@ export const useMCPStore = create<MCPState>()((set, get) => {
 
     refreshStatus: async () => {
       try {
-        const servers = await ipc.invoke('mcp:get-servers-status')
+        const servers = await mcpGetServersStatus()
         set({ servers })
       } catch (error) {
         console.error('[MCP] 刷新状态失败:', error)
@@ -102,7 +104,7 @@ export const useMCPStore = create<MCPState>()((set, get) => {
     },
 
     connectServer: async (serverId) => {
-      const result = await ipc.invoke('mcp:connect', serverId)
+      const result = await mcpConnect(serverId)
       if (!result.success) {
         set({ error: result.error ?? '连接失败' })
       }
@@ -111,20 +113,20 @@ export const useMCPStore = create<MCPState>()((set, get) => {
     },
 
     disconnectServer: async (serverId) => {
-      await ipc.invoke('mcp:disconnect', serverId)
+      await mcpDisconnect(serverId)
       await refreshRuntime()
       get().registerMCPToolsToRegistry()
     },
 
     disconnectAll: async () => {
-      await ipc.invoke('mcp:disconnect-all')
+      await mcpDisconnectAll()
       set({ servers: [], tools: [], resources: [] })
     },
 
     refreshTools: async () => {
       try {
-        const tools = await ipc.invoke('mcp:list-tools')
-        const resources = await ipc.invoke('mcp:list-resources')
+        const tools = await mcpListTools()
+        const resources = await mcpListResources()
         set({ tools, resources })
       } catch (error) {
         logFailure('MCP', 'refresh tools/resources failed', error)
@@ -138,7 +140,7 @@ export const useMCPStore = create<MCPState>()((set, get) => {
 
     getServerConfig: async (serverId) => {
       try {
-        return await ipc.invoke('mcp:get-server-config', serverId)
+        return await mcpGetServerConfig(serverId)
       } catch (error) {
         logFailure('MCP', 'get server config failed', error, { serverId })
         return { success: false, error: String(error) }
@@ -147,7 +149,7 @@ export const useMCPStore = create<MCPState>()((set, get) => {
 
     saveServer: async (request) => {
       try {
-        const result = await ipc.invoke('mcp:save-server', request)
+        const result = await mcpSaveServer(request)
         if (!result.success) {
           set({ error: result.error ?? 'MCP 服务器保存失败' })
           return result
@@ -163,7 +165,7 @@ export const useMCPStore = create<MCPState>()((set, get) => {
 
     deleteServer: async (serverId) => {
       try {
-        const result = await ipc.invoke('mcp:delete-server', serverId)
+        const result = await mcpDeleteServer(serverId)
         if (!result.success) {
           set({ error: result.error ?? 'MCP 服务器删除失败' })
           return result
@@ -202,7 +204,7 @@ export const useMCPStore = create<MCPState>()((set, get) => {
 
 // 主进程任一写入方（设置页或项目助手的 manage_mcp）改了配置，都实时同步到界面。
 if (typeof window !== 'undefined') {
-  ipc.on('mcp:config-changed', () => {
+  onMcpConfigChanged(() => {
     const state = useMCPStore.getState()
     void state.reloadConfig()
     void state.refreshStatus()

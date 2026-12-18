@@ -1,6 +1,6 @@
 import { useLayoutStore } from '../../stores/layout-store'
 import { useProjectStore } from '../../stores/project-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { ASSISTANT_VIEWS } from '../panels/agent/assistant-views'
 import { resolveAssistantSurface } from './assistant-surface'
 
@@ -14,7 +14,7 @@ export default function AssistantRail() {
   const aiPanelOpen = useLayoutStore(s => s.aiPanelOpen)
   const openRightPanel = useLayoutStore(s => s.openRightPanel)
   const hasOpenProject = useProjectStore(s => Boolean(s.currentProject))
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   if (!hasOpenProject) return null
   if (resolveAssistantSurface(aiPanelOpen, hasOpenProject) === 'panel') return null

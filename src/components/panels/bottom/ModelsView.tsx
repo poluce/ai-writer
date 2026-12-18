@@ -11,7 +11,7 @@ import {
   type SafeDiagnosticWorkflow,
 } from '../../../services/safe-call-diagnostic'
 import { diagnosticWorkflowForCall, type LLMCallRecord } from '../../../services/stats-service'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import { useProjectStore } from '../../../stores/project-store'
 import { useWorkflowStore } from '../../../stores/workflow-store'
 import { Button } from '../../ui/Button'
@@ -26,8 +26,8 @@ export function SafeDiagnosticCopyButton({
   call: LLMCallRecord
   workflow?: SafeDiagnosticWorkflow
 }) {
-  const locale = useLocaleStore(s => s.locale)
-  const text = useLocaleStore(s => s.text)
+  const { locale } = useI18n()
+  const { text } = useI18n()
 
   const copyDiagnostic = async () => {
     if (!navigator.clipboard?.writeText) {
@@ -63,8 +63,8 @@ export function SafeDiagnosticCopyButton({
 }
 
 export function ModelsView() {
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   const currentProject = useProjectStore(s => s.currentProject)
   const projectSession = useMemo(
     () => projectSessionContextFromProject(currentProject),

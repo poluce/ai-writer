@@ -3,13 +3,15 @@
  */
 
 import { useProjectStore } from '../../stores/project-store'
-import { ipc } from '../../services/ipc-client'
+
 import type { ProjectData, ProjectSessionContext } from '../../shared/ipc-channels'
 import {
   projectSessionContextFromProject,
   sameProjectPathKey,
   sameProjectSessionContext,
 } from '../../shared/project-session-context'
+import { dbDraftGetMaxFinalizedChapterWithSession } from '../../services/clients/draft-client'
+
 
 export interface GuardResult {
   ok: boolean
@@ -49,11 +51,7 @@ export async function guardRepairPostProcess(
     return { ok: false, message: '请先打开或新建一个项目。' }
   }
 
-  const maxFinalized = await ipc.invokeWithProjectSession(
-    captured.projectSession,
-    'db:draft-get-max-finalized-chapter',
-    captured.projectPath,
-  )
+  const maxFinalized = await dbDraftGetMaxFinalizedChapterWithSession(captured.projectSession, captured.projectPath)
 
   if (maxFinalized === 0) {
     return { ok: false, message: '尚无已定稿章节，无法执行修复操作。' }

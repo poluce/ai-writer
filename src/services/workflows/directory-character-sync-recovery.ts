@@ -3,8 +3,10 @@ import type {
   BlueprintCharacterSyncOperation,
 } from '../../shared/contracts/blueprint-commit'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
-import { ipc } from '../ipc-client'
+
 import { syncBlueprintCharacterCandidates } from './blueprint-character-sync'
+import { dbBlueprintCharacterSyncCompleteWithSession, dbBlueprintCharacterSyncGetWithSession, dbBlueprintCharacterSyncListPendingWithSession } from '../clients/blueprint-client'
+
 
 export type DirectoryCharacterSyncReceipt = BlueprintCharacterSyncCompletionReceipt
 
@@ -12,11 +14,7 @@ export async function listPendingDirectoryCharacterSyncs(
   expectedProjectPath: string,
   projectSession: ProjectSessionContext,
 ): Promise<BlueprintCharacterSyncOperation[]> {
-  return ipc.invokeWithProjectSession(
-    projectSession,
-    'db:blueprint-character-sync-list-pending',
-    expectedProjectPath,
-  )
+  return dbBlueprintCharacterSyncListPendingWithSession(projectSession, expectedProjectPath)
 }
 
 /**
@@ -28,12 +26,7 @@ export async function retryDirectoryCharacterSync(
   expectedProjectPath: string,
   projectSession: ProjectSessionContext,
 ): Promise<DirectoryCharacterSyncReceipt> {
-  const operation = await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:blueprint-character-sync-get',
-    operationId,
-    expectedProjectPath,
-  )
+  const operation = await dbBlueprintCharacterSyncGetWithSession(projectSession, operationId, expectedProjectPath)
   if (!operation) throw new Error('待重试的蓝图角色同步操作不存在')
   if (operation.status === 'completed') {
     if (!operation.completionReceipt) throw new Error('蓝图角色同步完成操作缺少回执')
@@ -48,12 +41,7 @@ export async function retryDirectoryCharacterSync(
   )
   // The renderer may execute the roster sync, but only the main process reads
   // authoritative operation/fact tables and derives the completion receipt.
-  const completed = await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:blueprint-character-sync-complete',
-    operation.operationId,
-    expectedProjectPath,
-  )
+  const completed = await dbBlueprintCharacterSyncCompleteWithSession(projectSession, operation.operationId, expectedProjectPath)
   if (!completed.success || completed.operation?.status !== 'completed') {
     throw new Error(completed.error || '蓝图角色同步已执行，但完成回执未能持久化')
   }

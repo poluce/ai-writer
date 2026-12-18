@@ -294,20 +294,19 @@ describe('chapter-card draft ledger', () => {
     expect(componentSource).toContain('await saveChapterBlueprint(selected, projectKey, projectSession)')
     expect(componentSource).toContain('await saveAllBlueprints(saveInput, projectKey, projectSession)')
     expect(componentSource).toContain(
-      "'db:blueprint-delete',\n      selected.chapterNumber,\n      projectKey,",
+      'dbBlueprintDeleteWithSession(projectSession, selected.chapterNumber, projectKey)',
     )
     expect(componentSource).toContain(
-      "'db:blueprint-clear-all',\n      projectKey,",
-    )
-    expect(componentSource).toContain('ipc.invokeWithProjectSession(\n      projectSession,')
-    expect(workflowSource).toContain(
-      "ipc.invokeWithProjectSession(projectSession, 'db:blueprint-get-all', expectedProjectPath)",
+      'dbBlueprintClearAllWithSession(projectSession, projectKey)',
     )
     expect(workflowSource).toContain(
-      "ipc.invokeWithProjectSession(projectSession, 'db:blueprint-upsert', blueprint, expectedProjectPath)",
+      'dbBlueprintGetAllWithSession(projectSession, expectedProjectPath)',
     )
     expect(workflowSource).toContain(
-      "ipc.invokeWithProjectSession(projectSession, 'db:blueprint-upsert-many', blueprints, expectedProjectPath)",
+      'dbBlueprintUpsertWithSession(projectSession, blueprint, expectedProjectPath)',
+    )
+    expect(workflowSource).toContain(
+      'dbBlueprintUpsertManyWithSession(projectSession, blueprints, expectedProjectPath)',
     )
   })
 

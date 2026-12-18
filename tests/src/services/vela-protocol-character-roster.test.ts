@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -19,6 +19,14 @@ const projectSession: ProjectSessionContext = {
 
 function source(file: string): string {
   return readFileSync(resolve(process.cwd(), file), 'utf8')
+}
+
+function sourceDir(dir: string): string {
+  return readdirSync(resolve(process.cwd(), dir))
+    .filter(name => name.endsWith('.ts'))
+    .sort()
+    .map(name => source(`${dir}/${name}`))
+    .join('\n')
 }
 
 describe('vela core character roster seam', () => {
@@ -64,8 +72,8 @@ describe('vela core character roster seam', () => {
 
 describe('structured character roster static contract', () => {
   it('keeps retired mutation IPC, generic projection writes, and normal extraction paths closed', () => {
-    const protocol = source('src/shared/ipc-channels.ts')
-    const controller = source('electron/controllers/db-controller.ts')
+    const protocol = `${sourceDir('src/shared/ipc')}\n${source('src/shared/ipc-channels.ts')}`
+    const controller = `${sourceDir('electron/controllers/db')}\n${source('electron/controllers/db-controller.ts')}`
     const projectCore = source('electron/repositories/project-core-repository.ts')
     const projectClear = source('electron/repositories/project-clear-repository.ts')
     const roster = source('electron/repositories/character-roster-repository.ts')
@@ -84,7 +92,7 @@ describe('structured character roster static contract', () => {
       expect(controller).not.toContain(channel)
     }
     expect(protocol).toContain("'db:character-roster-commit'")
-    expect(controller).toContain("ipcMain.handle('db:character-roster-commit'")
+    expect(controller).toContain("'db:character-roster-commit'")
     expect(projectCore).toContain("Object.hasOwn(data, 'charactersArch')")
     expect(projectCore).not.toContain("charactersArch: 'characters_arch'")
     expect(projectClear).toContain("characters_arch = ''")

@@ -16,7 +16,7 @@ import { createRoot } from 'react-dom/client'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Button } from './Button'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 // ===== 类型定义 =====
 
@@ -40,7 +40,7 @@ function AlertDialog({
   confirmText,
   onClose,
 }: AlertDialogProps) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const resolvedTitle = title ?? text('发生错误', 'Error')
   const resolvedConfirmText = confirmText ?? text('确定', 'OK')
   const [isExiting, setIsExiting] = useState(false)

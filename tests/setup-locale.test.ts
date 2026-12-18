@@ -22,10 +22,10 @@ describe('test locale setup', () => {
     })
   })
 
-  it('resets the renderer test locale to the project default without persisting it', () => {
+  it('resets the renderer test locale to the project default without persisting it', async () => {
     useLocaleStore.setState({ locale: 'en-US', initialized: true })
 
-    resetTestLocale()
+    await resetTestLocale()
 
     expect(useLocaleStore.getState()).toMatchObject({
       locale: 'zh-CN',

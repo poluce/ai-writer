@@ -3,14 +3,14 @@ import { CheckCircle2, FolderOpen } from 'lucide-react'
 import { useProjectStore } from '../../stores/project-store'
 import { useLayoutStore } from '../../stores/layout-store'
 import { useWorkflowStore } from '../../stores/workflow-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { APP_BRAND } from '../../shared/brand'
 import { publicAssetUrl } from '../../shared/public-asset'
 
 /** 底部状态栏 — JetBrains 风格：22px、深灰底、多分段、任务胶囊可点击 */
 export default function StatusBar() {
   const currentProject = useProjectStore((s) => s.currentProject)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   return (
     <div
@@ -56,7 +56,7 @@ export default function StatusBar() {
  * - 完成后短暂显示完成态然后淡出
  */
 function AITaskCapsule() {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   // 使用 selector 精确订阅，避免 globalLogs 等高频字段导致被动重渲染
   const activeRuns = useWorkflowStore(s => s.activeRuns)
   const getActiveStepInfo = useWorkflowStore(s => s.getActiveStepInfo)

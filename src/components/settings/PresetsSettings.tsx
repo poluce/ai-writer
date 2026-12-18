@@ -4,7 +4,7 @@ import type { CreationTaskKey, ModelProfile } from '../../shared/ipc-channels'
 import { groupModelsByChannel, type ModelChannelGroup } from '../../shared/agent-runtime'
 import type { ReasoningEffort } from '../../shared/reasoning-types'
 import { useLLMStore } from '../../stores/llm-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { toast } from '../ui/Toast'
 
 interface TaskMeta {
@@ -123,7 +123,7 @@ function notifyPersist(ok: boolean, success: string, failure: string): void {
 }
 
 export default function PresetsSettings(): ReactElement {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const models = useLLMStore(s => s.models)
   const defaultModelId = useLLMStore(s => s.defaultModelId)
   const setDefaultModel = useLLMStore(s => s.setDefaultModel)

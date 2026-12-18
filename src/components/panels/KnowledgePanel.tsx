@@ -2,19 +2,22 @@ import { useState, useEffect, useCallback } from 'react'
 import {
   Database, RefreshCw, BookOpen, AlertTriangle,
 } from 'lucide-react'
-import { ipc } from '../../services/ipc-client'
+
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { useProjectStore } from '../../stores/project-store'
-import { globalEventBus } from '../../shared/event-bus'
+import { onRefreshResource, onFinalizeComplete } from '../../application/ui/events'
 import { unwrapKnowledgeValue, type KBDocument } from '../../services/knowledge-service'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { appErrorMessage } from '../../i18n/app-errors'
 import {
   captureProjectSession,
   isProjectSessionCurrent,
 } from '../project-session-gate'
 import { sameProjectSessionContext } from '../../shared/project-session-context'
+import { fsReadFileWithSession } from '../../services/clients/file-client'
+import { kbListDocumentsWithSession, kbStatsWithSession } from '../../services/clients/knowledge-client'
+
 
 
 
@@ -26,7 +29,7 @@ export default function KnowledgePanel() {
   const pageSize = 20
   const [titleMap, setTitleMap] = useState<Record<string, string>>({})
   const [loadError, setLoadError] = useState('')
-  const { locale, text } = useLocaleStore()
+  const { locale, text } = useI18n()
   const currentProject = useProjectStore(s => s.currentProject)
 
   /** 加载文档列表 + 统计（通过 Service 层） */
@@ -36,8 +39,8 @@ export default function KnowledgePanel() {
     const expectedProjectPath = projectSession.projectPath
     try {
       const [documentsResult, statsResult] = await Promise.all([
-        ipc.invokeWithProjectSession(projectSession, 'kb:list-documents', expectedProjectPath),
-        ipc.invokeWithProjectSession(projectSession, 'kb:stats', expectedProjectPath),
+        kbListDocumentsWithSession(projectSession, expectedProjectPath),
+        kbStatsWithSession(projectSession, expectedProjectPath),
       ])
       if (!isProjectSessionCurrent(projectSession)) return
       const docs = unwrapKnowledgeValue(documentsResult)
@@ -67,11 +70,11 @@ export default function KnowledgePanel() {
 
   // 通过 EventBus 监听资源刷新和定稿完成事件
   useEffect(() => {
-    const unsub1 = globalEventBus.on('REFRESH_RESOURCE', ({ projectSession: eventSession }) => {
+    const unsub1 = onRefreshResource(({ projectSession: eventSession }) => {
       const projectSession = captureProjectSession(currentProject)
       if (projectSession && sameProjectSessionContext(projectSession, eventSession)) loadData()
     })
-    const unsub2 = globalEventBus.on('FINALIZE_COMPLETE', ({ projectSession: eventSession }) => {
+    const unsub2 = onFinalizeComplete(({ projectSession: eventSession }) => {
       const projectSession = captureProjectSession(currentProject)
       if (projectSession && sameProjectSessionContext(projectSession, eventSession)) loadData()
     })
@@ -100,12 +103,7 @@ export default function KnowledgePanel() {
           }
 
           try {
-            const res = await ipc.invokeWithProjectSession(
-              projectSession,
-              'fs:read-file',
-              doc.filePath,
-              expectedProjectPath,
-            )
+            const res = await fsReadFileWithSession(projectSession, doc.filePath, expectedProjectPath)
             if (res.success && res.content) {
               const firstLine = res.content.split('\n').find((l: string) => l.trim())
               if (firstLine) {

@@ -2,7 +2,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
 import { knowledgeBaseLoader } from '../../services/knowledge-base-loader'
-import { getCurrentProjectPath } from '../../database'
+import { capturePiProjectContext } from '../project-context'
 import { getEmbeddingConfig } from '../../services/embedding-config'
 import {
   writingLanguageText,
@@ -34,7 +34,7 @@ export function createSearchKnowledgeTool(
       }
       const topK = params.top_k ?? 5
 
-      const projectPath = getCurrentProjectPath()
+      const projectPath = capturePiProjectContext()?.rootPath
       if (!projectPath) {
         throw new Error(text('未打开项目', 'No project is open'))
       }

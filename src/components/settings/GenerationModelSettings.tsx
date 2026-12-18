@@ -11,7 +11,7 @@ import { createModelProfileDraft } from '../../shared/model-profile-draft'
 import { channelHasModel, groupModelsByChannel } from '../../shared/agent-runtime'
 import { randomUUID } from '../../utils/id'
 import { Button } from '../ui/Button'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { openModelProviderResource } from './generation-model-settings-shared'
 import { ChannelCard } from './GenerationModelChannelCard'
 import { ModelForm } from './GenerationModelForm'
@@ -23,7 +23,7 @@ export function LLMSection({
   purposes: ModelProfile['purposes']
   purposeLabel: string
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const models = useLLMStore(s => s.models)
   const defaultModelId = useLLMStore(s => s.defaultModelId)
   const defaultEmbeddingModelId = useLLMStore(s => s.defaultEmbeddingModelId)

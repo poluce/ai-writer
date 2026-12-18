@@ -6,7 +6,7 @@
  */
 import { FileText, FolderOpen, ExternalLink } from 'lucide-react'
 import type { ToolArtifact } from '../../../shared/agent-artifacts'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n, type I18nText } from '../../i18n/use-i18n'
 import { openArtifactInEditor } from './artifact-open'
 
 interface Props {
@@ -30,7 +30,7 @@ function ArtifactIcon({ type }: { type: ToolArtifact['type'] }) {
 /** 产物类型标签 */
 function typeLabel(
   type: ToolArtifact['type'],
-  text: ReturnType<typeof useLocaleStore.getState>['text'],
+  text: I18nText,
 ): string {
   switch (type) {
     case 'file_created': return text('新建文件', 'New file')
@@ -42,7 +42,7 @@ function typeLabel(
 
 export default function ArtifactCard({ artifact }: Props) {
   const { type, name } = artifact
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   const handleClick = () => { void openArtifactInEditor(artifact) }
 

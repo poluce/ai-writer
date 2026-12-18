@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createReadContinuityFactsTool } from '../../../../electron/pi/tools/read-continuity-facts.tool.ts'
 import { SummaryRepository } from '../../../../electron/repositories/summary-repository'
-import * as databaseModule from '../../../../electron/database'
+import * as projectContextModule from '../../../../electron/pi/project-context'
 
 vi.mock('../../../../electron/repositories/summary-repository', () => ({
   SummaryRepository: { listFinalizedContinuityBefore: vi.fn() },
 }))
 
-vi.mock('../../../../electron/database', () => ({
-  getCurrentProjectPath: vi.fn(),
+vi.mock('../../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: vi.fn(),
 }))
 
 function textOf(res: { content: Array<{ type: string; text?: string }> }): string {
@@ -40,7 +40,10 @@ function projection(chapterNumber: number, statement = '林霜已经死亡') {
 describe('read_continuity_facts tool', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(databaseModule.getCurrentProjectPath).mockReturnValue('/workspace/novel')
+    vi.mocked(projectContextModule.capturePiProjectContext).mockReturnValue({
+      projectId: 'test-project',
+      rootPath: '/workspace/novel',
+    })
   })
 
   it('returns finalized continuity facts before the requested chapter', async () => {
@@ -88,7 +91,7 @@ describe('read_continuity_facts tool', () => {
   })
 
   it('rejects when no project is open', async () => {
-    vi.mocked(databaseModule.getCurrentProjectPath).mockReturnValue(null)
+    vi.mocked(projectContextModule.capturePiProjectContext).mockReturnValue(null)
     const tool = createReadContinuityFactsTool('zh-CN')
 
     await expect(tool.execute('call-4', { before_chapter: 2 }))

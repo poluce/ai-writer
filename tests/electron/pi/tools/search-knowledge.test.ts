@@ -5,8 +5,8 @@ import { createSearchKnowledgeTool } from '../../../../electron/pi/tools/search-
 vi.mock('../../../../electron/services/knowledge-base-loader', () => ({
   knowledgeBaseLoader: { run: vi.fn() },
 }))
-vi.mock('../../../../electron/database', () => ({
-  getCurrentProjectPath: vi.fn(),
+vi.mock('../../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: vi.fn(),
 }))
 vi.mock('../../../../electron/utils/config-utils', () => ({
   readJsonFile: vi.fn(),
@@ -16,22 +16,22 @@ vi.mock('../../../../electron/utils/config-utils', () => ({
 }))
 
 import { knowledgeBaseLoader } from '../../../../electron/services/knowledge-base-loader'
-import { getCurrentProjectPath } from '../../../../electron/database'
+import { capturePiProjectContext } from '../../../../electron/pi/project-context'
 import { readJsonFile } from '../../../../electron/utils/config-utils'
 
 const runMock = knowledgeBaseLoader.run as ReturnType<typeof vi.fn>
-const projectPathMock = getCurrentProjectPath as ReturnType<typeof vi.fn>
+const projectContextMock = capturePiProjectContext as ReturnType<typeof vi.fn>
 const readJsonMock = readJsonFile as ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   runMock.mockReset()
-  projectPathMock.mockReset()
+  projectContextMock.mockReset()
   readJsonMock.mockReset()
 })
 
 describe('search_knowledge', () => {
   it('formats semantic search results', async () => {
-    projectPathMock.mockReturnValue('/proj')
+    projectContextMock.mockReturnValue({ projectId: 'test-project', rootPath: '/proj' })
     readJsonMock.mockImplementation((path: string, def: unknown) => {
       if (path === '/tmp/global.json') return { defaultModelId: 'm1' }
       if (path === '/tmp/models.json') return [{ id: 'm1', protocol: 'gemini', baseUrl: 'x', apiKey: 'k', modelName: 'm' }]

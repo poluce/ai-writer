@@ -11,8 +11,10 @@ const mockState = vi.hoisted(() => ({
   currentProjectPath: null as string | null,
 }))
 
-vi.mock('../../../../electron/database', () => ({
-  getCurrentProjectPath: () => mockState.currentProjectPath,
+vi.mock('../../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: () => mockState.currentProjectPath
+    ? { projectId: 'test-project', rootPath: mockState.currentProjectPath }
+    : null,
 }))
 
 const roots: string[] = []

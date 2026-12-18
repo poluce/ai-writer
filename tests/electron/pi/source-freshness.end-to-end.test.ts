@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { closeProjectDatabase, initProjectDatabase } from '../../../electron/database'
+import { projectAccess } from '../../../electron/services/project-access'
 import { BlueprintRepository } from '../../../electron/repositories/blueprint-repository'
 import { DraftRepository } from '../../../electron/repositories/draft-repository'
 import { toolResultText } from '../../../electron/pi/source-freshness'
@@ -43,10 +44,12 @@ function writerTools() {
 beforeEach(() => {
   projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-freshness-'))
   initProjectDatabase(projectRoot)
+  projectAccess.beginSession({ kind: 'manifest', projectId: 'test-project', rootPath: projectRoot })
 })
 
 afterEach(() => {
   closeProjectDatabase()
+  projectAccess.invalidateCurrentSession()
   fs.rmSync(projectRoot, { recursive: true, force: true })
 })
 

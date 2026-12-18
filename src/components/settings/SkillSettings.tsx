@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Eye, Trash2 } from 'lucide-react'
-import { useLocaleStore } from '../../stores/locale-store'
-import { ipc } from '../../services/ipc-client'
+import { useI18n } from '../i18n/use-i18n'
+
 import { skillRegistry, type LoadedSkill } from '../../services/agent/skill-registry'
 import type { WritingSkillCatalogDiagnostic } from '../../shared/writing-skill-catalog'
 import { Button } from '../ui/Button'
@@ -15,6 +15,8 @@ import {
   DialogFooter,
 } from '../ui/Dialog'
 import MarkdownContent from '../ui/MarkdownContent'
+import { skillsUninstallUser } from '../../services/clients/skills-client'
+
 
 const SOURCE_COPY = {
   builtin: ['内置', 'Built-in'],
@@ -123,8 +125,8 @@ function skillDialogBody(skill: LoadedSkill, locale: 'zh-CN' | 'en-US'): string 
 }
 
 export default function SkillSettings() {
-  const text = useLocaleStore(state => state.text)
-  const locale = useLocaleStore(state => state.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   const [skills, setSkills] = useState<LoadedSkill[]>([])
   const [selectedSkill, setSelectedSkill] = useState<LoadedSkill | null>(null)
   const [busy, setBusy] = useState(false)
@@ -161,7 +163,7 @@ export default function SkillSettings() {
     setBusy(true)
     setError(null)
     try {
-      const result = await ipc.invoke('skills:uninstall-user', skill.metadata.name)
+      const result = await skillsUninstallUser(skill.metadata.name)
       if (!result.success) throw new Error(result.error || text('Skill 卸载失败', 'Skill uninstall failed'))
       await reload()
     } catch (cause) {

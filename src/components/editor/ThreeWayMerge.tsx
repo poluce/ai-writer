@@ -11,7 +11,7 @@
 import React, { useState, useCallback, useRef, useMemo, useLayoutEffect } from 'react'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { Button } from '../ui/Button'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import './three-way-merge.css'
 
 // ===== 类型定义 =====
@@ -311,7 +311,7 @@ function EditableCell({ text, onChange }: { text: string; onChange: (t: string) 
 export default function ThreeWayMerge({
   originalContent, modifiedContent, onComplete, onCancel,
 }: ThreeWayMergeProps) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const segments = useMemo(() => computeSegments(originalContent, modifiedContent),
     [originalContent, modifiedContent])
   const hunks = useMemo(() => segments.filter(s => s.type === 'hunk').map(s => s.hunk!), [segments])

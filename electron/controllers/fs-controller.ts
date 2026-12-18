@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 import path from 'node:path'
 import { FileNode, type FileWriteCommitState, type ProjectSessionContext } from '../../src/shared/ipc-channels'
 import { isProjectSessionContext } from '../../src/shared/project-session-context'
-import { getCurrentProjectPath } from '../database'
+import { getActiveProjectPath } from '../database-lifecycle'
 import { projectAccess } from '../services/project-access'
 import { mainText } from '../i18n'
 import {
@@ -26,7 +26,7 @@ function assertProjectFileOperation(
 ): SecureFileCapability {
   // 每次真正触碰文件系统前都以调用时冻结的完整租约重新认证。不能只比较
   // 路径：同一路径重新打开会得到新 lease，旧请求必须在 mutex 中失败。
-  const active = projectAccess.assertCurrentProjectContext(context, getCurrentProjectPath())
+  const active = projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
   assertRequiredExpectedProjectPath(active.rootPath, expectedProjectPath)
   assertProjectFilePath(filePath, active.rootPath, mode)
   return createSecureFileCapability(active.rootPath, filePath)
@@ -138,7 +138,7 @@ function registerFilesystemHandler<Args extends unknown[]>(
     const context = isProjectSessionContext(candidate) ? candidate : undefined
     if (context) args.pop()
     try {
-      projectAccess.assertCurrentProjectContext(context, getCurrentProjectPath())
+      projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
       if (!context) {
         throw new Error('缺少项目会话上下文，已拒绝操作')
       }

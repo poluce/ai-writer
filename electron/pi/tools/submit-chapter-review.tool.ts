@@ -2,7 +2,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
 import { StringEnum } from './string-enum'
-import { getCurrentProjectPath } from '../../database'
+import { capturePiProjectContext } from '../project-context'
 import { BlueprintRepository } from '../../repositories/blueprint-repository'
 import { ConsistencyExemptionRepository } from '../../repositories/consistency-exemption-repository'
 import { DraftRepository } from '../../repositories/draft-repository'
@@ -100,8 +100,7 @@ export function createSubmitChapterReviewTool(
     parameters: Schema,
     isWriteOperation: () => true,
     execute: async (_id, params) => {
-      const projectPath = getCurrentProjectPath()
-      if (!projectPath) {
+      if (!capturePiProjectContext()) {
         throw new Error(text('未打开小说项目', 'No novel project is currently open'))
       }
 

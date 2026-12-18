@@ -10,7 +10,7 @@ import { Input } from '../ui/Input'
 import { MenuItem } from '../ui/MenuItem'
 import { NativeSelect } from '../ui/NativeSelect'
 import { cn } from '../../lib/utils'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import type { ChapterBlueprint } from '../../services/blueprint-domain'
 import type { EditableChapterBlueprintField } from '../../stores/chapter-card-draft-ledger'
 import { roleLabel, roleOptionsFor, roleToneClass } from './chapter-card-shared'
@@ -88,8 +88,8 @@ function ChapterCardEditPanel({
   characterSuggestions: readonly string[]
   onUpdateField: ChapterCardFormProps['onUpdateField']
 }) {
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   const [addingCast, setAddingCast] = useState(false)
   const [castDraft, setCastDraft] = useState('')
   const [showOptionalNotes, setShowOptionalNotes] = useState(false)
@@ -359,7 +359,7 @@ export function ChapterCardForm({
   onUpdateField,
   onDeleteChapter,
 }: ChapterCardFormProps) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuWrapRef = useRef<HTMLDivElement>(null)
 

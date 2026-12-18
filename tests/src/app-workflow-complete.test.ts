@@ -26,7 +26,7 @@ it('preserves complete workflow titles in Chinese and English completion notific
     projectSessionContextFromProject: () => ({}),
     useProjectStore: { getState: () => ({ currentProject: {} }) },
     useWorkflowStore: { getState: () => ({ activeRuns: [], history: [completedRun] }) },
-    useLocaleStore: { getState: () => ({ text: (zh: string, en: string) => english ? en : zh }) },
+    getI18nState: () => ({ text: (zh: string, en: string) => english ? en : zh }),
     actionToast: { workflowComplete },
   })
 

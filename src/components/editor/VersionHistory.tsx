@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
 import { History, RotateCcw, ArrowLeftRight, RefreshCw } from 'lucide-react'
 import { useEditorStore } from '../../stores/editor-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useProjectStore } from '../../stores/project-store'
 import { Button } from '../ui/Button'
 import { cn } from '../../lib/utils'
-import { ipc } from '../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../services/ipc-result'
 import { countDraftUnits } from '../../shared/draft-units'
 import {
@@ -13,6 +13,9 @@ import {
   isProjectSessionCurrent,
   isProjectSessionPath,
 } from '../project-session-gate'
+import { dbBlueprintGetAllWithSession } from '../../services/clients/blueprint-client'
+import { dbDraftCreateWithSession, dbDraftGetFullWithSession, dbDraftGetLatestWithSession, dbDraftListWithSession, dbDraftNextVersionWithSession } from '../../services/clients/draft-client'
+
 
 /** 版本记录（版本历史面板自己的视图类型） */
 interface VersionRecord {
@@ -41,8 +44,8 @@ function versionHistoryType(status: string): 'final' | 'refined' | 'draft' {
 /** 版本历史面板 — 查看章节版本并与当前内容对比 */
 export default function VersionHistory({ projectKey }: { projectKey: string }) {
   const currentProject = useProjectStore(s => s.currentProject)
-  const locale = useLocaleStore(s => s.locale)
-  const text = useLocaleStore(s => s.text)
+  const { locale } = useI18n()
+  const { text } = useI18n()
   const [chapters, setChapters] = useState<ChapterMeta[]>([])
   const [selectedChapter, setSelectedChapter] = useState<string | null>(null)
   const [versions, setVersions] = useState<VersionRecord[]>([])
@@ -53,11 +56,7 @@ export default function VersionHistory({ projectKey }: { projectKey: string }) {
     if (!projectSession || !isProjectSessionPath(projectSession, projectKey)) return
     setLoading(true)
     try {
-      const blueprints = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:blueprint-get-all',
-        projectSession.projectPath,
-      )
+      const blueprints = await dbBlueprintGetAllWithSession(projectSession, projectSession.projectPath)
       if (!isProjectSessionCurrent(projectSession)) return
       setChapters(blueprints.map(c => ({
         id: String(c.chapterNumber),
@@ -86,12 +85,7 @@ export default function VersionHistory({ projectKey }: { projectKey: string }) {
     try {
       const chapterNumber = Number.parseInt(chapterId, 10)
       if (!Number.isFinite(chapterNumber)) return
-      const drafts = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:draft-list',
-        chapterNumber,
-        projectSession.projectPath,
-      )
+      const drafts = await dbDraftListWithSession(projectSession, chapterNumber, projectSession.projectPath)
       if (!isProjectSessionCurrent(projectSession)) return
       setVersions(drafts.map(draft => ({
         id: draft.id,
@@ -120,31 +114,16 @@ export default function VersionHistory({ projectKey }: { projectKey: string }) {
     const chapter = chapters.find((candidate) => candidate.id === selectedChapter)
     if (!chapter) return
 
-    const oldContent = (await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:draft-get-full',
-      versionId,
-      projectSession.projectPath,
-    ))?.content
+    const oldContent = (await dbDraftGetFullWithSession(projectSession, versionId, projectSession.projectPath))?.content
     if (!isProjectSessionCurrent(projectSession)) return
     if (!oldContent) return
 
     // 获取最新草稿内容进行比对
-    const latestDraft = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:draft-get-latest',
-      chapter.chapter_number,
-      projectSession.projectPath,
-    )
+    const latestDraft = await dbDraftGetLatestWithSession(projectSession, chapter.chapter_number, projectSession.projectPath)
     if (!isProjectSessionCurrent(projectSession)) return
     const latestContent = latestDraft?.id === undefined
       ? null
-      : await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:draft-get-full',
-          latestDraft.id,
-          projectSession.projectPath,
-        )
+      : await dbDraftGetFullWithSession(projectSession, latestDraft.id, projectSession.projectPath)
     if (!isProjectSessionCurrent(projectSession)) return
     const currentContent = latestDraft?.id === undefined
       ? text('（章节尚无内容）', '(Chapter has no content yet)')
@@ -168,34 +147,19 @@ export default function VersionHistory({ projectKey }: { projectKey: string }) {
     const chapter = chapters.find((candidate) => candidate.id === selectedChapter)
     if (!chapter) return
 
-    const content = (await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:draft-get-full',
-      versionId,
-      projectSession.projectPath,
-    ))?.content
+    const content = (await dbDraftGetFullWithSession(projectSession, versionId, projectSession.projectPath))?.content
     if (!isProjectSessionCurrent(projectSession)) return
     if (!content) return
 
-    const nextVersion = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:draft-next-version',
-      chapter.chapter_number,
-      projectSession.projectPath,
-    )
+    const nextVersion = await dbDraftNextVersionWithSession(projectSession, chapter.chapter_number, projectSession.projectPath)
     if (!isProjectSessionCurrent(projectSession)) return
-    requireIpcSuccess(await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:draft-create',
-      {
+    requireIpcSuccess(await dbDraftCreateWithSession(projectSession, {
         chapterNumber: chapter.chapter_number,
         version: nextVersion,
         source: 'rewrite',
         content,
         wordCount: countDraftUnits(content),
-      },
-      projectSession.projectPath,
-    ), text('创建回滚草稿', 'Create rollback draft'))
+      }, projectSession.projectPath), text('创建回滚草稿', 'Create rollback draft'))
     if (!isProjectSessionCurrent(projectSession)) return
 
     // 重新加载版本列表以显示新生成的回滚草稿

@@ -6,7 +6,7 @@ import {
 import { useLayoutStore, type SidebarView } from '../../stores/layout-store'
 import { useProjectStore } from '../../stores/project-store'
 import { useEditorStore } from '../../stores/editor-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 /** 左侧内容导航按钮配置（首页已并入项目，不再单独渲染） */
 const sidebarActivities: Array<{ id: SidebarView; icon: typeof FolderOpen; zh: string; en: string }> = [
@@ -37,7 +37,7 @@ function LeftNavButton({
   onClick: () => void
   title?: string
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const resolvedTitle = disabled
     ? `${title ?? label} (${text('请先打开项目', 'Open a project first')})`
     : (title ?? label)
@@ -72,7 +72,7 @@ export default function LeftToolWindowBar() {
   const setSidebarView = useLayoutStore(s => s.setSidebarView)
   const openSettings = useLayoutStore(s => s.openSettings)
   const hasOpenProject = useProjectStore(s => Boolean(s.currentProject))
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   const openProjectWorkspace = () => {
     setSidebarView('project')

@@ -1,6 +1,6 @@
 import { confirm } from '../../shared/dialog-port'
 import { sameProjectPathKey } from '../../shared/project-session-context'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../ui/i18n'
 import type {
   ProjectLifecycleOperation,
   ProjectWorkflowGate,
@@ -16,7 +16,7 @@ export async function confirmAndCancelProjectWorkflows(
   shouldContinue: () => boolean = () => true,
 ): Promise<boolean> {
   const { useWorkflowStore } = await import('../../stores/workflow-store')
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   const activeCount = useWorkflowStore.getState().activeRuns.filter(run => (
     sameProjectPathKey(run.projectPath, projectPath)
   )).length

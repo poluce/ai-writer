@@ -2,7 +2,8 @@ import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
 import { StringEnum } from './string-enum'
-import { getCurrentProjectPath, getProjectDb } from '../../database'
+import { isProjectDatabaseOpen } from '../../database-lifecycle'
+import { capturePiProjectContext } from '../project-context'
 import { NarrativeThreadRepository } from '../../repositories/narrative-thread-repository'
 import {
   writingLanguageText,
@@ -86,7 +87,7 @@ export function createManageNarrativeThreadsTool(
     parameters: Schema,
     isWriteOperation: () => true,
     execute: async (_id, params) => {
-      if (!getCurrentProjectPath() || !getProjectDb()) {
+      if (!capturePiProjectContext() || !isProjectDatabaseOpen()) {
         throw new Error(text('未打开小说项目', 'No novel project is currently open'))
       }
 

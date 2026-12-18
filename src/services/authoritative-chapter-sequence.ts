@@ -1,7 +1,9 @@
 import type { AuthoritativeChapterSequence } from '../shared/authoritative-chapter-sequence'
 import type { ProjectSessionContext } from '../shared/ipc-channels'
 import type { WritingLanguage } from '../shared/writing-language'
-import { ipc } from './ipc-client'
+import { dbDraftAuthoritySequenceWithSession } from './clients/draft-client'
+
+
 
 export class AuthoritativeChapterSequenceError extends Error {
   readonly code = 'AUTHORITATIVE_CHAPTER_SEQUENCE_INVALID' as const
@@ -37,11 +39,7 @@ export async function readAuthoritativeNextChapter(
   projectSession: ProjectSessionContext,
   locale: WritingLanguage,
 ): Promise<number> {
-  const sequence = await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:draft-authority-sequence',
-    projectSession.projectPath,
-  )
+  const sequence = await dbDraftAuthoritySequenceWithSession(projectSession, projectSession.projectPath)
   if (
     sequence.status === 'invalid'
     || !Number.isSafeInteger(sequence.nextChapterNumber)

@@ -21,7 +21,7 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState, useCallback } from 'react'
 import { X, CheckCircle2, AlertTriangle, Info, Sparkles } from 'lucide-react'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../i18n/use-i18n'
 
 // ===== 类型定义 =====
 
@@ -307,7 +307,7 @@ export const actionToast = {
     ensureContainer()
     const actions: ActionToastAction[] = []
     if (openAction) {
-      const text = useLocaleStore.getState().text
+      const text = getI18nState().text
       actions.push({ label: text('打开查看', 'Open'), onClick: openAction })
       actions.push({ label: text('忽略', 'Dismiss'), variant: 'ghost' })
     }

@@ -22,7 +22,7 @@ import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { captureProjectSession, isProjectSessionCurrent } from '../project-session-gate'
 import { Button } from '../ui/Button'
 import { cn } from '../../lib/utils'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 const SOURCE_CONFIG = {
   builtin: { label: '内置', labelEn: 'Built-in', color: 'var(--color-text-muted)', bg: 'var(--color-hover)' },
@@ -65,7 +65,7 @@ function buildEditedTemplate(
 }
 
 export default function PromptSettings(): ReactElement {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const project = useProjectStore((s) => s.currentProject)
   const projectId = project?.id ?? null
   const projectPath = project?.path ?? null
@@ -231,7 +231,7 @@ function TemplateItem({
   writingLanguage: WritingLanguage
   onSaved: () => void
 }): ReactElement {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const [editRole, setEditRole] = useState(currentTemplate.systemRole ?? '')
   const [editGuidance, setEditGuidance] = useState(resolveEditGuidance(currentTemplate, source))
   const [saving, setSaving] = useState(false)

@@ -11,7 +11,7 @@ import { inspectWritingSkill, installWritingSkill } from '../services/writing-sk
 import { loadWritingSkillCatalog, projectSkillsRoot } from '../services/writing-skill-catalog'
 import type { ProjectSessionContext } from '../../src/shared/ipc-channels'
 import { projectAccess } from '../services/project-access'
-import { getCurrentProjectPath } from '../database'
+import { getActiveProjectPath } from '../database-lifecycle'
 import {
   assertProjectFilePath,
   assertRequiredExpectedProjectPath,
@@ -218,7 +218,7 @@ export function registerAppDataController(): void {
     expectedProjectPath: string,
     context: ProjectSessionContext,
   ) => {
-    const active = projectAccess.assertCurrentProjectContext(context, getCurrentProjectPath())
+    const active = projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
     assertRequiredExpectedProjectPath(active.rootPath, expectedProjectPath)
     const skillsRoot = projectSkillsRoot(expectedProjectPath)
     assertProjectFilePath(skillsRoot, active.rootPath, 'writable')

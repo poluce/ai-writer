@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useProjectStore } from '../../stores/project-store'
 import { useCharacterStore } from '../../stores/character-store'
-import { ipc } from '../../services/ipc-client'
+
 import { clearProjectData } from '../../application/project/project-clear-service'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import {
@@ -36,9 +36,9 @@ import { Button } from '../ui/Button'
 import { MenuItem } from '../ui/MenuItem'
 import { toast } from '../ui/Toast'
 import { confirm } from '../ui/Confirm'
-import { globalEventBus } from '../../shared/event-bus'
+import { onRefreshResource, onFinalizeComplete } from '../../application/ui/events'
 import { shouldRefreshBlueprints } from './blueprint-refresh'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { registerEditorExitSaveHandler } from '../../stores/editor-store'
 import { composeEditorDraftTabWriter } from '../../stores/project-editor-draft-ledger'
 import {
@@ -71,6 +71,8 @@ import {
   roleLabel,
 } from './chapter-card-shared'
 import { ChapterCardForm } from './ChapterCardForm'
+import { dbBlueprintClearAllWithSession, dbBlueprintDeleteWithSession } from '../../services/clients/blueprint-client'
+
 
 interface ChapterCardEditorProps {
   projectKey: string
@@ -89,8 +91,8 @@ export default function ChapterCardEditor({
   projectKey,
   initialChapterNumber,
 }: ChapterCardEditorProps) {
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   const currentProject = useProjectStore(s => s.currentProject)
   const characterCards = useCharacterStore(s => s.characters)
   const characterLoaded = useCharacterStore(s => s.loaded)
@@ -424,14 +426,14 @@ export default function ChapterCardEditor({
 
   useEffect(() => {
     const unsubscribers = [
-      globalEventBus.on('FINALIZE_COMPLETE', ({ projectPath, projectSession }) => {
+      onFinalizeComplete(({ projectPath, projectSession }) => {
         if (
           !sameProjectPathKey(projectPath, projectKey)
           || !sameProjectSessionContext(projectSession, currentProjectSessionForPath(projectKey))
         ) return
         loadBlueprints()
       }),
-      globalEventBus.on('REFRESH_RESOURCE', (payload) => {
+      onRefreshResource((payload) => {
         if (
           sameProjectSessionContext(
             payload.projectSession,
@@ -550,12 +552,7 @@ export default function ChapterCardEditor({
       danger: true,
     })
     if (!ok || !isCurrentProjectSession(projectSession)) return
-    const result = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:blueprint-delete',
-      selected.chapterNumber,
-      projectKey,
-    )
+    const result = await dbBlueprintDeleteWithSession(projectSession, selected.chapterNumber, projectKey)
     if (!isCurrentProjectSession(projectSession)) return
     if (!result.success) {
       toast.error(text(`删除失败\n\n${result.error ?? '未知错误'}`, 'Could not delete the chapter blueprint.'))
@@ -597,11 +594,7 @@ export default function ChapterCardEditor({
     })
     if (!ok || !isCurrentProjectSession(projectSession)) return
 
-    const result = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:blueprint-clear-all',
-      projectKey,
-    )
+    const result = await dbBlueprintClearAllWithSession(projectSession, projectKey)
     if (!isCurrentProjectSession(projectSession)) return
     if (!result.success) {
       toast.error(text(`清空失败\n\n${result.error ?? '未知错误'}`, 'Could not clear the chapter blueprints.'))

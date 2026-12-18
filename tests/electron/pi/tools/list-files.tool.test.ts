@@ -4,14 +4,14 @@ import path from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../../../electron/database', () => ({
-  getCurrentProjectPath: vi.fn(),
+vi.mock('../../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: vi.fn(),
 }))
 
-import { getCurrentProjectPath } from '../../../../electron/database'
+import { capturePiProjectContext } from '../../../../electron/pi/project-context'
 import { createListFilesTool } from '../../../../electron/pi/tools/list-files.tool.ts'
 
-const projectPathMock = getCurrentProjectPath as ReturnType<typeof vi.fn>
+const projectContextMock = capturePiProjectContext as ReturnType<typeof vi.fn>
 
 let projectRoot = ''
 
@@ -25,8 +25,8 @@ function textOf(result: { content: Array<{ type: string; text?: string }> }): st
 
 beforeEach(() => {
   projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-list-files-'))
-  projectPathMock.mockReset()
-  projectPathMock.mockReturnValue(projectRoot)
+  projectContextMock.mockReset()
+  projectContextMock.mockReturnValue({ projectId: 'test-project', rootPath: projectRoot })
 
   fs.mkdirSync(path.join(projectRoot, 'notes'))
   fs.mkdirSync(path.join(projectRoot, 'chapters'))

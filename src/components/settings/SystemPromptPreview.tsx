@@ -1,16 +1,18 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { Copy, Download, X } from 'lucide-react'
 
-import { ipc } from '../../services/ipc-client'
+
 import { buildAgentSkillCatalog } from '../../services/agent/skill-catalog'
 import { skillRegistry } from '../../services/agent/skill-registry'
 import { ASSISTANT_TYPES, assistantLabel } from '../../services/agent/assistant-settings'
 import type { AssistantPromptPreview } from '../../shared/agent-prompt'
 import type { AssistantType } from '../../shared/agent-conversation-archive'
 import { resolveWritingLanguage } from '../../shared/writing-language'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useProjectStore } from '../../stores/project-store'
 import { cn } from '../../lib/utils'
+import { agentSystemPrompt } from '../../services/clients/agent-client'
+
 
 interface SystemPromptPreviewProps {
   open: boolean
@@ -34,7 +36,7 @@ export default function SystemPromptPreview({
   onClose,
   assistantType,
 }: SystemPromptPreviewProps): ReactElement | null {
-  const text = useLocaleStore((s) => s.text)
+  const { text } = useI18n()
   const project = useProjectStore((s) => s.currentProject)
   const language = resolveWritingLanguage(project?.novelConfig.writingLanguage)
   const [active, setActive] = useState<AssistantType>(assistantType)
@@ -47,11 +49,7 @@ export default function SystemPromptPreview({
     void (async () => {
       try {
         await skillRegistry.ensureLoaded()
-        const result = await ipc.invoke(
-          'agent:system-prompt',
-          buildAgentSkillCatalog(language),
-          active,
-        )
+        const result = await agentSystemPrompt(buildAgentSkillCatalog(language), active)
         if (disposed) return
         if (result.success) {
           setPreview({

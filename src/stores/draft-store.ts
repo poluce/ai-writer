@@ -2,7 +2,7 @@
  * 草稿状态管理：各章草稿列表缓存与修稿合并。权威数据在 SQLite。
  */
 import { create } from 'zustand'
-import { ipc } from '../services/ipc-client'
+
 import {
   type DraftMeta,
 } from '../services/draft-index'
@@ -19,6 +19,10 @@ import {
 import { freezeOpenDraftTab, settleFrozenDraftMerge } from './editor-tab-snapshot'
 import { requireIpcSuccess } from '../services/ipc-result'
 import { countDraftUnits } from '../shared/draft-units'
+import { dbDraftGetFullWithSession, dbDraftListAllWithSession, dbDraftListWithSession, dbRevisionGetFullWithSession, dbRevisionListWithSession, dbRevisionMergeWithSession } from '../services/clients/draft-client'
+import { dbProjectCoreGetWithSession } from '../services/clients/project-data-client'
+import { dbReviewGetFullWithSession } from '../services/clients/review-client'
+
 
 let loadAllDraftsRequestSequence = 0
 
@@ -155,7 +159,7 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
 
     try {
       // 直接调用后端 DB 获取列表，返回的结构已经转换为兼容的 DraftMeta 格式
-      const list = await ipc.invokeWithProjectSession(projectSession, 'db:draft-list', chapterNumber, projectPath)
+      const list = await dbDraftListWithSession(projectSession, chapterNumber, projectPath)
       if (!isCurrentDraftRequest(requestId, projectSession)) return
       const metas = list.map(toDraftMeta)
 
@@ -194,7 +198,7 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
       }
     })
     try {
-      const drafts = await ipc.invokeWithProjectSession(projectSession, 'db:draft-list-all', projectPath)
+      const drafts = await dbDraftListAllWithSession(projectSession, projectPath)
       const newDraftsByChapter: DraftsByChapter = {}
 
       for (const draft of drafts) {
@@ -264,7 +268,7 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
         const chMatch = filePath.match(/ch(\d+)/)
         const chNum = chMatch ? parseInt(chMatch[1]) : chapterNumber
         if (chNum !== undefined) {
-          const drafts = await ipc.invokeWithProjectSession(projectSession, 'db:draft-list', chNum, expectedProjectPath)
+          const drafts = await dbDraftListWithSession(projectSession, chNum, expectedProjectPath)
           if (!isDraftProjectSessionCurrent(projectSession)) return staleProjectError()
           const target = drafts.find((draft) => draft.version === version)
           if (target) {
@@ -281,21 +285,11 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
         const revisionMatch = revPath.match(/v(\d+)_r(\d+)/)
         const chapterMatch = chapterDir.match(/ch(\d+)$/)
         if (revisionMatch && chapterMatch) {
-          const drafts = await ipc.invokeWithProjectSession(
-            projectSession,
-            'db:draft-list',
-            Number(chapterMatch[1]),
-            expectedProjectPath,
-          )
+          const drafts = await dbDraftListWithSession(projectSession, Number(chapterMatch[1]), expectedProjectPath)
           if (!isDraftProjectSessionCurrent(projectSession)) return staleProjectError()
           const baseDraft = drafts.find(draft => draft.version === Number(revisionMatch[1]))
           if (baseDraft) {
-            const revisions = await ipc.invokeWithProjectSession(
-              projectSession,
-              'db:revision-list',
-              baseDraft.id,
-              expectedProjectPath,
-            )
+            const revisions = await dbRevisionListWithSession(projectSession, baseDraft.id, expectedProjectPath)
             if (!isDraftProjectSessionCurrent(projectSession)) return staleProjectError()
             const revision = revisions.find(item => item.revisionIndex === Number(revisionMatch[2]))
             revisionId = revision?.id
@@ -308,18 +302,13 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
       }
 
       requireIpcSuccess(
-        await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:revision-merge',
-          {
+        await dbRevisionMergeWithSession(projectSession, {
             revisionId,
             targetDraftId,
             expectedDraftContent,
             mergedContent: mergedText,
             wordCount: countDraftUnits(mergedText),
-          },
-          expectedProjectPath,
-        ),
+          }, expectedProjectPath),
         '提交合并后的修订稿',
       )
       if (!isDraftProjectSessionCurrent(projectSession)) return staleProjectError()
@@ -354,44 +343,25 @@ export async function readDraftBody(
 
   const uriPrefix = draftUriPrefix(filePath)
   if (uriPrefix) {
-    const full = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:draft-get-full',
-      velaNumericId(filePath, uriPrefix),
-      expectedProjectPath,
-    )
+    const full = await dbDraftGetFullWithSession(projectSession, velaNumericId(filePath, uriPrefix), expectedProjectPath)
     if (!isDraftProjectSessionCurrent(projectSession)) return ''
     return full?.content ?? ''
   }
 
   if (filePath.startsWith('vela://revision/')) {
-    const full = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:revision-get-full',
-      velaNumericId(filePath, 'vela://revision/'),
-      expectedProjectPath,
-    )
+    const full = await dbRevisionGetFullWithSession(projectSession, velaNumericId(filePath, 'vela://revision/'), expectedProjectPath)
     if (!isDraftProjectSessionCurrent(projectSession)) return ''
     return full?.content ?? ''
   }
 
   if (filePath.startsWith('vela://review/')) {
-    const full = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:review-get-full',
-      velaNumericId(filePath, 'vela://review/'),
-      expectedProjectPath,
-    )
+    const full = await dbReviewGetFullWithSession(projectSession, velaNumericId(filePath, 'vela://review/'), expectedProjectPath)
     if (!isDraftProjectSessionCurrent(projectSession)) return ''
     return full?.content ?? ''
   }
 
   if (filePath.startsWith('vela://core/')) {
-    const core = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:project-core-get',
-      expectedProjectPath,
-    )
+    const core = await dbProjectCoreGetWithSession(projectSession, expectedProjectPath)
     if (!isDraftProjectSessionCurrent(projectSession)) return ''
     const key = filePath.replace('vela://core/', '')
     const fields: Record<string, string | undefined> = {

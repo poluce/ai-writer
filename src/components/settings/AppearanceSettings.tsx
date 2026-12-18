@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 
 import { cn } from '../../lib/utils'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useSkinStore } from '../../stores/skin-store'
 import { useThemeStore, type Theme } from '../../stores/theme-store'
 import type { SkinId } from '../../shared/skin-types'
@@ -49,7 +49,7 @@ export function getCustomSkinActionIds(customAvailable: boolean): Array<'choose'
 /** Theme selection and image-skin selection intentionally remain independent. */
 export default function AppearanceSettings() {
   const { theme, setTheme } = useThemeStore()
-  const { text, t } = useLocaleStore()
+  const { text, t } = useI18n()
   const skinState = useSkinStore((state) => state.skinState)
   const backgroundUrl = useSkinStore((state) => state.backgroundUrl)
   const notice = useSkinStore((state) => state.notice)
@@ -218,7 +218,7 @@ function SkinCard({
   onSelect: () => void
   children?: ReactNode
 }) {
-  const text = useLocaleStore((state) => state.text)
+  const { text } = useI18n()
 
   return (
     <article

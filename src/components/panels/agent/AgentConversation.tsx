@@ -11,13 +11,15 @@ import { skillRegistry } from '../../../services/agent/skill-registry'
 import AgentMessage from './AgentMessage'
 import AgentInputBox from './AgentInputBox'
 import { formatRelativeTime } from '../../../utils/time'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import { cn } from '../../../lib/utils'
-import { ipc } from '../../../services/ipc-client'
+
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from '../../ui/Dialog'
 import type { AssistantType } from '../../../shared/agent-conversation-archive'
 import { ASSISTANT_UI_COPY, type AssistantStarter } from './assistant-ui-copy'
+import { agentSystemPrompt } from '../../../services/clients/agent-client'
+
 
 
 /**
@@ -47,8 +49,8 @@ export default function AgentConversation({ assistantType = 'general' }: { assis
 // ===== 空状态视图 =====
 
 function EmptyState({ assistantType = 'general' }: { assistantType?: AssistantType }) {
-  const text = useLocaleStore(s => s.text)
-  const isEn = useLocaleStore(s => s.locale === 'en-US')
+  const { text } = useI18n()
+  const isEn = useI18n().locale === 'en-US'
   const { conversations, selectConversation } = useAgentStore()
   const copy = ASSISTANT_UI_COPY[assistantType]
   const targetConvs = conversations.filter(c => (c.assistantType ?? 'general') === assistantType && c && c.messages.length > 0)
@@ -139,7 +141,7 @@ function EmptyState({ assistantType = 'general' }: { assistantType?: AssistantTy
 // ===== 活跃对话视图 =====
 
 function ActiveConversation({ assistantType = 'general' }: { assistantType?: AssistantType }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const { getActiveConversation } = useAgentStore()
   const generating = useAgentStore(selectIsGenerating)
   const activeConv = getActiveConversation(assistantType)
@@ -254,8 +256,8 @@ function agentWritingLanguage(locale: Locale): WritingLanguage {
 }
 
 function AgentToolbar({ assistantType = 'general' }: { assistantType?: AssistantType }) {
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   const [inspect, setInspect] = useState<{
     kind: 'system' | 'turn'
     body: string
@@ -283,11 +285,7 @@ function AgentToolbar({ assistantType = 'general' }: { assistantType?: Assistant
   const openSystemPrompt = async () => {
     try {
       await skillRegistry.ensureLoaded()
-      const result = await ipc.invoke(
-        'agent:system-prompt',
-        buildAgentSkillCatalog(agentWritingLanguage(locale)),
-        assistantType,
-      )
+      const result = await agentSystemPrompt(buildAgentSkillCatalog(agentWritingLanguage(locale)), assistantType)
       let body = result.prompt ?? ''
       if (!result.success) {
         body = result.error ?? text('无法读取系统提示词', 'Could not read the system prompt')
@@ -373,7 +371,7 @@ function AgentToolbar({ assistantType = 'general' }: { assistantType?: Assistant
 // ===== 历史面板 =====
 
 function AgentHistoryPanel({ assistantType = 'general' }: { assistantType?: AssistantType }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const {
     conversations,
     getActiveConversation,
@@ -442,8 +440,8 @@ function RecentConversationItem({
   onClick: () => void
   onDelete: () => void
 }) {
-  const locale = useLocaleStore(s => s.locale)
-  const text = useLocaleStore(s => s.text)
+  const { locale } = useI18n()
+  const { text } = useI18n()
   return (
     <div
       role="button"

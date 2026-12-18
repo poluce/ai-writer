@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { Settings2, Trash2, Zap, Database, Globe, Cpu, MessageSquare } from 'lucide-react'
 import type { ModelChannelGroup } from '../../shared/agent-runtime'
 import { cn } from '../../lib/utils'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 /** 渠道卡片 (按渠道聚合，对齐 DSH，简洁卡片不展开内部模型列表) */
 export function ChannelCard({
@@ -20,7 +20,7 @@ export function ChannelCard({
   onEdit: () => void
   onDelete: () => void
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const rep = group.representative
   const channelTitle = group.channelName || rep.channelName || rep.name || group.label
   const hasDefault = group.models.some(m => m.profile.id === defaultModelId)

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -6,6 +6,23 @@ import { normalizeSourceEol } from '../../source-contract'
 
 function source(file: string) {
   return normalizeSourceEol(readFileSync(resolve(process.cwd(), file), 'utf8'))
+}
+
+function ipcChannelContracts() {
+  return readdirSync(resolve(process.cwd(), 'src/shared/ipc'))
+    .filter(name => name.endsWith('.ts'))
+    .sort()
+    .map(name => source(`src/shared/ipc/${name}`))
+    .join('\n')
+}
+
+function dbControllers() {
+  const dbDir = resolve(process.cwd(), 'electron/controllers/db')
+  const splitModules = readdirSync(dbDir)
+    .filter(name => name.endsWith('.ts'))
+    .sort()
+    .map(name => source(`electron/controllers/db/${name}`))
+  return [source('electron/controllers/db-controller.ts'), ...splitModules].join('\n')
 }
 
 describe('generated content deletion affordances', () => {
@@ -30,12 +47,12 @@ describe('generated content deletion affordances', () => {
       source('src/components/editor/ChapterCardEditor.tsx'),
       source('src/components/editor/ChapterCardForm.tsx'),
     ].join('\n')
-    const dbController = source('electron/controllers/db-controller.ts')
-    const ipcChannels = source('src/shared/ipc-channels.ts')
+    const dbController = dbControllers()
+    const ipcChannels = ipcChannelContracts()
 
     expect(chapterCards).toContain('删除此章')
     expect(chapterCards).toContain('清空全部细纲')
-    expect(chapterCards).toContain('db:blueprint-delete')
+    expect(chapterCards).toContain('dbBlueprintDeleteWithSession(')
     expect(dbController).toContain("'db:blueprint-delete'")
     expect(ipcChannels).toContain("'db:blueprint-delete'")
   })
@@ -44,19 +61,19 @@ describe('generated content deletion affordances', () => {
     const draftBox = source('src/components/panels/sidebar/DraftBoxGroup.tsx')
     const manuscript = source('src/components/panels/sidebar/ManuscriptGroup.tsx')
     const finalizedDeletion = source('src/components/panels/sidebar/finalized-chapter-deletion.ts')
-    const dbController = source('electron/controllers/db-controller.ts')
-    const ipcChannels = source('src/shared/ipc-channels.ts')
+    const dbController = dbControllers()
+    const ipcChannels = ipcChannelContracts()
 
     expect(draftBox).toContain('删除这一稿')
-    expect(draftBox).toContain('db:draft-delete')
+    expect(draftBox).toContain('dbDraftDeleteWithSession(')
     expect(draftBox).toContain('deleteFinalizedChapter')
     expect(manuscript).toContain('删除正文')
     expect(manuscript).toContain('deleteFinalizedChapter')
-    expect(manuscript).toContain('chapter:list-incomplete-deletions')
-    expect(manuscript).toContain('chapter:retry-deletion')
+    expect(manuscript).toContain('chapterListIncompleteDeletionsWithSession(')
+    expect(manuscript).toContain('chapterRetryDeletionWithSession(')
     expect(manuscript).toContain('重试清理')
-    expect(finalizedDeletion).toContain('chapter:delete-finalized')
-    expect(finalizedDeletion).toContain('REFRESH_RESOURCE')
+    expect(finalizedDeletion).toContain('chapterDeleteFinalizedWithSession(')
+    expect(finalizedDeletion).toContain('emitRefreshResource(')
     expect(dbController).toContain("'db:draft-delete'")
     expect(ipcChannels).toContain("'chapter:delete-finalized'")
   })
@@ -66,15 +83,18 @@ describe('generated content deletion affordances', () => {
     const manuscript = source('src/components/panels/sidebar/ManuscriptGroup.tsx')
     const finalizedDeletion = source('src/components/panels/sidebar/finalized-chapter-deletion.ts')
     const eventBus = source('src/shared/event-bus.ts')
+    const uiEvents = source('src/application/ui/events.ts')
 
-    expect(finalizedDeletion).toContain('chapter:confirm-legacy-knowledge-absent')
+    expect(finalizedDeletion).toContain('chapterConfirmLegacyKnowledgeAbsentWithSession(')
     expect(finalizedDeletion).toContain('我已人工核对/清理')
     expect(finalizedDeletion).toContain('I have manually checked or cleaned')
     expect(finalizedDeletion).toContain(String.raw`\n`)
     expect(finalizedDeletion).not.toContain(String.raw`\\n`)
-    expect(finalizedDeletion).toContain("globalEventBus.emit('CHAPTER_DELETION_UPDATED'")
+    expect(finalizedDeletion).toContain('emitChapterDeletionUpdated(')
+    expect(uiEvents).toContain("globalEventBus.emit('CHAPTER_DELETION_UPDATED'")
     expect(eventBus).toContain("| 'CHAPTER_DELETION_UPDATED'")
-    expect(manuscript).toContain("globalEventBus.on('CHAPTER_DELETION_UPDATED'")
+    expect(manuscript).toContain('onChapterDeletionUpdated(')
+    expect(uiEvents).toContain("globalEventBus.on('CHAPTER_DELETION_UPDATED'")
     expect(manuscript).toContain('确认人工核对并继续')
     expect(draftBox).not.toContain('reloadDrafts')
     expect(manuscript).not.toContain('reloadDrafts')
@@ -85,15 +105,14 @@ describe('generated content deletion affordances', () => {
     const knowledgePage = source('src/components/pages/KnowledgeOverview.tsx')
     const knowledgeService = source('src/services/knowledge-service.ts')
     const kbController = source('electron/controllers/kb-controller.ts')
-    const ipcChannels = source('src/shared/ipc-channels.ts')
+    const ipcChannels = ipcChannelContracts()
 
     expect(knowledgePage).toContain('清空知识库')
     expect(knowledgePage).toContain('const handleClearKnowledgeBase = async () =>')
     expect(knowledgePage).toContain('captureProjectSession(currentProject)')
     expect(knowledgePage).toContain('isProjectSessionCurrent(projectSession)')
-    expect(knowledgePage).toContain("'kb:clear-all'")
-    expect(knowledgePage).toContain('ipc.invokeWithProjectSession(\n        projectSession,')
-    expect(knowledgeService).toContain('kb:clear-all')
+    expect(knowledgePage).toContain('kbClearAllWithSession(projectSession, expectedProjectPath)')
+    expect(knowledgeService).toContain('kbClearAll(expectedProjectPath)')
     expect(kbController).toContain("'kb:clear-all'")
     expect(ipcChannels).toContain("'kb:clear-all'")
   })
@@ -102,7 +121,7 @@ describe('generated content deletion affordances', () => {
     const projectTree = source('src/components/panels/sidebar/ProjectTree.tsx')
     const projectStore = source('src/stores/project-store.ts')
     const projectController = source('electron/controllers/project-controller.ts')
-    const ipcChannels = source('src/shared/ipc-channels.ts')
+    const ipcChannels = ipcChannelContracts()
 
     expect(projectTree).toContain('删除项目')
     expect(projectStore).toContain('deleteProject')

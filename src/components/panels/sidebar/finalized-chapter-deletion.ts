@@ -1,10 +1,10 @@
 import type { ProjectData, ProjectSessionContext } from '../../../shared/ipc-channels'
 import type { ChapterDeletionResult } from '../../../shared/chapter-deletion'
-import { globalEventBus } from '../../../shared/event-bus'
-import { ipc } from '../../../services/ipc-client'
+import { emitRefreshResource, emitChapterDeletionUpdated } from '../../../application/ui/events'
+
 import { useDraftStore } from '../../../stores/draft-store'
 import { useEditorStore } from '../../../stores/editor-store'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { getI18nState } from '../../i18n/use-i18n'
 import { confirm } from '../../ui/Confirm'
 import { toast } from '../../ui/Toast'
 import {
@@ -12,6 +12,8 @@ import {
   isProjectSessionCurrent,
   isProjectSessionPath} from '../../project-session-gate'
 import { clearChapterTitleCache } from './manuscript-title-cache'
+import { chapterConfirmLegacyKnowledgeAbsentWithSession, chapterDeleteFinalizedWithSession } from '../../../services/clients/chapter-client'
+
 
 type SessionProject = Pick<ProjectData, 'id' | 'path'>
 type DeletionSurface = 'draft' | 'manuscript'
@@ -86,7 +88,7 @@ function emitDeletionStatusUpdated(
   projectPath: string,
   projectSession: ProjectSessionContext,
 ): void {
-  globalEventBus.emit('CHAPTER_DELETION_UPDATED', { projectPath, projectSession })
+  emitChapterDeletionUpdated({ projectPath, projectSession })
 }
 
 function showUncommittedError(result: ChapterDeletionResult, text: Localize): void {
@@ -113,7 +115,7 @@ async function finishCommittedDeletion(
   config.prepareRefresh(input.tabFilePath)
   await config.refreshDrafts(input.projectPath, input.chapterNumber, projectSession)
   if (!isProjectSessionCurrent(projectSession)) return null
-  globalEventBus.emit('REFRESH_RESOURCE', {
+  emitRefreshResource({
     resources: ['drafts', 'fileTree'],
     projectPath: input.projectPath,
     projectSession})
@@ -142,12 +144,7 @@ async function confirmLegacyKnowledgeAbsent(
     danger: true})
   if (!confirmed || !isProjectSessionCurrent(projectSession)) return null
 
-  const result = await ipc.invokeWithProjectSession(
-    projectSession,
-    'chapter:confirm-legacy-knowledge-absent',
-    operationId,
-    input.projectPath,
-  )
+  const result = await chapterConfirmLegacyKnowledgeAbsentWithSession(projectSession, operationId, input.projectPath)
   if (!isProjectSessionCurrent(projectSession)) return null
   emitDeletionStatusUpdated(input.projectPath, projectSession)
   if (!result.committed) {
@@ -161,7 +158,7 @@ async function confirmLegacyKnowledgeAbsent(
 export async function deleteFinalizedChapter(
   input: DeleteFinalizedChapterInput,
 ): Promise<ChapterDeletionResult | null> {
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   const config = deletionSurfaceConfig(input.surface, input.displayName, text)
   const projectSession = captureProjectSession(input.project)
   if (!projectSession || !isProjectSessionPath(projectSession, input.projectPath)) return null
@@ -172,12 +169,7 @@ export async function deleteFinalizedChapter(
     danger: true})
   if (!confirmed || !isProjectSessionCurrent(projectSession)) return null
 
-  const result = await ipc.invokeWithProjectSession(
-    projectSession,
-    'chapter:delete-finalized',
-    { draftId: input.draftId, chapterNumber: input.chapterNumber },
-    input.projectPath,
-  )
+  const result = await chapterDeleteFinalizedWithSession(projectSession, { draftId: input.draftId, chapterNumber: input.chapterNumber }, input.projectPath)
   if (!isProjectSessionCurrent(projectSession)) return null
   emitDeletionStatusUpdated(input.projectPath, projectSession)
   if (result.operation?.legacyKnowledgeAuthorization === 'required') {
@@ -201,7 +193,7 @@ export async function confirmLegacyKnowledgeAbsentAndContinue(
   input: DeleteFinalizedChapterInput,
   operationId: string,
 ): Promise<ChapterDeletionResult | null> {
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   const config = deletionSurfaceConfig(input.surface, input.displayName, text)
   const projectSession = captureProjectSession(input.project)
   if (!projectSession || !isProjectSessionPath(projectSession, input.projectPath)) return null

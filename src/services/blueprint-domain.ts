@@ -1,6 +1,8 @@
 import type { BlueprintData } from '../shared/blueprint'
 import type { ProjectSessionContext } from '../shared/ipc-channels'
-import { ipc } from './ipc-client'
+import { dbBlueprintGetAllWithSession, dbBlueprintGetWithSession, dbBlueprintUpsertManyWithSession, dbBlueprintUpsertWithSession } from './clients/blueprint-client'
+
+
 
 export type ChapterBlueprint = BlueprintData
 
@@ -30,7 +32,7 @@ export async function loadDirectoryBlueprints(
   expectedProjectPath: string,
   projectSession: ProjectSessionContext,
 ): Promise<ChapterBlueprint[]> {
-  const blueprints = await ipc.invokeWithProjectSession(projectSession, 'db:blueprint-get-all', expectedProjectPath)
+  const blueprints = await dbBlueprintGetAllWithSession(projectSession, expectedProjectPath)
   return blueprints.sort((a, b) => a.chapterNumber - b.chapterNumber)
 }
 
@@ -45,7 +47,7 @@ export async function saveChapterBlueprint(
   expectedProjectPath: string,
   projectSession: ProjectSessionContext,
 ): Promise<void> {
-  const result = await ipc.invokeWithProjectSession(projectSession, 'db:blueprint-upsert', blueprint, expectedProjectPath)
+  const result = await dbBlueprintUpsertWithSession(projectSession, blueprint, expectedProjectPath)
   assertIpcSuccess(result, '保存章节蓝图')
 }
 
@@ -54,7 +56,7 @@ export async function saveAllBlueprints(
   expectedProjectPath: string,
   projectSession: ProjectSessionContext,
 ): Promise<void> {
-  const result = await ipc.invokeWithProjectSession(projectSession, 'db:blueprint-upsert-many', blueprints, expectedProjectPath)
+  const result = await dbBlueprintUpsertManyWithSession(projectSession, blueprints, expectedProjectPath)
   assertIpcSuccess(result, '保存章节蓝图')
 }
 
@@ -70,7 +72,7 @@ export async function verifyBlueprintsPersisted(
   }
 
   for (const blueprint of blueprints) {
-    const saved = await ipc.invokeWithProjectSession(projectSession, 'db:blueprint-get', blueprint.chapterNumber, expectedProjectPath)
+    const saved = await dbBlueprintGetWithSession(projectSession, blueprint.chapterNumber, expectedProjectPath)
     if (!saved) {
       throw new Error(`蓝图保存后验证失败：第 ${blueprint.chapterNumber} 章未写入数据库`)
     }
@@ -91,7 +93,7 @@ export async function getBlueprintCount(
   projectSession: ProjectSessionContext,
 ): Promise<number> {
   try {
-    const blueprints = await ipc.invokeWithProjectSession(projectSession, 'db:blueprint-get-all', expectedProjectPath)
+    const blueprints = await dbBlueprintGetAllWithSession(projectSession, expectedProjectPath)
     return blueprints.length
   } catch {
     return 0

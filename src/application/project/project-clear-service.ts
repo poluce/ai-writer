@@ -1,4 +1,4 @@
-import { ipc } from '../../services/ipc-client'
+
 import { useDraftStore } from '../../stores/draft-store'
 import { useEditorDraftLedgerStore } from '../../stores/editor-draft-ledger-store'
 import { useEditorStore, type EditorTab } from '../../stores/editor-store'
@@ -9,6 +9,8 @@ import {
   getActiveProjectSessionContext,
   sameProjectSessionContext,
 } from '../../shared/project-session-context'
+import { dbProjectClearGeneratedDataWithSession } from '../../services/clients/project-data-client'
+
 
 export interface ClearProjectDataOptions {
   creativeFields?: boolean
@@ -139,12 +141,7 @@ export async function clearProjectData(
   }
 
   assertProjectSessionCurrent(projectSession)
-  const result = await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:project-clear-generated-data',
-    normalized,
-    projectPath,
-  )
+  const result = await dbProjectClearGeneratedDataWithSession(projectSession, normalized, projectPath)
   if (!isProjectSessionCurrent(projectSession)) {
     return { cleared: result.cleared ?? scopes }
   }

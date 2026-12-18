@@ -9,13 +9,17 @@ import type {
   ConfigImpactBlueprintProposal,
   ToolCallInfo} from '../../../shared/agent-ui-types'
 import { buildChapterBlueprintProposal } from '../../../shared/domain-proposals'
-import { ipc } from '../../../services/ipc-client'
-import { useLocaleStore } from '../../../stores/locale-store'
+
+import { useI18n } from '../../i18n/use-i18n'
 import { useProjectStore } from '../../../stores/project-store'
 import {
   BLUEPRINT_LABELS,
   CONFIG_LABELS,
   type DomainProposalPreview} from './DomainProposalDiff'
+import { dbBlueprintGetAllWithSession } from '../../../services/clients/blueprint-client'
+import { dbDraftListAllWithSession } from '../../../services/clients/draft-client'
+import { dbNarrativeThreadListWithSession } from '../../../services/clients/narrative-client'
+
 
 const STORY_FACT_FIELDS = new Set([
   'genre', 'subGenre', 'totalChapters', 'plotStructure', 'narrativePOV', 'coreOutline',
@@ -136,7 +140,7 @@ export function useConfigImpactPreview(
   proposalPreview: DomainProposalPreview,
 ): ConfigImpactPreviewState {
   const currentProject = useProjectStore(state => state.currentProject)
-  const text = useLocaleStore(state => state.text)
+  const { text } = useI18n()
   const changedFields = useMemo(() => proposalPreview.diffs
     .map(diff => diff.field)
     .filter(field => STORY_FACT_FIELDS.has(field)), [proposalPreview.diffs])
@@ -162,9 +166,9 @@ export function useConfigImpactPreview(
     if (!liveSession) return
     let disposed = false
     void Promise.all([
-      ipc.invokeWithProjectSession(liveSession, 'db:blueprint-get-all', currentProject.path),
-      ipc.invokeWithProjectSession(liveSession, 'db:draft-list-all', currentProject.path),
-      ipc.invokeWithProjectSession(liveSession, 'db:narrative-thread-list', currentProject.path),
+      dbBlueprintGetAllWithSession(liveSession, currentProject.path),
+      dbDraftListAllWithSession(liveSession, currentProject.path),
+      dbNarrativeThreadListWithSession(liveSession, currentProject.path),
     ]).then(([blueprints, drafts, threads]) => {
       if (disposed) return
       const now = useProjectStore.getState().currentProject
@@ -194,8 +198,8 @@ interface Props {
 }
 
 export default function ConfigImpactPreview({ preview, selectedKeys, onSelectionChange }: Props) {
-  const text = useLocaleStore(state => state.text)
-  const locale = useLocaleStore(state => state.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   if (preview.kind === 'none') return null
   if (preview.kind === 'loading') {
     return <div className="mt-2 text-xs opacity-70">{text('正在分析潜在影响…', 'Analyzing potential impact…')}</div>

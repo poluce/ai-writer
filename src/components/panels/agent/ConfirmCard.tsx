@@ -10,12 +10,14 @@ import type { ToolCallInfo } from '../../../shared/agent-ui-types'
 import { useAgentStore } from '../../../stores/agent-store'
 import { useEditorStore } from '../../../stores/editor-store'
 import { useProjectStore } from '../../../stores/project-store'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n, type I18nText } from '../../i18n/use-i18n'
 import { projectSessionContextFromProject } from '../../../shared/project-session-context'
-import { ipc } from '../../../services/ipc-client'
+
 import { openChapterFile } from '../sidebar/sidebar-file-openers'
 import ConfigImpactPreview, { useConfigImpactPreview } from './ConfigImpactPreview'
 import DomainProposalDiff, { useDomainProposalPreview } from './DomainProposalDiff'
+import { dbDraftGetLatestWithSession } from '../../../services/clients/draft-client'
+
 
 interface Props {
   toolCall: ToolCallInfo
@@ -23,7 +25,7 @@ interface Props {
 
 export default function ConfirmCard({ toolCall }: Props) {
   const { resolveToolConfirmation, cancelGeneration } = useAgentStore()
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const { id, toolName, arguments: args } = toolCall
   const proposalPreview = useDomainProposalPreview(toolCall)
   const impactPreview = useConfigImpactPreview(toolCall, proposalPreview)
@@ -53,7 +55,7 @@ export default function ConfirmCard({ toolCall }: Props) {
     const session = projectSessionContextFromProject(currentProject)
     if (!session) return
 
-    const latest = await ipc.invokeWithProjectSession(session, 'db:draft-get-latest', chapterNumber, currentProject.path)
+    const latest = await dbDraftGetLatestWithSession(session, chapterNumber, currentProject.path)
     if (latest && typeof latest === 'object' && 'id' in latest) {
       const draftId = Number((latest as { id: number }).id)
       await openChapterFile(`vela://draft/${draftId}`, `第 ${chapterNumber} 章`)
@@ -188,7 +190,7 @@ function preview(value: string, max = 80): string {
 function generateDescription(
   toolName: string,
   args: Record<string, unknown>,
-  text: ReturnType<typeof useLocaleStore.getState>['text'],
+  text: I18nText,
 ): string {
   switch (toolName) {
     case 'open_editor':

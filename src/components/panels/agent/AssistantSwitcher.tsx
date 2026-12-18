@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLayoutStore } from '../../../stores/layout-store'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import { ASSISTANT_VIEWS } from './assistant-views'
 
 /**
@@ -12,7 +12,7 @@ import { ASSISTANT_VIEWS } from './assistant-views'
 const COMPACT_BREAKPOINT = 272
 
 export function AssistantSwitcher() {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const rightView = useLayoutStore(s => s.rightView)
   const openRightPanel = useLayoutStore(s => s.openRightPanel)
 

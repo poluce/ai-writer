@@ -7,9 +7,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { captureProjectSession, isProjectSessionCurrent, isProjectSessionPath } from '../project-session-gate'
 import { useProjectStore } from '../../stores/project-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useEditorStore } from '../../stores/editor-store'
-import { ipc } from '../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../services/ipc-result'
 import { handoffConfirmedReviewToWriter } from '../../application/agent/assistant-handoff'
 import { resolveWritingLanguage } from '../../shared/writing-language'
@@ -30,12 +30,14 @@ import {
   matchesReviewSource,
   parseReport,
 } from './review-report-shared'
-import { globalEventBus } from '../../shared/event-bus'
+import { emitRefreshResource } from '../../application/ui/events'
 import { confirm } from '../ui/Confirm'
 import { toast } from '../ui/Toast'
 import ReviewBoard from './ReviewBoard'
 import ReviewDraftView, { type ReviewDraftLoadState } from './ReviewDraftView'
 import { buildReviewDocument } from './review-annotations'
+import { dbReviewCreateWithSession, dbReviewDeleteWithSession, dbReviewGetFullWithSession, dbReviewGetLatestWithSession, dbReviewNextIndexWithSession } from '../../services/clients/review-client'
+
 
 interface ReviewReportProps {
   /** 原始审稿报告文本（JSON 或旧版 markdown） */
@@ -77,7 +79,7 @@ function ReviewReportSession({
   reviewId,
   initialSnapshot,
 }: ReviewReportSessionProps) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const writingLanguage = useProjectStore(s => resolveWritingLanguage(
     s.currentProject?.path === projectKey
       ? s.currentProject.novelConfig.writingLanguage
@@ -195,7 +197,7 @@ function ReviewReportSession({
     if (!confirmedDelete || !isProjectSessionCurrent(projectSession)) return
     setDeletingReport(true)
     try {
-      const result = await ipc.invokeWithProjectSession(projectSession, 'db:review-delete', reviewId, projectKey)
+      const result = await dbReviewDeleteWithSession(projectSession, reviewId, projectKey)
       if (!isProjectSessionCurrent(projectSession)) return
       if (!result.success) {
         toast.error(result.errorCode === 'REVIEW_IN_USE_BY_PENDING_REVISION'
@@ -215,7 +217,7 @@ function ReviewReportSession({
           editor.closeTab(tab.id)
         }
       }
-      globalEventBus.emit('REFRESH_RESOURCE', {
+      emitRefreshResource({
         resources: ['reviews'],
         projectPath: projectKey,
         projectSession,
@@ -249,12 +251,7 @@ function ReviewReportSession({
       )
       if (cancelled || !isProjectSessionCurrent(projectSession) || !draftMeta) return
 
-      const latestReview = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:review-get-latest',
-        draftMeta.id,
-        projectSession.projectPath,
-      )
+      const latestReview = await dbReviewGetLatestWithSession(projectSession, draftMeta.id, projectSession.projectPath)
       if (cancelled || !isProjectSessionCurrent(projectSession) || !latestReview) return
 
       const restoredSnapshot = parseHumanConfirmedReviewSnapshot(latestReview.content)
@@ -356,12 +353,7 @@ function ReviewReportSession({
         return
       }
 
-      const sourceReview = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:review-get-full',
-        sourceReviewId,
-        projectSession.projectPath,
-      )
+      const sourceReview = await dbReviewGetFullWithSession(projectSession, sourceReviewId, projectSession.projectPath)
       if (!isProjectSessionCurrent(projectSession)) return
       const { readDraftBody } = await import('../../stores/draft-store')
       const currentDraftContent = await readDraftBody(
@@ -412,15 +404,10 @@ function ReviewReportSession({
         return
       }
 
-      const reviewIndex = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:review-next-index',
-        draftMeta.id,
-        projectSession.projectPath,
-      )
+      const reviewIndex = await dbReviewNextIndexWithSession(projectSession, draftMeta.id, projectSession.projectPath)
       if (!isProjectSessionCurrent(projectSession)) return
       const content = serializeHumanConfirmedReviewSnapshot(snapshot)
-      const createResponse = await ipc.invokeWithProjectSession(projectSession, 'db:review-create', {
+      const createResponse = await dbReviewCreateWithSession(projectSession, {
           baseDraftId: draftMeta.id,
           reviewIndex,
           content,

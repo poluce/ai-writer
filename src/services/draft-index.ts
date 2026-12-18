@@ -4,13 +4,16 @@
  * 全量 DB 化后，这里不再读写 index.json，而是直接桥接到 db:* IPC 通道。
  * 保留原有函数名和数据接口结构，以便减少对 UI 层 (DraftEditor) 的破坏性修改。
  */
-import { ipc } from './ipc-client'
+
 import type { DraftStatus } from '../shared/draft-status'
 
 // 导入后端的类型定义
 import type { DraftMeta as DB_DraftMeta } from '../shared/contracts/draft'
 import type { RevisionMeta as DB_RevisionMeta } from '../shared/contracts/revision'
 import type { ReviewMeta as DB_ReviewMeta } from '../shared/contracts/review'
+import { dbDraftList, dbRevisionGetPending } from './clients/draft-client'
+import { dbReviewGetLatest, dbReviewList } from './clients/review-client'
+
 
 // ===== DraftMeta 兼容类型 =====
 export interface DraftMeta {
@@ -73,7 +76,7 @@ function mapReviewEntry(dbMeta: DB_ReviewMeta, baseVersion: number): ReviewEntry
 
 // Helper: 查出 draftId
 async function getDraftId(chapterNumber: number, version: number, expectedProjectPath: string): Promise<number | null> {
-  const drafts = await ipc.invoke('db:draft-list', chapterNumber, expectedProjectPath)
+  const drafts = await dbDraftList(chapterNumber, expectedProjectPath)
   const match = drafts.find((d: DB_DraftMeta) => d.version === version)
   return match?.id ?? null
 }
@@ -98,7 +101,7 @@ export async function getPendingRevisions(
   const draftId = await getDraftId(chapterNumber, baseVersion, expectedProjectPath)
   if (!draftId) return []
 
-  const list: DB_RevisionMeta[] = await ipc.invoke('db:revision-get-pending', draftId, expectedProjectPath)
+  const list: DB_RevisionMeta[] = await dbRevisionGetPending(draftId, expectedProjectPath)
   return list.map(m => mapRevisionEntry(m, baseVersion))
 }
 
@@ -118,7 +121,7 @@ export async function getLatestReview(
   const baseDraftId = await getDraftId(chapterNumber, baseVersion, expectedProjectPath)
   if (!baseDraftId) return null
 
-  const review: DB_ReviewMeta | null = await ipc.invoke('db:review-get-latest', baseDraftId, expectedProjectPath)
+  const review: DB_ReviewMeta | null = await dbReviewGetLatest(baseDraftId, expectedProjectPath)
   if (!review) return null
 
   return mapReviewEntry(review, baseVersion)
@@ -136,6 +139,6 @@ export async function getReviewsForVersion(
   const baseDraftId = await getDraftId(chapterNumber, baseVersion, expectedProjectPath)
   if (!baseDraftId) return []
 
-  const list: DB_ReviewMeta[] = await ipc.invoke('db:review-list', baseDraftId, expectedProjectPath)
+  const list: DB_ReviewMeta[] = await dbReviewList(baseDraftId, expectedProjectPath)
   return list.map(m => mapReviewEntry(m, baseVersion)).sort((a, b) => a.reviewIndex - b.reviewIndex)
 }

@@ -26,13 +26,19 @@ describe('Electron main window chrome contract', () => {
 
   it('registers window control IPC for frameless minimize maximize and close buttons', () => {
     const ipcHandlers = source('electron/ipc-handlers.ts')
-    const ipcChannels = source('src/shared/ipc-channels.ts')
+    const ipcChannels = source('src/shared/ipc/config.ts')
     const titleBar = source('src/components/layout/TitleBar.tsx')
+    const windowClient = source('src/services/clients/window-client.ts')
 
     expect(ipcHandlers).toContain('registerWindowController')
     for (const channel of ['window:minimize', 'window:toggle-maximize', 'window:close']) {
       expect(ipcChannels).toContain(`'${channel}'`)
-      expect(titleBar).toContain(`'${channel}'`)
+      expect(windowClient).toContain(`'${channel}'`)
+    }
+    // P2 后渲染层不直接写 channel：标题栏经 window 领域客户端发出窗口控制调用。
+    expect(titleBar).toContain("from '../../services/clients/window-client'")
+    for (const control of ['windowMinimize', 'windowToggleMaximize', 'windowClose']) {
+      expect(titleBar).toContain(`${control}(`)
     }
     expect(titleBar).not.toContain('最小化窗口由系统标题栏控制')
   })
@@ -40,7 +46,7 @@ describe('Electron main window chrome contract', () => {
   it('keeps the official homepage as a fixed trusted intent and prevents renderer navigation', () => {
     const main = source('electron/main.ts')
     const ipcHandlers = source('electron/ipc-handlers.ts')
-    const ipcChannels = source('src/shared/ipc-channels.ts')
+    const ipcChannels = source('src/shared/ipc/config.ts')
 
     expect(ipcHandlers).toContain('registerOfficialHomepageController')
     expect(ipcChannels).toContain("'official-homepage:open'")

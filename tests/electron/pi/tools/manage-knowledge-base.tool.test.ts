@@ -45,8 +45,10 @@ vi.mock('../../../../electron/services/knowledge-base-loader', () => ({
   },
 }))
 
-vi.mock('../../../../electron/database', () => ({
-  getCurrentProjectPath: () => mockState.currentProjectPath,
+vi.mock('../../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: () => mockState.currentProjectPath
+    ? { projectId: 'test-project', rootPath: mockState.currentProjectPath }
+    : null,
 }))
 
 vi.mock('../../../../electron/services/embedding-config', () => ({

@@ -1,14 +1,16 @@
 import { useState, useEffect } from 'react'
 import { FolderOpen } from 'lucide-react'
 import { useProjectStore } from '../../stores/project-store'
-import { ipc } from '../../services/ipc-client'
+
 import {
   Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle,
 } from '../ui/Dialog'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { Label } from '../ui/Label'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
+import { dialogSelectFolder } from '../../services/clients/window-client'
+
 
 interface NewProjectDialogProps {
   open: boolean
@@ -21,7 +23,7 @@ export default function NewProjectDialog({ open, onClose }: NewProjectDialogProp
   const [name, setName] = useState('')
   const [path, setPath] = useState('')
   const [creating, setCreating] = useState(false)
-  const { locale, text } = useLocaleStore()
+  const { locale, text } = useI18n()
 
   /** 对话框每次打开时重置名称 */
   useEffect(() => {
@@ -33,7 +35,7 @@ export default function NewProjectDialog({ open, onClose }: NewProjectDialogProp
 
   /** 选择文件夹 */
   const handleSelectFolder = async () => {
-    const selected = await ipc.invoke('dialog:select-folder')
+    const selected = await dialogSelectFolder()
     if (selected) setPath(selected)
   }
 

@@ -1,17 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Map, CheckCircle2, Circle, RefreshCw, FileText, Save, RotateCcw, Bookmark, Sparkles } from 'lucide-react'
 import { useProjectStore } from '../../stores/project-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useEditorStore } from '../../stores/editor-store'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { toast } from '../ui/Toast'
 import { AutoGrowTextarea } from './AutoGrowTextarea'
 import { SynopsisToc } from './SynopsisToc'
-import { ipc } from '../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../services/ipc-result'
 import { handoffToArchitect } from '../../application/agent/assistant-handoff'
-import { globalEventBus } from '../../shared/event-bus'
+import { onArchFileUpdated } from '../../application/ui/events'
 import {
   createProjectArchTabId,
   shouldSyncProjectArchTab,
@@ -34,6 +34,9 @@ import {
   type ParsedSynopsis,
   type SynopsisNode,
 } from './synopsis-outline-nodes'
+import { dbCharacterRosterReadWithSession } from '../../services/clients/character-client'
+import { dbProjectCoreGetWithSession, dbProjectCoreUpdateWithSession } from '../../services/clients/project-data-client'
+
 
 const MIN_TOC_WIDTH = 120
 const MAX_TOC_WIDTH = 500
@@ -60,7 +63,7 @@ const EMPTY_OUTLINE: ParsedSynopsis = { title: '', nodes: [], markerStart: null,
  */
 export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
   const currentProject = useProjectStore(s => s.currentProject)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const projectMatches = currentProject?.path === projectKey
 
   const [exists, setExists] = useState(false)
@@ -148,8 +151,8 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
     const requestId = requestGate.current.begin()
     setLoading(true)
     const [core, roster] = await Promise.all([
-      ipc.invokeWithProjectSession(projectSession, 'db:project-core-get', projectPath),
-      ipc.invokeWithProjectSession(projectSession, 'db:character-roster-read', projectPath),
+      dbProjectCoreGetWithSession(projectSession, projectPath),
+      dbCharacterRosterReadWithSession(projectSession, projectPath),
     ])
     const dbSynopsis = core?.synopsis || ''
 
@@ -192,7 +195,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
         && isProjectSessionCurrent(projectSession)
         && sameProjectSessionContext(projectSession, payload.projectSession)
     }
-    const unsubUpdated = globalEventBus.on('ARCH_FILE_UPDATED', (payload) => {
+    const unsubUpdated = onArchFileUpdated((payload) => {
       if (!matches(payload)) return
       void loadStatus()
     })
@@ -215,7 +218,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
     if (!projectMatches || !projectSession || !isProjectSessionPath(projectSession, projectKey)) return
     const store = useEditorStore.getState()
     const tabId = createProjectArchTabId(projectKey, SYNOPSIS_FILE_PATH)
-    const core = await ipc.invokeWithProjectSession(projectSession, 'db:project-core-get', projectSession.projectPath)
+    const core = await dbProjectCoreGetWithSession(projectSession, projectSession.projectPath)
     if (!isProjectSessionCurrent(projectSession)) return
     const content = core?.synopsis || ''
     const existing = store.tabs.find(tab => tab.id === tabId)
@@ -337,12 +340,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
         nextText = replaceSynopsisNodeBody(nextText, node, drafts[node.id])
       }
       requireIpcSuccess(
-        await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:project-core-update',
-          { synopsis: nextText },
-          projectSession.projectPath,
-        ),
+        await dbProjectCoreUpdateWithSession(projectSession, { synopsis: nextText }, projectSession.projectPath),
         text('保存故事大纲', 'Save plot'),
       )
       if (!isProjectSessionCurrent(projectSession)) return
@@ -389,12 +387,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
     setSaving(true)
     try {
       requireIpcSuccess(
-        await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:project-core-update',
-          { synopsis: reordered },
-          projectSession.projectPath,
-        ),
+        await dbProjectCoreUpdateWithSession(projectSession, { synopsis: reordered }, projectSession.projectPath),
         text('调整分卷顺序', 'Reorder volumes'),
       )
       if (!isProjectSessionCurrent(projectSession)) return

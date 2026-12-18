@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
-import { getCurrentProjectPath } from '../../database'
+import { capturePiProjectContext } from '../project-context'
 import { assertProjectFilePath } from '../../utils/project-context'
 import {
   createSecureFileCapability,
@@ -38,7 +38,7 @@ export function createReadFileTool(
         throw new Error(text('缺少文件路径参数', 'The file path argument is required'))
       }
 
-      const projectPath = getCurrentProjectPath()
+      const projectPath = capturePiProjectContext()?.rootPath
       if (!projectPath) {
         throw new Error(text('未打开项目', 'No project is open'))
       }

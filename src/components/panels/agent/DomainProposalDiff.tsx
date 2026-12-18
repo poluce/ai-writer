@@ -2,15 +2,17 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import type { ToolCallInfo } from '../../../shared/agent-ui-types'
-import { ipc } from '../../../services/ipc-client'
+
 import {
   buildChapterBlueprintProposal,
   buildNovelConfigProposal,
   type ProposalFieldDiff,
 } from '../../../shared/domain-proposals'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import { useProjectStore } from '../../../stores/project-store'
 import { projectSessionContextFromProject, proposalBelongsToOpenProject } from '../../../shared/project-session-context'
+import { dbBlueprintGetWithSession } from '../../../services/clients/blueprint-client'
+
 
 export const CONFIG_LABELS: Record<string, readonly [string, string]> = {
   genre: ['类型', 'Genre'], subGenre: ['子类型', 'Subgenre'], targetAudience: ['目标读者', 'Target audience'],
@@ -49,7 +51,7 @@ function displayValue(value: unknown, locale: string): string {
 
 export function useDomainProposalPreview(toolCall: ToolCallInfo): DomainProposalPreview {
   const currentProject = useProjectStore(s => s.currentProject)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const isConfig = toolCall.toolName === 'novel_config'
   const isBlueprint = toolCall.toolName === 'propose_chapter_blueprint'
   const sessionCurrent = proposalBelongsToOpenProject(toolCall.projectSession, currentProject)
@@ -98,9 +100,7 @@ export function useDomainProposalPreview(toolCall: ToolCallInfo): DomainProposal
     const chapterNumber = toolCall.arguments.chapter_number
     let disposed = false
 
-    void ipc.invokeWithProjectSession(
-      liveSession, 'db:blueprint-get', chapterNumber as number, currentProject.path,
-    ).then((blueprint) => {
+    void dbBlueprintGetWithSession(liveSession, chapterNumber as number, currentProject.path).then((blueprint) => {
       if (disposed) return
       const now = useProjectStore.getState().currentProject
       if (!proposalBelongsToOpenProject(toolCall.projectSession, now)) {
@@ -135,8 +135,8 @@ export function useDomainProposalPreview(toolCall: ToolCallInfo): DomainProposal
 }
 
 export default function DomainProposalDiff({ toolCall, preview }: { toolCall: ToolCallInfo; preview: DomainProposalPreview }) {
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   if (preview.kind === 'none') return null
   if (preview.kind === 'loading') return <div className="text-xs opacity-70">{text('正在读取当前值…', 'Loading current values…')}</div>
   if (preview.kind === 'stale') return <div className="text-xs text-[var(--color-error-text)]">{text('项目已切换，此提案已过期，不会写入。', 'The project changed. This proposal is stale and will not be written.')}</div>

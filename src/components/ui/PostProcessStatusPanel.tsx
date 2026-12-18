@@ -1,31 +1,30 @@
 /**
- * 后处理状态面板 — 通用可内嵌组件
+ * 后处理状态面板 — 纯展示组件
  *
  * 展示后处理流水线各步骤的成功/失败状态，
  * 并提供单步重试和全部重试入口。
+ * 数据加载、项目会话校验与事件刷新由调用方容器负责，本组件只接收
+ * 已加载的状态、本地化函数与回调，不直接读取任何 store 或事件总线。
  *
  * 使用场景：
  * - 草稿箱章节卡片（定稿后处理状态）
  * - 故事架构页（角色卡提取状态）
  */
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, Clock, ChevronDown, ChevronUp } from 'lucide-react'
 import { Button } from './Button'
-import { useProjectStore } from '../../stores/project-store'
-import { useLocaleStore } from '../../stores/locale-store'
-import { readPostProcessStatus, type PostProcessStatus } from '../../services/workflows/workflow-utils'
 import { cn } from '../../lib/utils'
-import { globalEventBus } from '../../shared/event-bus'
-import { sameProjectSessionContext } from '../../shared/project-session-context'
-import {
-  captureProjectSession,
-  isProjectSessionCurrent,
-} from '../project-session-gate'
+import type { PostProcessStatus } from '../../services/workflows/workflow-utils'
+import type { I18nLocale, I18nText } from '../i18n/use-i18n'
 
 interface PostProcessStatusPanelProps {
-  /** 状态文件 scope 标识，如 'chapter_1_finalize' */
-  scope: string
+  /** 已加载的后处理状态；null 时不渲染（由容器负责加载与事件刷新）。 */
+  status: PostProcessStatus | null
+  /** 调用方注入的本地化函数，纯展示组件不自行读取语言 store。 */
+  text: I18nText
+  /** 当前界面语言，仅用于绝对时间格式。 */
+  locale?: I18nLocale
   /** 重试回调（传 stepKey 则单步重试，不传则重试全部失败步骤） */
   onRetry?: (stepKey?: string) => void
   /** 是否默认展开（默认 false，折叠显示摘要） */
@@ -55,59 +54,15 @@ function getStepPresentation(step: PostProcessStatus['steps'][string]): StepPres
 }
 
 export function PostProcessStatusPanel({
-  scope,
+  status,
+  text,
+  locale = 'zh-CN',
   onRetry,
   defaultExpanded = false,
   onStatusLoad,
   className,
 }: PostProcessStatusPanelProps) {
-  const [status, setStatus] = useState<PostProcessStatus | null>(null)
   const [expanded, setExpanded] = useState(defaultExpanded)
-  const [loading, setLoading] = useState(true)
-  const project = useProjectStore(s => s.currentProject)
-  const text = useLocaleStore(s => s.text)
-
-  // 加载状态文件
-  const loadStatus = useCallback(async () => {
-    const projectSession = captureProjectSession(project)
-    if (!projectSession) return
-    const s = await readPostProcessStatus(projectSession.projectPath, scope, projectSession)
-    if (!isProjectSessionCurrent(projectSession)) return
-    setStatus(s)
-    setLoading(false)
-  }, [project, scope])
-
-  // Initial load
-  useEffect(() => {
-    let mounted = true
-    const init = async () => {
-      const projectSession = captureProjectSession(project)
-      if (!projectSession) return
-      setLoading(true)
-      const s = await readPostProcessStatus(projectSession.projectPath, scope, projectSession)
-      if (mounted && isProjectSessionCurrent(projectSession)) {
-        setStatus(s)
-        setLoading(false)
-      }
-    }
-    init()
-    return () => { mounted = false }
-  }, [project, scope])
-
-  // 监听 EventBus 事件，自动刷新后处理状态
-  useEffect(() => {
-    const matchesCurrentProject = (eventSession: Parameters<typeof sameProjectSessionContext>[0]) => {
-      const projectSession = captureProjectSession(project)
-      return !!projectSession && sameProjectSessionContext(projectSession, eventSession)
-    }
-    const unsub1 = globalEventBus.on('FINALIZE_COMPLETE', ({ projectSession }) => {
-      if (matchesCurrentProject(projectSession)) void loadStatus()
-    })
-    const unsub2 = globalEventBus.on('WORKFLOW_COMPLETE', ({ projectSession }) => {
-      if (matchesCurrentProject(projectSession)) void loadStatus()
-    })
-    return () => { unsub1(); unsub2() }
-  }, [loadStatus, project])
 
   // 状态变化时回调给父组件
   useEffect(() => {
@@ -121,7 +76,7 @@ export function PostProcessStatusPanel({
   }, [status, onStatusLoad])
 
   // 无状态文件 → 不渲染
-  if (loading || !status) return null
+  if (!status) return null
 
   const steps = Object.entries(status.steps).map(([key, step]) => ({
     key,
@@ -239,7 +194,7 @@ export function PostProcessStatusPanel({
               <div className="flex items-center gap-1.5 shrink-0">
                 {presentation === 'success' ? (
                   <span className="text-[10px] text-[var(--color-text-muted)]">
-                    {step.completedAt ? new Date(step.completedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : ''}
+                    {step.completedAt ? new Date(step.completedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : ''}
                   </span>
                 ) : presentation === 'failed' ? (
                   <>
@@ -271,8 +226,8 @@ export function PostProcessStatusPanel({
               <Clock size={10} />
               <span>
                 {text(
-                  `上次尝试 ${new Date(status.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`,
-                  `Last attempt ${new Date(status.updatedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`,
+                  `上次尝试 ${new Date(status.updatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`,
+                  `Last attempt ${new Date(status.updatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`,
                 )}
               </span>
             </div>

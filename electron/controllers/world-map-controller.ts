@@ -14,7 +14,7 @@ import {
   type WorldMapLoadResult,
   type WorldMapSaveResult,
 } from '../../src/shared/world-map'
-import { getCurrentProjectPath } from '../database'
+import { getActiveProjectPath } from '../database-lifecycle'
 import { projectAccess } from '../services/project-access'
 import { mainText } from '../i18n'
 import {
@@ -75,7 +75,7 @@ export function registerWorldMapController(): void {
       context: ProjectSessionContext,
     ): Promise<WorldMapLoadResult> => {
       try {
-        const active = projectAccess.assertCurrentProjectContext(context, getCurrentProjectPath())
+        const active = projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
         assertRequiredExpectedProjectPath(active.rootPath, expectedProjectPath)
         return readWorldMapFile(active.rootPath)
       } catch (error) {
@@ -100,7 +100,7 @@ export function registerWorldMapController(): void {
       context: ProjectSessionContext,
     ): Promise<WorldMapSaveResult> => {
       try {
-        const active = projectAccess.assertCurrentProjectContext(context, getCurrentProjectPath())
+        const active = projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
         assertRequiredExpectedProjectPath(active.rootPath, expectedProjectPath)
         return writeWorldMapFile(active.rootPath, data)
       } catch (error) {

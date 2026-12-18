@@ -9,22 +9,11 @@
  */
 
 import type { StepCallbacks, WorkflowContext } from './workflow-contracts'
-import type { AllInvokeChannels, InvokeChannel, ProjectSessionContext } from '../../shared/ipc-channels'
-import { ipc } from '../ipc-client'
+import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { localize } from '../../i18n/core'
 import type { Locale } from '../../i18n/types'
+import { dbPostProcessCreateRunWithSession, dbPostProcessGetLatestRunWithSession, dbPostProcessGetStepsWithSession, dbPostProcessIsAllPassedWithSession, dbPostProcessMarkStepFailedWithSession, dbPostProcessMarkStepOkWithSession } from '../clients/post-process-client'
 
-/** Project-level post-processing is fail-closed: never borrow the active lease. */
-function invokeForProjectSession<C extends InvokeChannel>(
-  projectSession: ProjectSessionContext | undefined,
-  channel: C,
-  ...args: AllInvokeChannels[C]['args']
-): Promise<AllInvokeChannels[C]['return']> {
-  if (!projectSession) {
-    throw new Error('后处理缺少冻结项目会话，已拒绝项目数据访问')
-  }
-  return ipc.invokeWithProjectSession(projectSession, channel, ...args)
-}
 
 // ===== 文本处理通用工具 =====
 
@@ -169,11 +158,12 @@ export async function readPostProcessStatus(
   projectSession?: ProjectSessionContext,
 ): Promise<PostProcessStatus | null> {
   try {
+    if (!projectSession) return null
     const { sourceType, sourceId } = parseScope(scope)
-    const run = await invokeForProjectSession(projectSession, 'db:post-process-get-latest-run', sourceType, sourceId, projectPath)
+    const run = await dbPostProcessGetLatestRunWithSession(projectSession, sourceType, sourceId, projectPath)
     if (!run) return null
 
-    const steps = await invokeForProjectSession(projectSession, 'db:post-process-get-steps', run.id, projectPath)
+    const steps = await dbPostProcessGetStepsWithSession(projectSession, run.id, projectPath)
 
     const status: PostProcessStatus = {
       scope,
@@ -208,8 +198,11 @@ export async function isAllCriticalPassed(
   scope: string,
   projectSession?: ProjectSessionContext,
 ): Promise<boolean> {
+  if (!projectSession) {
+    throw new Error('后处理缺少冻结项目会话，已拒绝项目数据访问')
+  }
   const { sourceType, sourceId } = parseScope(scope)
-  return await invokeForProjectSession(projectSession, 'db:post-process-is-all-passed', sourceType, sourceId, projectPath)
+  return await dbPostProcessIsAllPassedWithSession(projectSession, sourceType, sourceId, projectPath)
 }
 
 /** 提取失败步骤的展示标签列表 */
@@ -295,7 +288,7 @@ export async function runPostProcessPipeline(
   const { sourceType, sourceId } = parseScope(scope)
 
   // 判断是否存在已有 instance
-  let run = await invokeForProjectSession(projectSession, 'db:post-process-get-latest-run', sourceType, sourceId, projectPath)
+  let run = await dbPostProcessGetLatestRunWithSession(projectSession, sourceType, sourceId, projectPath)
 
   if (!onlyFailed || !run) {
     // 新建跑批
@@ -304,7 +297,7 @@ export async function runPostProcessPipeline(
       '  Initializing post-processing run...',
     ))
     assertNotCancelled()
-    const createRes = await invokeForProjectSession(projectSession, 'db:post-process-create-run', {
+    const createRes = await dbPostProcessCreateRunWithSession(projectSession, {
       triggerSourceType: sourceType,
       triggerSourceId: sourceId,
       sourceLabel,
@@ -334,7 +327,7 @@ export async function runPostProcessPipeline(
   if (!run) throw new Error('跑批获取异常')
 
   const runId = run.id
-  const runSteps = await invokeForProjectSession(projectSession, 'db:post-process-get-steps', runId, projectPath)
+  const runSteps = await dbPostProcessGetStepsWithSession(projectSession, runId, projectPath)
   assertNotCancelled()
   const stepMap = new Map((runSteps as unknown as Array<Record<string, unknown>>).map((s) => [s.stepKey, s]))
 
@@ -362,7 +355,7 @@ export async function runPostProcessPipeline(
 
     if (result.ok) {
       assertNotCancelled()
-      const markResult = await invokeForProjectSession(projectSession, 'db:post-process-mark-step-ok', runId, step.key, projectPath)
+      const markResult = await dbPostProcessMarkStepOkWithSession(projectSession, runId, step.key, projectPath)
       if (!markResult.success) {
         throw new Error(text(
           `记录后处理成功状态失败: ${markResult.error || '未知错误'}`,
@@ -372,14 +365,7 @@ export async function runPostProcessPipeline(
     } else {
       assertNotCancelled()
       const stepError = result.error || text('未知错误', 'Unknown error')
-      const markResult = await invokeForProjectSession(
-        projectSession,
-        'db:post-process-mark-step-failed',
-        runId,
-        step.key,
-        stepError,
-        projectPath,
-      )
+      const markResult = await dbPostProcessMarkStepFailedWithSession(projectSession, runId, step.key, stepError, projectPath)
       if (!markResult.success) {
         throw new Error(text(
           `记录后处理失败状态失败: ${markResult.error || '未知错误'}`,
@@ -397,7 +383,7 @@ export async function runPostProcessPipeline(
 
   // 最终汇总也必须按本次 runId 读取，避免并发跑批互相串台。
   assertNotCancelled()
-  const finalSteps = await invokeForProjectSession(projectSession, 'db:post-process-get-steps', runId, projectPath)
+  const finalSteps = await dbPostProcessGetStepsWithSession(projectSession, runId, projectPath)
   const status: PostProcessStatus = {
     scope,
     sourceLabel: run.sourceLabel,

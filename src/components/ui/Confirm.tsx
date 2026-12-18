@@ -14,7 +14,7 @@
 import { createRoot } from 'react-dom/client'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Button } from './Button'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 // ===== 内部组件 =====
 
@@ -46,7 +46,7 @@ function ConfirmDialog({
   danger = false,
   overlay = true,
   onResolve}: ConfirmDialogProps) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const resolvedTitle = title ?? text('确认操作', 'Confirm action')
   const resolvedConfirmText = confirmText ?? text('确认', 'Confirm')
   const resolvedCancelText = cancelText ?? text('取消', 'Cancel')

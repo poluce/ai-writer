@@ -1,9 +1,13 @@
 import type { PromptLoadDiagnostic, ProjectSessionContext } from '../shared/ipc-channels'
 import { sameProjectSessionContext } from '../shared/project-session-context'
-import { ipc } from './ipc-client'
+
 import { requireIpcSuccess } from './ipc-result'
 import type { PromptTemplate } from './prompt-templates-core'
 import { resolveWritingLanguage, type WritingLanguage } from '../shared/writing-language'
+import { isElectron } from './clients/environment-client'
+import { fsCheckExistsWithSession, fsListDirWithSession, fsMkdirWithSession, fsReadFileWithSession, fsWriteFileWithSession } from './clients/file-client'
+import { promptDeleteGlobal, promptLoadGlobal, promptSaveGlobal } from './clients/misc-client'
+
 
 export type PromptSource = 'builtin' | 'global' | 'project'
 
@@ -342,36 +346,21 @@ export class PromptCatalog {
 /** Electron adapter for the PromptCatalog persistence seam. */
 export const ipcPromptPersistence: PromptPersistence = {
   async loadGlobal() {
-    if (!ipc.isElectron) return { templates: [], diagnostics: [] }
-    return await ipc.invoke('prompt:load-global') as unknown as PromptLoadReceipt
+    if (!isElectron()) return { templates: [], diagnostics: [] }
+    return await promptLoadGlobal() as unknown as PromptLoadReceipt
   },
 
   async loadProject(projectSession) {
     const dirPath = `${projectSession.projectPath}/.vela/prompts`
-    const exists = await ipc.invokeWithProjectSession(
-      projectSession,
-      'fs:check-exists',
-      dirPath,
-      projectSession.projectPath,
-    )
+    const exists = await fsCheckExistsWithSession(projectSession, dirPath, projectSession.projectPath)
     if (!exists) return { templates: [], diagnostics: [] }
 
-    const files = await ipc.invokeWithProjectSession(
-      projectSession,
-      'fs:list-dir',
-      dirPath,
-      projectSession.projectPath,
-    )
+    const files = await fsListDirWithSession(projectSession, dirPath, projectSession.projectPath)
     const prompts: PromptTemplate[] = []
     const diagnostics: PromptLoadDiagnostic[] = []
     for (const file of files.filter((entry) => !entry.isDir && entry.name.endsWith('.json'))) {
       try {
-        const result = await ipc.invokeWithProjectSession(
-          projectSession,
-          'fs:read-file',
-          file.path,
-          projectSession.projectPath,
-        )
+        const result = await fsReadFileWithSession(projectSession, file.path, projectSession.projectPath)
         requireIpcSuccess(result, '读取项目提示词')
         if (!result.content.trim()) continue
         const parsed = JSON.parse(result.content) as PromptTemplate
@@ -397,64 +386,32 @@ export const ipcPromptPersistence: PromptPersistence = {
 
   async saveGlobal(template) {
     requireIpcSuccess(
-      await ipc.invoke('prompt:save-global', template as unknown as { key: string; [key: string]: unknown }),
+      await promptSaveGlobal(template as unknown as { key: string; [key: string]: unknown }),
       '保存自定义提示词',
     )
   },
 
   async saveProject(projectSession, template) {
     const dirPath = `${projectSession.projectPath}/.vela/prompts`
-    const exists = await ipc.invokeWithProjectSession(
-      projectSession,
-      'fs:check-exists',
-      dirPath,
-      projectSession.projectPath,
-    )
+    const exists = await fsCheckExistsWithSession(projectSession, dirPath, projectSession.projectPath)
     if (!exists) {
-      requireIpcSuccess(await ipc.invokeWithProjectSession(
-        projectSession,
-        'fs:mkdir',
-        `${projectSession.projectPath}/.vela`,
-        projectSession.projectPath,
-      ), '创建项目配置目录')
-      requireIpcSuccess(await ipc.invokeWithProjectSession(
-        projectSession,
-        'fs:mkdir',
-        dirPath,
-        projectSession.projectPath,
-      ), '创建项目提示词目录')
+      requireIpcSuccess(await fsMkdirWithSession(projectSession, `${projectSession.projectPath}/.vela`, projectSession.projectPath), '创建项目配置目录')
+      requireIpcSuccess(await fsMkdirWithSession(projectSession, dirPath, projectSession.projectPath), '创建项目提示词目录')
     }
     const writingLanguage = templateLanguage(template)
-    requireIpcSuccess(await ipc.invokeWithProjectSession(
-      projectSession,
-      'fs:write-file',
-      `${dirPath}/${template.key}.${writingLanguage}.json`,
-      JSON.stringify({ ...template, writingLanguage }, null, 2),
-      projectSession.projectPath,
-    ), '保存项目提示词')
+    requireIpcSuccess(await fsWriteFileWithSession(projectSession, `${dirPath}/${template.key}.${writingLanguage}.json`, JSON.stringify({ ...template, writingLanguage }, null, 2), projectSession.projectPath), '保存项目提示词')
     if (writingLanguage === 'zh-CN') {
       const legacyPath = `${dirPath}/${template.key}.json`
-      const legacyExists = await ipc.invokeWithProjectSession(
-        projectSession,
-        'fs:check-exists',
-        legacyPath,
-        projectSession.projectPath,
-      )
+      const legacyExists = await fsCheckExistsWithSession(projectSession, legacyPath, projectSession.projectPath)
       if (legacyExists) {
-        requireIpcSuccess(await ipc.invokeWithProjectSession(
-          projectSession,
-          'fs:write-file',
-          legacyPath,
-          '',
-          projectSession.projectPath,
-        ), '迁移旧版项目提示词')
+        requireIpcSuccess(await fsWriteFileWithSession(projectSession, legacyPath, '', projectSession.projectPath), '迁移旧版项目提示词')
       }
     }
   },
 
   async deleteGlobal(key, writingLanguage = 'zh-CN') {
     requireIpcSuccess(
-      await ipc.invoke('prompt:delete-global', key, resolveWritingLanguage(writingLanguage)),
+      await promptDeleteGlobal(key, resolveWritingLanguage(writingLanguage)),
       '删除自定义提示词',
     )
   },
@@ -464,19 +421,8 @@ export const ipcPromptPersistence: PromptPersistence = {
     const filePaths = [`${projectSession.projectPath}/.vela/prompts/${key}.${language}.json`]
     if (language === 'zh-CN') filePaths.push(`${projectSession.projectPath}/.vela/prompts/${key}.json`)
     for (const filePath of filePaths) {
-      const exists = await ipc.invokeWithProjectSession(
-        projectSession,
-        'fs:check-exists',
-        filePath,
-        projectSession.projectPath,
-      )
+      const exists = await fsCheckExistsWithSession(projectSession, filePath, projectSession.projectPath)
       if (!exists) continue
-      requireIpcSuccess(await ipc.invokeWithProjectSession(
-        projectSession,
-        'fs:write-file',
-        filePath,
-        '',
-        projectSession.projectPath,
-      ), '删除项目提示词')
+      requireIpcSuccess(await fsWriteFileWithSession(projectSession, filePath, '', projectSession.projectPath), '删除项目提示词')
     }
   }}

@@ -1,7 +1,7 @@
 import { Cpu, ListChecks, ScrollText } from 'lucide-react'
 import { useLayoutStore, type BottomTab } from '../../stores/layout-store'
 import { useWorkflowStore } from '../../stores/workflow-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 /** 底部面板的三个页签；顺序即展示顺序。 */
 const BOTTOM_TABS: ReadonlyArray<{
@@ -28,7 +28,7 @@ export function runningTaskCount(runs: ReadonlyArray<{ status?: string }>): numb
  * - 点当前页签在「展开 / 收起」之间切换，点其它页签只切换内容并展开。
  */
 export function BottomPanelTabs() {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const bottomTab = useLayoutStore(s => s.bottomTab)
   const bottomPanelOpen = useLayoutStore(s => s.bottomPanelOpen)
   const selectBottomTab = useLayoutStore(s => s.selectBottomTab)

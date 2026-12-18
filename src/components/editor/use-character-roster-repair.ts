@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useProjectStore } from '../../stores/project-store'
-import { ipc } from '../../services/ipc-client'
+
 import { migrateLegacyCharacterRoster } from '../../application/editor/character-roster-migration'
 import {
   captureProjectSession,
@@ -11,6 +11,8 @@ import {
   CharacterRosterRepairController,
   type CharacterRosterRepairPort,
   type CharacterRosterRepairState} from './character-roster-repair-controller'
+import { dbCharacterRosterReadWithSession } from '../../services/clients/character-client'
+
 
 const EMPTY_STATE: CharacterRosterRepairState = {
   snapshot: null,
@@ -64,11 +66,7 @@ export function useCharacterRosterRepair({
       && isProjectSessionPath(session, projectKey)
       && isProjectSessionCurrent(session)
     ),
-    read: session => ipc.invokeWithProjectSession(
-      session,
-      'db:character-roster-read',
-      session.projectPath,
-    ),
+    read: session => dbCharacterRosterReadWithSession(session, session.projectPath),
     migrate: projectPath => migrateLegacyCharacterRoster(projectPath),
     setState: setControllerState}), [enabled, projectKey, sessionKey, setControllerState])
 

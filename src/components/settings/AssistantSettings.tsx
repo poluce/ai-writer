@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { Bot, Eye, RotateCcw, Trash2 } from 'lucide-react'
 
-import { ipc } from '../../services/ipc-client'
+
 import { buildAgentSkillCatalog } from '../../services/agent/skill-catalog'
 import { skillRegistry } from '../../services/agent/skill-registry'
 import {
@@ -24,11 +24,13 @@ import type { AssistantPromptBlockView } from '../../shared/agent-prompt'
 import type { AssistantType } from '../../shared/agent-conversation-archive'
 import { confirm } from '../../shared/dialog-port'
 import { resolveWritingLanguage, type WritingLanguage } from '../../shared/writing-language'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useProjectStore } from '../../stores/project-store'
 import { cn } from '../../lib/utils'
 import { captureProjectSession, isProjectSessionCurrent } from '../project-session-gate'
 import SystemPromptPreview from './SystemPromptPreview'
+import { agentSystemPrompt } from '../../services/clients/agent-client'
+
 
 type Scope = 'global' | 'project'
 
@@ -38,7 +40,7 @@ type GlobalModuleSelection = Exclude<ModuleSelection, 'project_info'>
 const MODULES: AssistantModuleId[] = ['hard_rules', 'identity', 'work_rules']
 
 export default function AssistantSettings(): ReactElement {
-  const text = useLocaleStore((s) => s.text)
+  const { text } = useI18n()
   const project = useProjectStore((s) => s.currentProject)
   const projectId = project?.id ?? null
   const projectPath = project?.path ?? null
@@ -104,11 +106,7 @@ export default function AssistantSettings(): ReactElement {
   async function refreshAutoBlocks(type: AssistantType, language: WritingLanguage): Promise<void> {
     try {
       await skillRegistry.ensureLoaded()
-      const result = await ipc.invoke(
-        'agent:system-prompt',
-        buildAgentSkillCatalog(language),
-        type,
-      )
+      const result = await agentSystemPrompt(buildAgentSkillCatalog(language), type)
       if (!result.success) {
         setSkillBlock(null)
         setProjectFactsBlock(null)

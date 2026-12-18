@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import type { UpdateError, UpdatePresentation, UpdateState } from '../../services/update-presentation'
 import { actionToast, type ActionToastAction, type ActionToastType } from '../ui/ActionToast'
 import { getUpdateRetryAction } from './update-retry-action'
@@ -127,7 +127,7 @@ function describeUpdateNotice(
  * 提醒遵循 7 天延后设置，并复用与欢迎页一致的安装门禁对话框。
  */
 export function UpdateNotifier() {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const {
     state,
     presentation,

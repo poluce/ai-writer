@@ -263,13 +263,13 @@ describe('ChapterCardEditor continuous script ledger', () => {
   it('tucks reload, clear all, and delete chapter inside secondary more menus', async () => {
     await mountEditor()
 
-    // 主工作区不直接露出「清空全部蓝图」和「删除此章」
-    expect(container?.textContent).not.toContain('清空全部蓝图')
+    // 主工作区不直接露出「清空全部细纲」和「删除此章」
+    expect(container?.textContent).not.toContain('清空全部细纲')
     expect(container?.textContent).not.toContain('删除此章')
 
-    await act(async () => page.getByRole('button', { name: '蓝图更多操作' }).click())
+    await act(async () => page.getByRole('button', { name: '细纲更多操作' }).click())
     expect(container?.textContent).toContain('重新加载')
-    expect(container?.textContent).toContain('清空全部蓝图')
+    expect(container?.textContent).toContain('清空全部细纲')
 
     const chapterMoreButtons = Array.from(container?.querySelectorAll<HTMLButtonElement>('button[aria-label="章节更多操作"]') ?? [])
     expect(chapterMoreButtons).toHaveLength(2)

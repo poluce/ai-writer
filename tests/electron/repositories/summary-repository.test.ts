@@ -395,3 +395,36 @@ describe('finalized continuity projection', () => {
     })).toThrow(/无法在绑定定稿正文中精确定位/u)
   })
 })
+
+describe('character state snapshot lookup for Pi tools', () => {
+  it('returns the latest snapshot at or before the requested chapter that names the character', () => {
+    SummaryRepository.saveSnapshot(1, '第1章：陆舟受了轻伤。')
+    SummaryRepository.saveSnapshot(2, '第2章：陆舟缴获半块古玉。')
+    SummaryRepository.saveSnapshot(4, '第4章：陆舟突破。')
+
+    expect(SummaryRepository.readCharacterStateSnapshotAt(3, '陆舟')).toEqual({
+      chapterNumber: 2,
+      characterStates: '第2章：陆舟缴获半块古玉。',
+    })
+  })
+
+  it('returns null when the most recent snapshot at or before the chapter does not mention the character', () => {
+    SummaryRepository.saveSnapshot(1, '第1章：陆舟受了轻伤。')
+    SummaryRepository.saveSnapshot(2, '第2章：苏绾突破。')
+
+    expect(SummaryRepository.readCharacterStateSnapshotAt(3, '陆舟')).toBeNull()
+  })
+
+  it('returns null when no snapshot exists at or before the requested chapter', () => {
+    SummaryRepository.saveSnapshot(3, '第3章：陆舟突破。')
+
+    expect(SummaryRepository.readCharacterStateSnapshotAt(2, '陆舟')).toBeNull()
+  })
+
+  it('returns null when the project database is not open', () => {
+    SummaryRepository.saveSnapshot(1, '第1章：陆舟受了轻伤。')
+    closeProjectDatabase()
+
+    expect(SummaryRepository.readCharacterStateSnapshotAt(1, '陆舟')).toBeNull()
+  })
+})

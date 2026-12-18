@@ -15,7 +15,7 @@ import { EditorSection } from './EditorSettings'
 import { AboutSection } from './AboutSettings'
 import { cn } from '../../lib/utils'
 import { useLayoutStore, type SettingsSection } from '../../stores/layout-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 interface SectionItem {
   id: SettingsSection
@@ -65,7 +65,7 @@ interface SettingsPageProps {
  * 左栏主导航保留，页面内部提供分组二级导航、独立滚动的内容区与返回入口。
  */
 export default function SettingsPage({ onBack }: SettingsPageProps) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const requestedSection = useLayoutStore(s => s.settingsSection)
   const [section, setSection] = useState<SettingsSection>(requestedSection)
   const titleRef = useRef<HTMLHeadingElement>(null)

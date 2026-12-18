@@ -29,7 +29,7 @@ describe('UI project session gates', () => {
     }
   })
 
-  it('uses frozen-session IPC for UI mutations instead of recapturing by path', () => {
+  it('uses frozen-session domain clients for UI mutations instead of recapturing by path', () => {
     const mutationSurfaces = [
       'src/components/pages/KnowledgeOverview.tsx',
       'src/components/panels/KnowledgePanel.tsx',
@@ -40,7 +40,7 @@ describe('UI project session gates', () => {
     ]
 
     for (const file of mutationSurfaces) {
-      expect(source(file), file).toContain('ipc.invokeWithProjectSession')
+      expect(source(file), file).toMatch(/\b[A-Za-z0-9_]+WithSession\(/)
     }
   })
 
@@ -57,7 +57,7 @@ describe('UI project session gates', () => {
     const clearDialog = source('src/components/dialogs/ClearProjectDataDialog.tsx')
 
     expect(exportDialog).toContain('const projectSession = captureProjectSession(currentProject)')
-    expect(exportDialog).toContain("await ipc.invoke('dialog:select-export-directory')")
+    expect(exportDialog).toContain('await dialogSelectExportDirectory()')
     expect(exportDialog).toContain('exportNovel({ format, grantId: destination.grantId, includeOutline }, projectSnapshot, projectSession)')
     expect(clearDialog).toContain('const projectSession = captureProjectSession(currentProject)')
     expect(clearDialog).toContain('clearProjectData(selected, projectSession)')

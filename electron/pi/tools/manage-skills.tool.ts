@@ -27,7 +27,7 @@ import {
   inspectWritingSkill,
   installWritingSkill,
 } from '../../services/writing-skill-service'
-import { getCurrentProjectPath } from '../../database'
+import { capturePiProjectContext } from '../project-context'
 
 export const MANAGE_SKILLS_ACTIONS = [
   'list',
@@ -233,7 +233,7 @@ export function createManageSkillsTool(
             scope,
             stage,
             audience,
-            projectPath: getCurrentProjectPath(),
+            projectPath: capturePiProjectContext()?.rootPath,
           })
 
           if (!result.success) throw new Error(result.error)
@@ -259,7 +259,7 @@ export function createManageSkillsTool(
             content: params.content,
             description: params.description,
             displayName: params.display_name,
-            projectPath: getCurrentProjectPath(),
+            projectPath: capturePiProjectContext()?.rootPath,
           })
 
           if (!result.success) throw new Error(result.error)
@@ -282,7 +282,7 @@ export function createManageSkillsTool(
 
           const result = await deleteCustomWritingSkill({
             name,
-            projectPath: getCurrentProjectPath(),
+            projectPath: capturePiProjectContext()?.rootPath,
           })
 
           if (!result.success) throw new Error(result.error)

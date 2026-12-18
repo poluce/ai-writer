@@ -5,17 +5,19 @@ import {
   exportNovel,
   type ExportFormat,
   type ExportProjectSnapshot} from '../../application/export/export-service'
-import { ipc } from '../../services/ipc-client'
+
 import {
   Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription} from '../ui/Dialog'
 import { Button } from '../ui/Button'
 import { cn } from '../../lib/utils'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import {
   captureProjectSession,
   isProjectSessionCurrent} from '../project-session-gate'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { resolveWritingLanguage } from '../../shared/writing-language'
+import { dialogSelectExportDirectory } from '../../services/clients/window-client'
+
 
 interface Props {
   isOpen: boolean
@@ -34,7 +36,7 @@ export default function ExportDialog({ isOpen, onClose }: Props) {
   const [format, setFormat] = useState<ExportFormat>('merged-md')
   const [includeOutline, setIncludeOutline] = useState(true)
   const [taskState, setTaskState] = useState<ExportTaskState | null>(null)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const activeTask = taskState && isProjectSessionCurrent(taskState.session) ? taskState : null
   const exporting = activeTask?.exporting ?? false
   const result = activeTask?.result ?? null
@@ -50,7 +52,7 @@ export default function ExportDialog({ isOpen, onClose }: Props) {
         genre: currentProject.novelConfig.genre,
         targetAudience: currentProject.novelConfig.targetAudience,
         writingLanguage: resolveWritingLanguage(currentProject.novelConfig.writingLanguage)})})
-    const destination = await ipc.invoke('dialog:select-export-directory')
+    const destination = await dialogSelectExportDirectory()
     if (!destination || !isProjectSessionCurrent(projectSession)) return
 
     setTaskState({ session: projectSession, exporting: true, result: null })

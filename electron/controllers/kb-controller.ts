@@ -8,7 +8,7 @@ import {
 } from '../services/embedding-config'
 import { knowledgeBaseLoader } from '../services/knowledge-base-loader'
 import { mainText } from '../i18n'
-import { getCurrentProjectPath } from '../database'
+import { getActiveProjectPath } from '../database-lifecycle'
 import { projectAccess } from '../services/project-access'
 import { assertRequiredExpectedProjectPath } from '../utils/project-context'
 import { externalFileGrants } from '../services/external-file-grant-service'
@@ -56,7 +56,7 @@ function isLegacyMigrationBlockedResult(value: unknown): boolean {
 }
 
 function requireProjectPath(expectedProjectPath: string): string {
-  assertRequiredExpectedProjectPath(getCurrentProjectPath(), expectedProjectPath)
+  assertRequiredExpectedProjectPath(getActiveProjectPath(), expectedProjectPath)
   return expectedProjectPath
 }
 
@@ -94,7 +94,7 @@ function registerKnowledgeBaseHandler<Args extends unknown[]>(
     const candidate = args.at(-1)
     const context = isProjectSessionContext(candidate) ? candidate : undefined
     if (context) args.pop()
-    const projectSession = projectAccess.assertCurrentProjectContext(context, getCurrentProjectPath())
+    const projectSession = projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
     try {
       assertKnowledgeBaseStoragePathSupported(projectSession.rootPath)
       const result = await handler(event, ...(args as Args))

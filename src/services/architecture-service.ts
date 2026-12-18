@@ -6,7 +6,11 @@
  */
 
 import type { ProjectSessionContext } from '../shared/ipc-channels'
-import { ipc } from './ipc-client'
+import { dbBlueprintGetAllWithSession } from './clients/blueprint-client'
+import { dbCharacterRosterReadWithSession } from './clients/character-client'
+import { dbProjectCoreGetWithSession } from './clients/project-data-client'
+
+
 
 type ArchStepKey = 'premise' | 'characters' | 'worldbuilding' | 'synopsis'
 
@@ -25,16 +29,8 @@ export async function checkArchStatus(
   }
 
   const [core, roster] = await Promise.all([
-    ipc.invokeWithProjectSession(
-      projectSession,
-      'db:project-core-get',
-      projectSession.projectPath,
-    ),
-    ipc.invokeWithProjectSession(
-      projectSession,
-      'db:character-roster-read',
-      projectSession.projectPath,
-    ),
+    dbProjectCoreGetWithSession(projectSession, projectSession.projectPath),
+    dbCharacterRosterReadWithSession(projectSession, projectSession.projectPath),
   ])
   if (!core) return status
 
@@ -58,16 +54,8 @@ export async function checkArchStatusWithWordCount(projectSession: ProjectSessio
   const wordCounts: Record<string, number> = { premise: 0, characters: 0, worldbuilding: 0, synopsis: 0 }
 
   const [core, roster] = await Promise.all([
-    ipc.invokeWithProjectSession(
-      projectSession,
-      'db:project-core-get',
-      projectSession.projectPath,
-    ),
-    ipc.invokeWithProjectSession(
-      projectSession,
-      'db:character-roster-read',
-      projectSession.projectPath,
-    ),
+    dbProjectCoreGetWithSession(projectSession, projectSession.projectPath),
+    dbCharacterRosterReadWithSession(projectSession, projectSession.projectPath),
   ])
   if (!core) return { status, wordCounts }
 
@@ -91,11 +79,7 @@ export async function checkArchStatusWithWordCount(projectSession: ProjectSessio
  */
 export async function getBlueprintCount(projectSession: ProjectSessionContext): Promise<number> {
   try {
-    const blueprints = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:blueprint-get-all',
-      projectSession.projectPath,
-    )
+    const blueprints = await dbBlueprintGetAllWithSession(projectSession, projectSession.projectPath)
     return blueprints.length
   } catch {
     return 0

@@ -4,7 +4,7 @@
  */
 
 import { ChevronDown, ChevronRight, GripVertical, Map } from 'lucide-react'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import type { ParsedSynopsis, SynopsisNodeGroup } from './synopsis-outline-nodes'
 
 export interface SynopsisTocProps {
@@ -44,7 +44,7 @@ export function SynopsisToc({
   onToggleGroup,
   onScrollToNode,
 }: SynopsisTocProps) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   return (
     <div

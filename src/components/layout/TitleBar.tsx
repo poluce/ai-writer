@@ -29,8 +29,8 @@ import { discardAllEditorChanges } from '../../stores/editor-discard'
 import { useLayoutStore } from '../../stores/layout-store'
 import { APP_BRAND } from '../../shared/brand'
 import { publicAssetUrl } from '../../shared/public-asset'
-import { ipc } from '../../services/ipc-client'
-import { useLocaleStore } from '../../stores/locale-store'
+
+import { useI18n } from '../i18n/use-i18n'
 import type { MessageKey } from '../../i18n/core'
 import { projectSessionContextFromProject, sameProjectPathKey } from '../../shared/project-session-context'
 import { flushAgentConversations } from '../../services/agent/conversation-archive'
@@ -41,6 +41,8 @@ import { Button } from '../ui/Button'
 import { alertError } from '../ui/AlertDialog'
 import { MenuItem } from '../ui/MenuItem'
 import { useOutsideClick } from '../../hooks/useOutsideClick'
+import { dialogSelectFolder, onWindowCloseRequested, windowClose, windowMinimize, windowResolveClose, windowToggleMaximize } from '../../services/clients/window-client'
+
 
 const isMac = navigator.userAgent.includes('Mac')
 
@@ -71,12 +73,12 @@ export default function TitleBar() {
   const openExport = useLayoutStore(s => s.openExport)
   const aiPanelOpen = useLayoutStore(s => s.aiPanelOpen)
   const toggleAIPanel = useLayoutStore(s => s.toggleAIPanel)
-  const { locale, setLocale, t, text } = useLocaleStore()
+  const { locale, setLocale, t, text } = useI18n()
   const [exitRequest, setExitRequest] = useState<{ requestId: string; workflowBlocked?: boolean } | null>(null)
   const [exitBusy, setExitBusy] = useState(false)
   const [exitError, setExitError] = useState<string | null>(null)
 
-  useEffect(() => ipc.on('window:close-requested', ({ requestId }) => {
+  useEffect(() => onWindowCloseRequested(({ requestId }) => {
     const projectPath = useProjectStore.getState().currentProject?.path
     const hasActiveWorkflow = !!projectPath && useWorkflowStore.getState().activeRuns.some(
       run => sameProjectPathKey(run.projectPath, projectPath),
@@ -90,7 +92,7 @@ export default function TitleBar() {
     if (countUnsavedEditorItems(editor.tabs, useEditorDraftLedgerStore.getState().draftLedgers) === 0) {
       void flushAgentConversations(projectSessionContextFromProject(useProjectStore.getState().currentProject))
         .catch((error) => console.error('[TitleBar] 保存助手会话失败:', error))
-        .then(() => ipc.invoke('window:resolve-close', requestId, 'proceed'))
+        .then(() => windowResolveClose(requestId, 'proceed'))
         .then(result => {
           if (!result.success) console.error('[TitleBar] 退出请求已失效')
         }).catch(error => console.error('[TitleBar] 退出请求失败:', error))
@@ -105,7 +107,7 @@ export default function TitleBar() {
     if (!request || exitBusy) return
     setExitBusy(true)
     try {
-      const result = await ipc.invoke('window:resolve-close', request.requestId, 'cancel')
+      const result = await windowResolveClose(request.requestId, 'cancel')
       if (!result.success) throw new Error(text('退出请求已失效，请重试', 'The exit request expired. Try again.'))
       setExitRequest(null)
       setExitError(null)
@@ -122,11 +124,11 @@ export default function TitleBar() {
     setExitBusy(true)
     setExitError(null)
     try {
-      const result = await ipc.invoke('window:resolve-close', request.requestId, 'cancel')
+      const result = await windowResolveClose(request.requestId, 'cancel')
       if (!result.success) throw new Error(text('退出请求已失效，请重试', 'The exit request expired. Try again.'))
       discardAllEditorChanges()
       setExitRequest(null)
-      const closeResult = await ipc.invoke('window:close')
+      const closeResult = await windowClose()
       if (!closeResult.success) {
         await alertError(
           text('未保存修改已放弃，但无法再次发起退出。请手动重试退出。', 'Unsaved changes were discarded, but exit could not be requested again. Try exiting again.'),
@@ -148,7 +150,7 @@ export default function TitleBar() {
     try {
       await saveDirtyEditorChangesForExit(useProjectStore.getState().currentProject?.path)
       await flushAgentConversations(projectSessionContextFromProject(useProjectStore.getState().currentProject))
-      const result = await ipc.invoke('window:resolve-close', request.requestId, 'proceed')
+      const result = await windowResolveClose(request.requestId, 'proceed')
       if (!result.success) throw new Error(text('退出请求已失效，请重试', 'The exit request expired. Try again.'))
     } catch (error) {
       setExitError(error instanceof Error ? error.message : String(error))
@@ -215,7 +217,7 @@ export default function TitleBar() {
   }, [zoomIn, zoomOut, zoomReset, toggleAIPanel])
 
   const handleOpenProject = async () => {
-    const folder = await ipc.invoke('dialog:select-folder')
+    const folder = await dialogSelectFolder()
     if (folder) {
       openProject(folder)
     }
@@ -353,7 +355,7 @@ export default function TitleBar() {
               <MenuItem
                 label={text('退出', 'Exit')}
                 icon={<LogOut size={13} />}
-                onClick={() => { setShowMainMenu(false); void ipc.invoke('window:close') }}
+                onClick={() => { setShowMainMenu(false); void windowClose() }}
               />
             </div>
           )}
@@ -415,7 +417,7 @@ export default function TitleBar() {
         <button
           className="writer-command-button"
           title={t('common.minimize')}
-          onClick={() => ipc.invoke('window:minimize')}
+          onClick={() => windowMinimize()}
           style={{ minHeight: 24, padding: '0 7px' }}
         >
           <Minus size={13} />
@@ -423,7 +425,7 @@ export default function TitleBar() {
         <button
           className="writer-command-button"
           title={t('common.maximizeRestore')}
-          onClick={() => ipc.invoke('window:toggle-maximize')}
+          onClick={() => windowToggleMaximize()}
           style={{ minHeight: 24, padding: '0 7px' }}
         >
           <Square size={12} />
@@ -431,7 +433,7 @@ export default function TitleBar() {
         <button
           className="writer-command-button"
           title={t('common.close')}
-          onClick={() => ipc.invoke('window:close')}
+          onClick={() => windowClose()}
           style={{ minHeight: 24, padding: '0 7px' }}
         >
           <X size={14} />

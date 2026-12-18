@@ -6,10 +6,12 @@ import { logFailure } from '../../shared/fail-log'
 import { projectSessionContextFromProject } from '../../shared/project-session-context'
 import { openBuiltinEditor } from '../editor/editor-file-openers'
 import { useEditorStore } from '../../stores/editor-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../ui/i18n'
 import { openReviewReportTab } from '../editor/open-review-report'
 import { useProjectStore } from '../../stores/project-store'
 import { countDraftUnits } from '../../shared/draft-units'
+import { dbDraftGetFullWithSession, dbDraftGetLatestWithSession, dbDraftGetMetaWithSession, dbDraftUpdateContentWithSession } from '../../services/clients/draft-client'
+
 
 /**
  * 主进程工具要求渲染层做的编排（开编辑器、刷新项目、改草稿）。
@@ -23,15 +25,14 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
         if (!project) return
         const projectSession = projectSessionContextFromProject(project)
         if (!projectSession) return
-        const { ipc } = await import('../../services/ipc-client')
         const draftMeta: DraftMeta | null = action.draftId
-          ? await ipc.invokeWithProjectSession(projectSession, 'db:draft-get-meta', action.draftId, project.path)
-          : await ipc.invokeWithProjectSession(projectSession, 'db:draft-get-latest', action.chapterNumber, project.path)
+          ? await dbDraftGetMetaWithSession(projectSession, action.draftId, project.path)
+          : await dbDraftGetLatestWithSession(projectSession, action.chapterNumber, project.path)
         if (!draftMeta) return
-        const full = await ipc.invokeWithProjectSession(projectSession, 'db:draft-get-full', draftMeta.id, project.path)
+        const full = await dbDraftGetFullWithSession(projectSession, draftMeta.id, project.path)
         const content = full?.content ?? ''
         const filePath = `vela://draft/${draftMeta.id}`
-        const uiText = useLocaleStore.getState().text
+        const uiText = getI18nState().text
         useEditorStore.getState().openFile({
           id: filePath,
           name: draftMeta.chapterTitle || uiText(`第${draftMeta.chapterNumber}章`, `Chapter ${draftMeta.chapterNumber}`),
@@ -47,7 +48,7 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
         return
       }
       if (action.target === 'builtin') {
-        const uiText = useLocaleStore.getState().text
+        const uiText = getI18nState().text
         const builtin = {
           config: null,
           blueprints: ['chapter-card-editor', uiText('章节细纲', 'Chapter briefs'), 'chapter-card'],
@@ -166,7 +167,7 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
     }
     case 'save_draft_for_ai': {
       const project = useProjectStore.getState().currentProject
-      const uiText = useLocaleStore.getState().text
+      const uiText = getI18nState().text
       if (!project) {
         return { ok: false, error: uiText('未打开小说项目', 'No novel project is currently open') }
       }
@@ -221,15 +222,7 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
         content,
         contentRevision: candidate.contentRevision ?? 0,
       }
-      const { ipc } = await import('../../services/ipc-client')
-      const result = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:draft-update-content',
-        candidate.draftId,
-        content,
-        countDraftUnits(content),
-        project.path,
-      )
+      const result = await dbDraftUpdateContentWithSession(projectSession, candidate.draftId, content, countDraftUnits(content), project.path)
       if (!result.success) {
         return {
           ok: false,

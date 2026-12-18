@@ -9,7 +9,7 @@ import { confirm } from '../../ui/Confirm'
 import { IconBtn } from '../../ui/IconBtn'
 import { MenuItem } from '../../ui/MenuItem'
 import { useOutsideClick } from '../../../hooks/useOutsideClick'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import type { AssistantType } from '../../../shared/agent-conversation-archive'
 import { ASSISTANT_UI_COPY } from './assistant-ui-copy'
 
@@ -17,7 +17,7 @@ import { ASSISTANT_UI_COPY } from './assistant-ui-copy'
  * Agent 面板顶部工具栏
  */
 export default function AgentHeader({ assistantType = 'general' }: { assistantType?: AssistantType }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const {
     createConversation,
     toggleHistory,
@@ -230,7 +230,7 @@ function MCPSubView({
   toolCount: number
   onBack: () => void
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const connectedCount = servers.filter(s => s.status === 'connected').length
 
   return (
@@ -301,8 +301,8 @@ function SkillSubView({
   skills: LoadedSkill[]
   onBack: () => void
 }) {
-  const locale = useLocaleStore(s => s.locale)
-  const text = useLocaleStore(s => s.text)
+  const { locale } = useI18n()
+  const { text } = useI18n()
 
   return (
     <>

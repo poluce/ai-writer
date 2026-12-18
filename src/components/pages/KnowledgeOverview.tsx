@@ -10,7 +10,7 @@ import { OpenProjectFirstPage } from '../panels/OpenProjectFirstPage'
 import { cn } from '../../lib/utils'
 import { toast } from '../ui/Toast'
 import { confirm } from '../ui/Confirm'
-import { globalEventBus } from '../../shared/event-bus'
+import { emitRefreshResource, onRefreshResource, onFinalizeComplete } from '../../application/ui/events'
 import {
   selectPlanningMaterials,
   unwrapKnowledgeValue,
@@ -22,16 +22,18 @@ import {
   createPlanningMaterialCharacterExtractionWorkflow,
   createPlanningMaterialWorkflow,
 } from '../../application/workflows/planning-material-workflow'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useLayoutStore } from '../../stores/layout-store'
 import { appErrorMessage } from '../../i18n/app-errors'
-import { ipc } from '../../services/ipc-client'
+
 import {
   captureProjectSession,
   isProjectSessionCurrent,
 } from '../project-session-gate'
 import { sameProjectSessionContext } from '../../shared/project-session-context'
 import { getVectorRebuildPresentation } from './knowledge-rebuild-presentation'
+import { kbBackfillVectorsWithSession, kbClearAllWithSession, kbGetVectorRebuildStatusWithSession, kbListDocumentsWithSession, kbSearchWithSession, kbStatsWithSession } from '../../services/clients/knowledge-client'
+
 
 function vectorBackfillMessage(
   result: { processed: number; failed: number },
@@ -73,7 +75,7 @@ export default function KnowledgeOverview() {
   const [loadError, setLoadError] = useState('')
 
   const currentProject = useProjectStore(s => s.currentProject)
-  const { locale, text } = useLocaleStore()
+  const { locale, text } = useI18n()
 
   const loadData = useCallback(async () => {
     const projectSession = captureProjectSession(currentProject)
@@ -81,8 +83,8 @@ export default function KnowledgeOverview() {
     const expectedProjectPath = projectSession.projectPath
     try {
       const [documentsResult, statsResult] = await Promise.all([
-        ipc.invokeWithProjectSession(projectSession, 'kb:list-documents', expectedProjectPath),
-        ipc.invokeWithProjectSession(projectSession, 'kb:stats', expectedProjectPath),
+        kbListDocumentsWithSession(projectSession, expectedProjectPath),
+        kbStatsWithSession(projectSession, expectedProjectPath),
       ])
       if (!isProjectSessionCurrent(projectSession)) return
       const docs = unwrapKnowledgeValue(documentsResult)
@@ -101,11 +103,7 @@ export default function KnowledgeOverview() {
     if (!projectSession) return
     const expectedProjectPath = projectSession.projectPath
     try {
-      const result = await ipc.invokeWithProjectSession(
-        projectSession,
-        'kb:get-vector-rebuild-status',
-        expectedProjectPath,
-      )
+      const result = await kbGetVectorRebuildStatusWithSession(projectSession, expectedProjectPath)
       if (!isProjectSessionCurrent(projectSession)) return
       setVectorRebuildStatus(unwrapKnowledgeValue(result))
     } catch (error) {
@@ -139,7 +137,7 @@ export default function KnowledgeOverview() {
 
   // 通过 EventBus 监听资源刷新和定稿完成事件
   useEffect(() => {
-    const unsub1 = globalEventBus.on('REFRESH_RESOURCE', (payload) => {
+    const unsub1 = onRefreshResource((payload) => {
       const projectSession = captureProjectSession(currentProject)
       if (
         projectSession
@@ -150,7 +148,7 @@ export default function KnowledgeOverview() {
         loadVectorRebuildStatus()
       }
     })
-    const unsub2 = globalEventBus.on('FINALIZE_COMPLETE', ({ projectSession: eventSession }) => {
+    const unsub2 = onFinalizeComplete(({ projectSession: eventSession }) => {
       const projectSession = captureProjectSession(currentProject)
       if (!projectSession || !sameProjectSessionContext(projectSession, eventSession)) return
       loadData()
@@ -175,13 +173,7 @@ export default function KnowledgeOverview() {
     const expectedProjectPath = projectSession.projectPath
     setSearching(true)
     try {
-      const result = await ipc.invokeWithProjectSession(
-        projectSession,
-        'kb:search',
-        searchQuery,
-        topK,
-        expectedProjectPath,
-      )
+      const result = await kbSearchWithSession(projectSession, searchQuery, topK, expectedProjectPath)
       if (!isProjectSessionCurrent(projectSession)) return
       setSearchResults(unwrapKnowledgeValue(result))
     } catch (error) {
@@ -201,11 +193,7 @@ export default function KnowledgeOverview() {
     const expectedProjectPath = projectSession.projectPath
     setBackfilling(true)
     try {
-      const result = await ipc.invokeWithProjectSession(
-        projectSession,
-        'kb:backfill-vectors',
-        expectedProjectPath,
-      )
+      const result = await kbBackfillVectorsWithSession(projectSession, expectedProjectPath)
       if (!isProjectSessionCurrent(projectSession)) return
       if (result.success) {
         toast.success(vectorBackfillMessage(result, text))
@@ -218,7 +206,7 @@ export default function KnowledgeOverview() {
     } finally {
       if (isProjectSessionCurrent(projectSession)) {
         setBackfilling(false)
-        globalEventBus.emit('REFRESH_RESOURCE', {
+        emitRefreshResource({
           resources: ['all'],
           projectPath: expectedProjectPath,
           projectSession,
@@ -248,18 +236,14 @@ export default function KnowledgeOverview() {
 
     setClearing(true)
     try {
-      const result = await ipc.invokeWithProjectSession(
-        projectSession,
-        'kb:clear-all',
-        expectedProjectPath,
-      )
+      const result = await kbClearAllWithSession(projectSession, expectedProjectPath)
       if (!isProjectSessionCurrent(projectSession)) return
       if (result.success) {
         setDocuments([])
         setStats({ documentCount: 0, totalChunks: 0, vectorDimension: 0 })
         setSearchResults([])
         setVectorRebuildStatus(null)
-        globalEventBus.emit('REFRESH_RESOURCE', {
+        emitRefreshResource({
           resources: ['all'],
           projectPath: expectedProjectPath,
           projectSession,

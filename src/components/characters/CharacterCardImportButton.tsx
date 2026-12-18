@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { ClipboardPaste, FileUp } from 'lucide-react'
 import { useProjectStore } from '../../stores/project-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useLLMStore } from '../../stores/llm-store'
 import { useLayoutStore } from '../../stores/layout-store'
 import { useWorkflowStore, workflowResourceConflictMessage } from '../../stores/workflow-store'
@@ -76,7 +76,7 @@ export function CharacterCardImportButton(props: Props) {
 }
 
 function SessionImportButton({ session, compact, disabled }: Props & { session: ProjectSessionContext }) {
-  const { locale, text } = useLocaleStore()
+  const { locale, text } = useI18n()
   const sessionKey = importSessionKey(session)
   const draft = useSyncExternalStore(
     subscribeImportDraft,

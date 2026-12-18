@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { ipc } from '../services/ipc-client'
+import { isElectron, setZoomFactor } from '../services/clients/environment-client'
+
+
 
 export type Theme = 'light' | 'galaxy' | 'paper' | 'dark'
 
@@ -243,8 +245,8 @@ function applyTheme(theme: 'light' | 'galaxy' | 'paper' | 'dark') {
  * Electron 环境使用 native zoomFactor；否则降级到 html root font-size。
  */
 function applyZoom(zoom: number) {
-  if (ipc.isElectron) {
-    ipc.setZoomFactor(zoom)
+  if (isElectron()) {
+    setZoomFactor(zoom)
   } else {
     document.documentElement.style.fontSize = `${(BASE_FONT_SIZE * zoom).toFixed(2)}px`
   }

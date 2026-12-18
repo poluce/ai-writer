@@ -1,5 +1,5 @@
 import type { PlanningMaterial } from '../../../services/knowledge-service'
-import { ipc } from '../../../services/ipc-client'
+
 import { characterRosterEntriesFromCards } from '../../../services/character-roster-client'
 import {
   CHARACTER_ROSTER_SCHEMA_VERSION,
@@ -24,6 +24,8 @@ import {
 } from '../../../services/workflows/commands/base-command'
 import { internalPrompt } from '../../../prompts/internal/load'
 import { parseModelJson } from '../../../services/workflows/workflow-utils'
+import { dbCharacterRosterCommitWithSession, dbCharacterRosterReadWithSession } from '../../../services/clients/character-client'
+
 
 const MATERIAL_CHUNK_CHARACTERS = 12_000
 const MATERIAL_EXTRACTION_BATCH_SIZE = 2
@@ -374,11 +376,7 @@ export class CommitPlanningMaterialCharactersCommand extends BaseWorkflowCommand
       return
     }
 
-    const roster = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:character-roster-read',
-      projectSession.projectPath,
-    )
+    const roster = await dbCharacterRosterReadWithSession(projectSession, projectSession.projectPath)
     if (roster.status !== 'ready' && roster.status !== 'empty') {
       throw new Error(text(
         '角色名单当前不可安全导入，请先修复旧角色数据',
@@ -386,18 +384,13 @@ export class CommitPlanningMaterialCharactersCommand extends BaseWorkflowCommand
       ))
     }
     this.assertNotCancelled(context)
-    const commit = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:character-roster-commit',
-      {
+    const commit = await dbCharacterRosterCommitWithSession(projectSession, {
         operationId: `planning-material-${context.runId}`,
         expectedRevision: roster.revision,
         schemaVersion: CHARACTER_ROSTER_SCHEMA_VERSION,
         entries,
         intent: 'novel_import',
-      } satisfies CharacterRosterCommitRequest,
-      projectSession.projectPath,
-    )
+      } satisfies CharacterRosterCommitRequest, projectSession.projectPath)
     if (!commit.success) throw new Error(commit.error || text(
       '角色卡未能保存',
       'The extracted character cards could not be saved.',

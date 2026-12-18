@@ -9,11 +9,11 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { Locale } from '../../i18n/types'
-import { ipc } from '../../services/ipc-client'
+
 import type { RecentProjectEntry, RecentProjectSnapshot } from '../../shared/recent-projects'
 import { useLLMStore } from '../../stores/llm-store'
 import { useLayoutStore } from '../../stores/layout-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { useProjectStore } from '../../stores/project-store'
 import { formatRelativeTime } from '../../utils/time'
 import { confirm } from '../ui/Confirm'
@@ -25,6 +25,8 @@ import {
   DialogTitle,
 } from '../ui/Dialog'
 import { toast } from '../ui/Toast'
+import { dialogSelectFolder } from '../../services/clients/window-client'
+
 
 type Translate = (zhCNText: string, enUSText: string) => string
 
@@ -378,8 +380,8 @@ export function OpenProjectFirstPage({
   title?: string
   mode?: 'launcher' | 'workspace'
 }) {
-  const text = useLocaleStore(s => s.text)
-  const locale = useLocaleStore(s => s.locale)
+  const { text } = useI18n()
+  const { locale } = useI18n()
   const recentProjects = useProjectStore(s => s.recentProjects)
   const modelReady = useLLMStore(s => s.models.length > 0)
   const modelName = useLLMStore((s) => {
@@ -410,7 +412,7 @@ export function OpenProjectFirstPage({
     if (opened) useLayoutStore.getState().openRightPanel('blueprint')
   }
   const pickProject = async () => {
-    const folder = await ipc.invoke('dialog:select-folder')
+    const folder = await dialogSelectFolder()
     if (folder) await useProjectStore.getState().openProject(folder)
   }
 

@@ -12,11 +12,12 @@ import { DIR_PROMPTS } from '../../src/shared/project-paths'
 import { sameProjectPathKey } from '../../src/shared/project-session-context'
 import { resolveWritingLanguage } from '../../src/shared/writing-language'
 import {
-  closeProjectDatabase,
-  getCurrentProjectPath,
-  getProjectDb,
-  initProjectDatabase,
-} from '../database'
+  closeActiveProjectDatabase,
+  getActiveProjectPath,
+  getProjectDatabaseStatus,
+  openProjectDatabase,
+  runInProjectDatabaseTransaction,
+} from '../database-lifecycle'
 import { closeConnection as closeVectorConnection } from '../vector-store'
 import {
   ProjectCoreRepository,
@@ -146,8 +147,8 @@ function assertRequiredProjectSession(
 }
 
 function databaseStateFor(expectedProjectPath: string | null): ProjectDatabaseState {
-  const activeProjectPath = getCurrentProjectPath()
-  const dbReady = getProjectDb() !== null
+  const { activeProjectPath, databaseOpen } = getProjectDatabaseStatus()
+  const dbReady = databaseOpen
     && sameProjectPath(activeProjectPath, expectedProjectPath)
   return {
     databaseRestored: dbReady,
@@ -159,7 +160,7 @@ function failedDatabaseState(): ProjectDatabaseState {
   // 回滚快照缺失、过期或恢复失败时，不能留下指向半切换项目的数据库或租约。
   // close 先于 invalidate，避免后续 IPC 将旧租约误认为仍可写。
   try {
-    closeProjectDatabase()
+    closeActiveProjectDatabase()
   } catch (closeError) {
     console.error('[Project] 关闭不可信项目数据库失败:', closeError)
   } finally {
@@ -168,13 +169,13 @@ function failedDatabaseState(): ProjectDatabaseState {
   return {
     databaseRestored: false,
     dbReady: false,
-    activeProjectPath: getCurrentProjectPath()}
+    activeProjectPath: getActiveProjectPath()}
 }
 
 function neutralDatabaseState(): ProjectDatabaseState {
-  const activeProjectPath = getCurrentProjectPath()
+  const { activeProjectPath, databaseOpen } = getProjectDatabaseStatus()
   const neutral = activeProjectPath === null
-    && getProjectDb() === null
+    && !databaseOpen
     && projectAccess.captureCurrentSession() === null
   return {
     databaseRestored: neutral,
@@ -193,11 +194,10 @@ function requireReadyDatabase(
 }
 
 function captureProjectRollbackBoundary(): ProjectRollbackBoundary {
-  const databaseRoot = getCurrentProjectPath()
-  const database = getProjectDb()
+  const { activeProjectPath: databaseRoot, databaseOpen } = getProjectDatabaseStatus()
   const capturedSession = projectAccess.captureCurrentSession()
-  if (!databaseRoot && !database && !capturedSession) return { kind: 'neutral' }
-  if (!databaseRoot || !database || !capturedSession) return { kind: 'untrusted' }
+  if (!databaseRoot && !databaseOpen && !capturedSession) return { kind: 'neutral' }
+  if (!databaseRoot || !databaseOpen || !capturedSession) return { kind: 'untrusted' }
 
   try {
     const activeSession = projectAccess.assertCurrentSession(capturedSession)
@@ -230,10 +230,10 @@ function restoreTrustedProjectDatabase(
     throw new Error('项目回滚快照已失效，已拒绝恢复数据库')
   }
 
-  initProjectDatabase(snapshot.rootPath)
+  openProjectDatabase(snapshot.rootPath)
   const restoredSession = projectAccess.assertCurrentProjectContext({
     projectId: snapshot.session.projectId,
-    projectPath: snapshot.rootPath}, getCurrentProjectPath())
+    projectPath: snapshot.rootPath}, getActiveProjectPath())
   if (!sameProjectPath(restoredSession.rootPath, snapshot.rootPath)) {
     throw new Error('项目回滚会话根目录不匹配，已拒绝恢复数据库')
   }
@@ -260,7 +260,7 @@ function restoreProjectRollbackBoundary(
 
   // 首次启动没有旧项目可恢复。创建只负责落盘，因此显式关闭刚创建的
   // 数据库并清空租约，保持 renderer 随后调用 project:open 前的中立态。
-  closeProjectDatabase()
+  closeActiveProjectDatabase()
   projectAccess.invalidateCurrentSession()
   const databaseState = neutralDatabaseState()
   if (!databaseState.databaseRestored || !databaseState.dbReady) {
@@ -341,11 +341,10 @@ function removeRecentProject(projectPath: string): void {
 
 export function registerProjectController(): void {
   ipcMain.handle('project:get-runtime-context', async () => {
-    const activeProjectPath = getCurrentProjectPath()
-    const database = getProjectDb()
+    const { activeProjectPath, databaseOpen } = getProjectDatabaseStatus()
     return {
       activeProjectPath,
-      dbReady: activeProjectPath === null ? database === null : database !== null,
+      dbReady: activeProjectPath === null ? !databaseOpen : databaseOpen,
     }
   })
 
@@ -359,7 +358,7 @@ export function registerProjectController(): void {
     try {
       const requestedProjectPath = process.env.AI_NOVEL_SMOKE_OPEN_PROJECT?.trim()
       const markerPath = process.env.AI_NOVEL_SMOKE_PROJECT_MARKER?.trim()
-      const currentProjectPath = getCurrentProjectPath()
+      const currentProjectPath = getActiveProjectPath()
       if (
         !requestedProjectPath
         || !markerPath
@@ -403,7 +402,7 @@ export function registerProjectController(): void {
         const projectDir = createdProject.rootPath
 
         fs.mkdirSync(path.join(projectDir, DIR_PROMPTS), { recursive: true })
-        initProjectDatabase(projectDir)
+        openProjectDatabase(projectDir)
         ProjectCoreRepository.init(projectName, resolveWritingLanguage(config.writingLanguage))
         ProjectCoreRepository.update({
           genre: config.genre,
@@ -481,7 +480,7 @@ export function registerProjectController(): void {
           projectAccess.probeExistingProject(projectPath),
         )
         const resolvedProjectPath = trustedProject.rootPath
-        initProjectDatabase(resolvedProjectPath)
+        openProjectDatabase(resolvedProjectPath)
 
         const coreData = ProjectCoreRepository.get()
         if (!coreData) {
@@ -572,7 +571,7 @@ export function registerProjectController(): void {
   ) => {
     try {
       if (!data.path) return { success: false, error: '缺少项目路径' }
-      const currentProjectPath = getCurrentProjectPath()
+      const currentProjectPath = getActiveProjectPath()
       assertRequiredExpectedProjectPath(currentProjectPath, expectedProjectPath)
       assertExpectedProjectPath(data.path, expectedProjectPath)
       assertRequiredProjectSession(_projectId, data, currentProjectPath, context)
@@ -610,11 +609,9 @@ export function registerProjectController(): void {
         coreUpdate.characterStates = data.characterStates
       }
 
-      const db = getProjectDb()
-      if (!db) throw new Error('项目数据库未打开')
-      db.transaction(() => {
+      runInProjectDatabaseTransaction(() => {
         ProjectCoreRepository.update(coreUpdate)
-      })()
+      })
 
       // 最近项目是导航便利数据，不属于项目核心提交。写入失败不能把已经
       // 已提交的数据库保存即使被误报为失败，也不能让渲染进程保留过期草稿。
@@ -663,17 +660,17 @@ export function registerProjectController(): void {
     try {
       const activeSession = projectAccess.assertCurrentProjectContext(
         context,
-        getCurrentProjectPath(),
+        getActiveProjectPath(),
       )
       resolvedPath = projectAccess.authorizeDeletion({
         projectId: activeSession.projectId}, projectPath)
-      const currentProjectPath = getCurrentProjectPath()
+      const currentProjectPath = getActiveProjectPath()
       if (!sameProjectPath(currentProjectPath, resolvedPath)) {
         throw new Error('项目会话与当前数据库不匹配，已拒绝删除')
       }
       deletingCurrentProject = true
       closeVectorConnection(resolvedPath)
-      closeProjectDatabase()
+      closeActiveProjectDatabase()
       databaseClosed = true
     } catch (error) {
       return {
@@ -698,7 +695,7 @@ export function registerProjectController(): void {
       let databaseRestored = !deletingCurrentProject || !databaseClosed
       if (deletingCurrentProject && databaseClosed) {
         try {
-          initProjectDatabase(resolvedPath)
+          openProjectDatabase(resolvedPath)
           databaseRestored = true
         } catch (error) {
           restoreError = error

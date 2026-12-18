@@ -1,9 +1,9 @@
 import { APP_BRAND } from '../../shared/brand'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import { UpdateSection } from '../updates/UpdateSection'
 
 export function AboutSection() {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   return (
     <div className="space-y-6 max-w-[600px] p-2">
       <div

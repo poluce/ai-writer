@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { ChevronDown, Loader2, Sparkles, Trash2 } from 'lucide-react'
 import { Button } from '../ui/Button'
 import MarkdownContent from '../ui/MarkdownContent'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 /** 长文本设置文档容器（小说配置 / 故事架构共用）。 */
 export function SettingDocument({ children }: { children: ReactNode }) {
@@ -61,7 +61,7 @@ export function SettingSection({
   extraActions?: ReactNode
   children: ReactNode
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   return (
     <section className="mb-1">
       <div
@@ -176,7 +176,7 @@ export function MarkdownDocumentBody({
   onStartEdit?: () => void
   onEndEdit?: () => void
 }) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   if (isEditing && !readOnly) {
     return (

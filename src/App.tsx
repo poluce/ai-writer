@@ -6,9 +6,9 @@ import { useLLMStore } from './stores/llm-store'
 import { useProjectStore } from './stores/project-store'
 import { useMCPStore } from './stores/mcp-store'
 import { useWorkflowStore } from './stores/workflow-store'
-import { useLocaleStore } from './stores/locale-store'
+import { getI18nState, useI18n } from './application/ui/i18n'
 import { useSkinStore } from './stores/skin-store'
-import { ipc } from './services/ipc-client'
+
 import TitleBar from './components/layout/TitleBar'
 import StatusBar from './components/layout/StatusBar'
 import LeftToolWindowBar from './components/layout/LeftToolWindowBar'
@@ -38,6 +38,13 @@ import {
 import { openChapterWritingWorkspace } from './application/agent/assistant-handoff'
 import { getAutoNextChapterPrefill, type NextChapterBlueprint } from './services/auto-next-chapter'
 import type { SkinId } from './shared/skin-types'
+import { dbBlueprintGetWithSession } from './services/clients/blueprint-client'
+import { configGet } from './services/clients/config-client'
+import { dbDraftGetLatestWithSession } from './services/clients/draft-client'
+import { isElectron, setZoomLevel } from './services/clients/environment-client'
+import { projectSmokeOpenConfirm, projectSmokeOpenRequest } from './services/clients/project-client'
+import { dialogSelectFolder } from './services/clients/window-client'
+
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function resolveSkinBackgroundUrl(skinId: SkinId, customUrl: string | null): string | null {
@@ -96,8 +103,9 @@ export function AppSkinRoot({
 export default function App() {
   const initTheme = useThemeStore((s) => s.initTheme)
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme)
-  const initLocale = useLocaleStore((s) => s.init)
-  const text = useLocaleStore((s) => s.text)
+  const i18n = useI18n()
+  const initLocale = i18n.init
+  const text = i18n.text
   const sidebarOpen = useLayoutStore(s => s.sidebarOpen)
   const aiPanelOpen = useLayoutStore(s => s.aiPanelOpen)
   const hasOpenProject = useProjectStore(s => Boolean(s.currentProject))
@@ -126,9 +134,9 @@ export default function App() {
     loadRecentProjects()
     // 初始化 MCP Store
     useMCPStore.getState().init().catch(e => console.warn('[MCP] 初始化失败:', e))
-    if (ipc.isElectron) {
+    if (isElectron()) {
       const savedZoom = localStorage.getItem('vela-zoom-level')
-      if (savedZoom) ipc.setZoomLevel(parseFloat(savedZoom))
+      if (savedZoom) setZoomLevel(parseFloat(savedZoom))
     }
     // 初始化 ProjectService — 注册全局事件监听（生命周期与 App 一致）
     import('./application/project/project-coordinator').then(({ initProjectService }) => {
@@ -141,7 +149,7 @@ export default function App() {
         projectSession,
         projectSessionContextFromProject(useProjectStore.getState().currentProject),
       )) return
-      const text = useLocaleStore.getState().text
+      const text = getI18nState().text
       const { activeRuns, history } = useWorkflowStore.getState()
       const completedRun = activeRuns.find(r => r.id === runId)
         ?? history.find(r => r.id === runId)
@@ -163,24 +171,14 @@ export default function App() {
             projectSessionContextFromProject(useProjectStore.getState().currentProject),
           )
           if (!isCurrentProjectSession()) return
-          const config = await ipc.invoke('config:get')
+          const config = await configGet()
           if (!isCurrentProjectSession()) return
           if (!config.autoOpenNextChapterAfterFinalize) return
 
           const nextChapterNumber = chapterNumber + 1
           const [blueprint, existingDraft] = await Promise.all([
-            ipc.invokeWithProjectSession(
-              projectSession,
-              'db:blueprint-get',
-              nextChapterNumber,
-              projectSession.projectPath,
-            ),
-            ipc.invokeWithProjectSession(
-              projectSession,
-              'db:draft-get-latest',
-              nextChapterNumber,
-              projectSession.projectPath,
-            ),
+            dbBlueprintGetWithSession(projectSession, nextChapterNumber, projectSession.projectPath),
+            dbDraftGetLatestWithSession(projectSession, nextChapterNumber, projectSession.projectPath),
           ])
           if (!isCurrentProjectSession()) return
           const nextChapter = getAutoNextChapterPrefill(
@@ -209,18 +207,18 @@ export default function App() {
   }, [initLocale, initTheme, initLLM, loadRecentProjects])
 
   useEffect(() => {
-    if (!ipc.isElectron) return undefined
+    if (!isElectron()) return undefined
     void initSkin()
     return disposeSkin
   }, [disposeSkin, initSkin])
 
   useEffect(() => {
-    if (!ipc.isElectron) return
-    void ipc.invoke('project:smoke-open-request').then(async (request) => {
+    if (!isElectron()) return
+    void projectSmokeOpenRequest().then(async (request) => {
       if (!request) return
       const opened = await useProjectStore.getState().openProject(request.projectPath)
       if (!opened) throw new Error('烟测项目打开失败')
-      const confirmed = await ipc.invoke('project:smoke-open-confirm', request.projectPath)
+      const confirmed = await projectSmokeOpenConfirm(request.projectPath)
       if (!confirmed.success) throw new Error(confirmed.error || '烟测项目确认失败')
     }).catch(error => console.error('[SmokeProjectOpen]', error))
   }, [])
@@ -236,7 +234,7 @@ export default function App() {
         useLayoutStore.getState().openNewProject()
       } else if (e.key === 'o' || e.key === 'O') {
         e.preventDefault()
-        const folder = await ipc.invoke('dialog:select-folder')
+        const folder = await dialogSelectFolder()
         if (folder) {
           useProjectStore.getState().openProject(folder)
         }

@@ -1,14 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Sparkles, CheckCircle2, Circle, RefreshCw, FileText, BookOpen, AlertTriangle, FolderTree } from 'lucide-react'
 import { useProjectStore } from '../../stores/project-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
-import { ipc } from '../../services/ipc-client'
+
 
 import { handoffToArchitect } from '../../application/agent/assistant-handoff'
-import { globalEventBus } from '../../shared/event-bus'
+import { onArchFileUpdated } from '../../application/ui/events'
 import {
   createProjectArchTabId,
   shouldSyncProjectArchTab,
@@ -27,6 +27,8 @@ import {
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { sameProjectSessionContext } from '../../shared/project-session-context'
 import { SettingDocument, SettingSection, DocumentBody } from './SettingSections'
+import { dbProjectCoreGetWithSession, dbProjectCoreUpdateWithSession } from '../../services/clients/project-data-client'
+
 
 /** 故事架构只包含前提 / 人物 / 环境；情节是同级的独立页面。 */
 type ArchStepKey = 'premise' | 'characters' | 'worldbuilding'
@@ -52,7 +54,7 @@ const GENERATABLE_STEPS: ArchStepKey[] = ['premise', 'worldbuilding', 'character
 export default function WorldBuildingEditor({ projectKey }: { projectKey: string }) {
   // 精确订阅，避免 novelConfig 等变化导致不必要的 loadStatus 重建
   const currentProject = useProjectStore(s => s.currentProject)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const projectMatches = currentProject?.path === projectKey
   const [archStatus, setArchStatus] = useState<Record<string, boolean>>({})
   const [wordCounts, setWordCounts] = useState<Record<string, number>>({})
@@ -84,11 +86,7 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
     const projectPath = projectSession.projectPath
     const requestId = archStatusRequestGate.current.begin()
     setLoading(true)
-    const core = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:project-core-get',
-      projectPath,
-    )
+    const core = await dbProjectCoreGetWithSession(projectSession, projectPath)
     const status: Record<string, boolean> = {
       premise: (core?.premise?.length ?? 0) > 50,
       characters: rosterSnapshot?.status === 'ready',
@@ -133,7 +131,7 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
       })()
       && payload.runId.length > 0
     // 每步架构文件写完后实时刷新状态
-    const unsub3 = globalEventBus.on('ARCH_FILE_UPDATED', (payload) => {
+    const unsub3 = onArchFileUpdated((payload) => {
       if (!eventMatchesProjectRun(payload)) return
       loadStatus()
       loadCharacterRosterStatus()
@@ -156,11 +154,7 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
           ? roster.renderedMarkdown
           : roster.legacyMarkdown ?? ''
       } else {
-        const core = (await ipc.invokeWithProjectSession(
-          projectSession,
-          'db:project-core-get',
-          projectSession.projectPath,
-        )) as Record<string, unknown> | null
+        const core = (await dbProjectCoreGetWithSession(projectSession, projectSession.projectPath)) as Record<string, unknown> | null
         content = (core?.[f.key] as string) || ''
       }
     } catch {
@@ -212,12 +206,7 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
     const timer = setTimeout(() => {
       saveTimerRef.current.delete(key)
       if (!captureProjectSession(useProjectStore.getState().currentProject)) return
-      void ipc.invokeWithProjectSession(
-        projectSession,
-        'db:project-core-update',
-        { [key]: value },
-        projectSession.projectPath,
-      ).then(() => {
+      void dbProjectCoreUpdateWithSession(projectSession, { [key]: value }, projectSession.projectPath).then(() => {
         if (isProjectSessionCurrent(projectSession)) loadStatus()
       }).catch(() => {})
     }, 600)

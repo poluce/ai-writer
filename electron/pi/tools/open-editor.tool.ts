@@ -4,7 +4,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
 import { StringEnum } from './string-enum'
-import { getCurrentProjectPath } from '../../database'
+import { capturePiProjectContext } from '../project-context'
 import { DraftRepository } from '../../repositories/draft-repository'
 import { assertProjectFilePath } from '../../utils/project-context'
 import {
@@ -125,7 +125,7 @@ export function createOpenEditorTool(
         throw new Error(text('target=file 时必须提供 file_path', 'file_path is required when target is "file"'))
       }
 
-      const projectPath = getCurrentProjectPath()
+      const projectPath = capturePiProjectContext()?.rootPath
       if (!projectPath) {
         throw new Error(text('未打开项目', 'No project is open'))
       }

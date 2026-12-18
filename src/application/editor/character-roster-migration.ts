@@ -1,5 +1,5 @@
 import { randomUUID } from '../../utils/id'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../ui/i18n'
 import { useProjectStore } from '../../stores/project-store'
 import {
   projectSessionContextFromProject,
@@ -15,7 +15,7 @@ import { requireWorkflowProjectSession } from '../../services/workflows/workflow
  * 结构化 roster commit。
  */
 export async function migrateLegacyCharacterRoster(projectPath: string): Promise<void> {
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   const project = useProjectStore.getState().currentProject
   const projectSession = projectSessionContextFromProject(project)
   if (!project || !projectSession || !sameProjectPathKey(project.path, projectPath)) {

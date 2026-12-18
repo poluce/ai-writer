@@ -1,7 +1,7 @@
 import { useRef, useEffect, useMemo, useState } from 'react'
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
 import { parseRelationshipEdges } from '../../shared/relationship-presentation'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 interface CharacterNode {
   name: string
@@ -68,7 +68,7 @@ export default function RelationshipGraph({ characters }: RelationshipGraphProps
   const viewRef = useRef({ scale: 1, offsetX: 0, offsetY: 0 })
   const dragRef = useRef<DragState | null>(null)
   const [zoomPercent, setZoomPercent] = useState(100)
-  const text = useLocaleStore(state => state.text)
+  const { text } = useI18n()
 
   const edges = useMemo<RelationshipGraphEdge[]>(() => {
     const knownNames = characters.map((character) => character.name)

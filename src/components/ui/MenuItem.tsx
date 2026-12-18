@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 
 /**
  * 通用菜单项按钮
@@ -19,7 +19,7 @@ export interface MenuItemProps {
 }
 
 export function MenuItem({ label, onClick, icon, shortcut, disabled, danger, checked, disabledHint }: MenuItemProps) {
-  const text = useLocaleStore(state => state.text)
+  const { text } = useI18n()
   return (
     <button
       onClick={!disabled ? onClick : undefined}

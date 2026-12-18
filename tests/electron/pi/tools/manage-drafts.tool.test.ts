@@ -3,7 +3,8 @@ import { createManageDraftsTool } from '../../../../electron/pi/tools/manage-dra
 import { DraftRepository } from '../../../../electron/repositories/draft-repository'
 import { DraftAnnotationRepository } from '../../../../electron/repositories/draft-annotation-repository'
 import { RevisionRepository } from '../../../../electron/repositories/revision-repository'
-import * as databaseModule from '../../../../electron/database'
+import * as lifecycleModule from '../../../../electron/database-lifecycle'
+import * as projectContextModule from '../../../../electron/pi/project-context'
 
 vi.mock('../../../../electron/repositories/draft-repository', () => ({
   DraftRepository: {
@@ -33,9 +34,11 @@ vi.mock('../../../../electron/repositories/revision-repository', () => ({
   },
 }))
 
-vi.mock('../../../../electron/database', () => ({
-  getCurrentProjectPath: vi.fn(),
-  getProjectDb: vi.fn(),
+vi.mock('../../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: vi.fn(),
+}))
+vi.mock('../../../../electron/database-lifecycle', () => ({
+  isProjectDatabaseOpen: vi.fn(),
 }))
 
 function textOf(res: { content: Array<{ type: string; text?: string }> }): string {
@@ -61,8 +64,11 @@ describe('manage_drafts tool', () => {
     vi.clearAllMocks()
     emittedActions = []
 
-    vi.mocked(databaseModule.getCurrentProjectPath).mockReturnValue('/workspace/novel')
-    vi.mocked(databaseModule.getProjectDb).mockReturnValue({} as never)
+    vi.mocked(projectContextModule.capturePiProjectContext).mockReturnValue({
+      projectId: 'test-project',
+      rootPath: '/workspace/novel',
+    })
+    vi.mocked(lifecycleModule.isProjectDatabaseOpen).mockReturnValue(true)
     vi.mocked(DraftAnnotationRepository.list).mockReturnValue([])
   })
 

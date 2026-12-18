@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronsDown, Trash2 } from 'lucide-react'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import { useWorkflowStore } from '../../../stores/workflow-store'
 import { Button } from '../../ui/Button'
 
 export function LogsView() {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const globalLogs = useWorkflowStore(s => s.globalLogs)
   const clearLogs = useWorkflowStore(s => s.clearLogs)
   const scrollRef = useRef<HTMLDivElement>(null)

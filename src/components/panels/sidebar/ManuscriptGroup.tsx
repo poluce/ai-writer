@@ -6,11 +6,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ChevronRight, ChevronDown, FileText, FolderOpen, Copy, PenTool, RotateCcw, Trash2 } from 'lucide-react'
 import type { FileNode, ProjectSessionContext } from '../../../shared/ipc-channels'
 import type { ChapterDeletionOperation } from '../../../shared/chapter-deletion'
-import { ipc } from '../../../services/ipc-client'
+
 import { useProjectStore } from '../../../stores/project-store'
 import { toast } from '../../ui/Toast'
-import { globalEventBus } from '../../../shared/event-bus'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { emitRefreshResource, onChapterDeletionUpdated } from '../../../application/ui/events'
+import { useI18n } from '../../i18n/use-i18n'
 import {
   captureProjectSession,
   isProjectSessionCurrent,
@@ -24,6 +24,9 @@ import {
   confirmLegacyKnowledgeAbsentAndContinue,
   deleteFinalizedChapter,
 } from './finalized-chapter-deletion'
+import { dbBlueprintGetWithSession } from '../../../services/clients/blueprint-client'
+import { chapterListIncompleteDeletionsWithSession, chapterRetryDeletionWithSession } from '../../../services/clients/chapter-client'
+
 
 type ManuscriptFileNode = FileNode & { chapterTitle?: string }
 
@@ -83,12 +86,7 @@ async function readChapterTitle(
   // 旧定稿没有 outbox 标题时，沿用蓝图标题。
   if (chapterNumber) {
     try {
-      const bpResult = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:blueprint-get',
-        chapterNumber,
-        projectSession.projectPath,
-      )
+      const bpResult = await dbBlueprintGetWithSession(projectSession, chapterNumber, projectSession.projectPath)
       if (!isProjectSessionCurrent(projectSession)) return null
       if (bpResult) {
         const display = `第${chapterNumber}章 ${bpResult.title}`
@@ -106,7 +104,7 @@ async function readChapterTitle(
 
 export default function ManuscriptGroup({ files, projectPath }: { files: ManuscriptFileNode[]; projectPath: string }) {
   const [open, setOpen] = useState(true)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const currentProject = useProjectStore(s => s.currentProject)
   const [deletionState, setDeletionState] = useState<{
     projectPath: string
@@ -177,11 +175,7 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
 
   const fetchIncompleteDeletions = useCallback(async (projectSession: ProjectSessionContext) => {
     const requestId = ++deletionLoadSequence.current
-    const result = await ipc.invokeWithProjectSession(
-      projectSession,
-      'chapter:list-incomplete-deletions',
-      projectPath,
-    )
+    const result = await chapterListIncompleteDeletionsWithSession(projectSession, projectPath)
     if (
       requestId !== deletionLoadSequence.current
       || !isProjectSessionCurrent(projectSession)
@@ -207,7 +201,7 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
     })
   }, [currentProject, fetchIncompleteDeletions, projectPath])
 
-  useEffect(() => globalEventBus.on('CHAPTER_DELETION_UPDATED', payload => {
+  useEffect(() => onChapterDeletionUpdated(payload => {
     if (
       !isProjectSessionPath(payload.projectSession, projectPath)
       || !isProjectSessionCurrent(payload.projectSession)
@@ -239,16 +233,11 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
   const retryDeletion = async (operation: ChapterDeletionOperation) => {
     const projectSession = captureProjectSession(currentProject)
     if (!projectSession || !isProjectSessionPath(projectSession, projectPath)) return
-    const result = await ipc.invokeWithProjectSession(
-      projectSession,
-      'chapter:retry-deletion',
-      operation.operationId,
-      projectPath,
-    )
+    const result = await chapterRetryDeletionWithSession(projectSession, operation.operationId, projectPath)
     if (!isProjectSessionCurrent(projectSession)) return
     await loadIncompleteDeletions(projectSession)
     if (result.success) {
-      globalEventBus.emit('REFRESH_RESOURCE', {
+      emitRefreshResource({
         resources: ['drafts', 'fileTree'],
         projectPath,
         projectSession,

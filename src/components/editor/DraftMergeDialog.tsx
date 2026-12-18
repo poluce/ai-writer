@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/Dialog'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import type { DraftMeta } from '../../application/workflows/chapter-workflow'
 
 export interface DraftMergeData {
@@ -34,7 +34,7 @@ export function DraftMergeDialog({
   onComplete,
   onClose,
 }: DraftMergeDialogProps) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   if (!open || !mergeData) return null
 

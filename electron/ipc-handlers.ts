@@ -18,7 +18,7 @@ import { registerAppDataController } from './controllers/app-data-controller'
 import { registerWorldMapController } from './controllers/world-map-controller'
 import { registerSkinController } from './controllers/skin-controller'
 import { registerAgentController } from './pi/agent-ipc'
-import { setProjectDatabaseClosingHandler } from './database'
+import { setProjectDatabaseClosingHandler } from './database-lifecycle'
 import { abortPiOnProjectClose } from './pi/in-flight'
 import { skinService } from './services/skin-service'
 

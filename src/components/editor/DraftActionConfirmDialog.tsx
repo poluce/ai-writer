@@ -13,7 +13,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '../ui/Dialog'
-import { useLocaleStore } from '../../stores/locale-store'
+import { useI18n } from '../i18n/use-i18n'
 import type { DraftMeta } from '../../application/workflows/chapter-workflow'
 import type { ReviewDimensionKey } from '../../shared/review-dimensions'
 
@@ -41,7 +41,7 @@ export function DraftActionConfirmDialog({
   onToggleReviewDim,
   onConfirm,
 }: DraftActionConfirmDialogProps) {
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
 
   if (!open) return null
 

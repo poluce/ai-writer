@@ -10,7 +10,7 @@ import { Button } from '../../ui/Button'
 import { Input } from '../../ui/Input'
 import { EmptyState } from '../../ui/EmptyState'
 import { cn } from '../../../lib/utils'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import { getCharacterRoleLabels } from '../../../shared/character-role'
 import { CharacterCardImportButton } from '../../characters/CharacterCardImportButton'
 
@@ -26,7 +26,7 @@ export default function CharactersView() {
   const addCharacter = useCharacterStore(s => s.addCharacter)
   const identityBusy = useCharacterStore(s => s.identityBusy)
   const lastError = useCharacterStore(s => s.lastError)
-  const text = useLocaleStore(s => s.text)
+  const { text } = useI18n()
   const roleLabel = (role: unknown) => {
     const { zhCN, enUS } = getCharacterRoleLabels(role)
     return text(zhCN, enUS)

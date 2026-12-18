@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { retryFinalizationPublication } from '../../../src/services/finalization-client'
-import { setActiveProjectSessionContext } from '../../../src/shared/project-session-context'
+import { retryFinalizationPublication } from '../../../../src/services/clients/finalization-client'
+import { setActiveProjectSessionContext } from '../../../../src/shared/project-session-context'
 
 const invoke = vi.fn()
 const frozenSession = {

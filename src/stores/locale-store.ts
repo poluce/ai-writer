@@ -1,9 +1,11 @@
 import { create, type StateCreator } from 'zustand'
-import { ipc } from '../services/ipc-client'
+
 import { localize, resolveLocale, translate, type MessageKey, type MessageParams } from '../i18n/core'
 import type { Locale } from '../i18n/types'
 import type { GlobalConfig } from '../shared/ipc-channels'
 import { alertError } from '../shared/dialog-port'
+import { configGet, configSet } from '../services/clients/config-client'
+
 
 export interface LocaleDependencies {
   loadConfig: () => Promise<Partial<GlobalConfig>>
@@ -76,8 +78,8 @@ export function createLocaleState(dependencies: LocaleDependencies): StateCreato
 }
 
 const browserDependencies: LocaleDependencies = {
-  loadConfig: () => ipc.invoke('config:get'),
-  saveLocale: locale => ipc.invoke('config:set', { locale }),
+  loadConfig: () => configGet(),
+  saveLocale: locale => configSet({ locale }),
   systemLocale: () => globalThis.navigator?.language,
   setDocumentLanguage(locale) {
     if (globalThis.document) globalThis.document.documentElement.lang = locale

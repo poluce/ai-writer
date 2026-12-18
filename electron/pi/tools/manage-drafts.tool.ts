@@ -8,7 +8,8 @@ import { RevisionRepository } from '../../repositories/revision-repository'
 import { countDraftUnits } from '../../../src/shared/draft-units'
 import { MAX_DRAFT_EXCERPT_CHARS } from '../../../src/shared/draft-excerpt'
 import type { DraftAnnotation } from '../../../src/shared/draft-annotation'
-import { getCurrentProjectPath, getProjectDb } from '../../database'
+import { isProjectDatabaseOpen } from '../../database-lifecycle'
+import { capturePiProjectContext } from '../project-context'
 import type { RendererActionSink } from '../renderer-action'
 import {
   writingLanguageText,
@@ -119,10 +120,10 @@ function textOutput(body: string, details: unknown): ToolOutput {
 }
 
 function requireOpenProject(text: LanguageText): void {
-  if (!getCurrentProjectPath()) {
+  if (!capturePiProjectContext()) {
     throw new Error(text('未打开小说项目', 'No novel project is currently open'))
   }
-  if (!getProjectDb()) {
+  if (!isProjectDatabaseOpen()) {
     throw new Error(text('项目数据库未初始化', 'Project database is not initialized'))
   }
 }

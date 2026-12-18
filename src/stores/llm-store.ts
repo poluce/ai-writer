@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { ipc } from '../services/ipc-client'
 import { requireIpcSuccess } from '../services/ipc-result'
 import { alertError } from '../shared/dialog-port'
 import type {
@@ -20,6 +19,10 @@ import type { CreativeStrategy, GenerationReasoningStage, ReasoningEffort } from
 import type { SubmitToolName } from '../shared/submit-contract'
 import { readActiveProject, readActiveProjectSession } from '../services/active-project'
 import { normalizeModelProfiles } from '../shared/model-profile'
+import { configGet, configSet } from '../services/clients/config-client'
+import { isElectron } from '../services/clients/environment-client'
+import { llmCancel, llmDeleteModel, llmDiscoverModels, llmGenerateStream, llmGetDefaultEmbeddingModel, llmGetDefaultModel, llmListModels, llmSaveModel, llmSetDefaultEmbeddingModel, llmSetDefaultModel, llmTestConnection, onLlmStreamDone, onLlmStreamError } from '../services/clients/llm-client'
+
 
 /** 一次性生成回调：主进程只在完成时回一次。 */
 interface StreamCallbacks {
@@ -90,9 +93,9 @@ function firstGenerationModelId(models: ModelProfile[]): string | null {
 }
 
 async function persistTaskRouting(routing: TaskModelRouting): Promise<boolean> {
-  if (!ipc.isElectron) return true
+  if (!isElectron()) return true
   try {
-    await ipc.invoke('config:set', { taskModelRouting: routing })
+    await configSet({ taskModelRouting: routing })
     return true
   } catch (error) {
     console.error('[LLMStore] Failed to save task model routing:', error)
@@ -106,7 +109,10 @@ async function persistDefaultModelId(
   action: string,
 ): Promise<boolean> {
   try {
-    requireIpcSuccess(await ipc.invoke(channel, modelId), action)
+    const result = channel === 'llm:set-default-model'
+      ? await llmSetDefaultModel(modelId)
+      : await llmSetDefaultEmbeddingModel(modelId)
+    requireIpcSuccess(result, action)
     return true
   } catch (error) {
     alertError(String(error), { title: '模型设置保存失败' })
@@ -172,15 +178,15 @@ export const useLLMStore = create<LLMState>()((set, get) => {
   }
 
   async function loadInitialState(): Promise<void> {
-    if (!ipc.isElectron) {
+    if (!isElectron()) {
       set({ loaded: true })
       return
     }
     const [rawModels, defaultModelId, defaultEmbeddingModelId, config] = await Promise.all([
-      ipc.invoke('llm:list-models'),
-      ipc.invoke('llm:get-default-model'),
-      ipc.invoke('llm:get-default-embedding-model'),
-      ipc.invoke('config:get').catch(() => null),
+      llmListModels(),
+      llmGetDefaultModel(),
+      llmGetDefaultEmbeddingModel(),
+      configGet().catch(() => null),
     ])
     const models = normalizeModelProfiles(rawModels)
     const configObj = config as GlobalConfig | null
@@ -205,13 +211,13 @@ export const useLLMStore = create<LLMState>()((set, get) => {
   }
 
   async function loadModels(): Promise<void> {
-    if (!ipc.isElectron) return
-    const rawModels = await ipc.invoke('llm:list-models')
+    if (!isElectron()) return
+    const rawModels = await llmListModels()
     set({ models: normalizeModelProfiles(rawModels) })
   }
 
   async function saveModel(model: ModelProfile): Promise<boolean> {
-    const result = await ipc.invoke('llm:save-model', model)
+    const result = await llmSaveModel(model)
     if (result.success) {
       await loadModels()
     } else {
@@ -221,7 +227,7 @@ export const useLLMStore = create<LLMState>()((set, get) => {
   }
 
   async function deleteModel(modelId: string): Promise<boolean> {
-    const result = await ipc.invoke('llm:delete-model', modelId)
+    const result = await llmDeleteModel(modelId)
     if (!result.success) {
       alertError(result.error || '删除模型失败', { title: '模型删除失败' })
       return false
@@ -253,8 +259,8 @@ export const useLLMStore = create<LLMState>()((set, get) => {
   async function setDefaultThinkingLevel(level: ReasoningEffort): Promise<boolean> {
     try {
       set({ defaultThinkingLevel: level })
-      if (ipc.isElectron) {
-        await ipc.invoke('config:set', { defaultThinkingLevel: level })
+      if (isElectron()) {
+        await configSet({ defaultThinkingLevel: level })
       }
       return true
     } catch (error) {
@@ -342,12 +348,12 @@ export const useLLMStore = create<LLMState>()((set, get) => {
       })
     }
 
-    unsubDone = ipc.on('llm:stream-done', (data) => {
+    unsubDone = onLlmStreamDone((data) => {
       if (data.requestId !== requestId) return
       notifyStreamDone(callbacks, data)
       cleanup()
     })
-    unsubError = ipc.on('llm:stream-error', (data) => {
+    unsubError = onLlmStreamError((data) => {
       if (data.requestId !== requestId) return
       callbacks.onError?.(data.error)
       cleanup()
@@ -359,16 +365,12 @@ export const useLLMStore = create<LLMState>()((set, get) => {
 
     let started: { requestId: string; started: boolean; error?: string }
     try {
-      started = await ipc.invoke(
-        'llm:generate-stream',
-        requestId,
-        buildStreamRequest(mid, messages, options, {
+      started = await llmGenerateStream(requestId, buildStreamRequest(mid, messages, options, {
           creativeStrategy,
           projectSession,
           taskKey,
           reasoningEffort: effectiveEffort,
-        }),
-      )
+        }))
     } catch (error) {
       cleanup()
       callbacks.onError?.(String(error))
@@ -385,21 +387,17 @@ export const useLLMStore = create<LLMState>()((set, get) => {
   }
 
   async function cancelGeneration(requestId: string): Promise<void> {
-    await ipc.invoke('llm:cancel', requestId)
+    await llmCancel(requestId)
   }
 
   function testConnection(
     model: ModelProfile,
   ): Promise<{ success: boolean; error?: string }> {
-    return ipc.invoke(
-      'llm:test-connection',
-      model,
-      readActiveProject()?.novelConfig.creativeStrategy ?? 'auto',
-    )
+    return llmTestConnection(model, readActiveProject()?.novelConfig.creativeStrategy ?? 'auto')
   }
 
   function discoverModels(request: ModelDiscoveryRequest): Promise<ModelDiscoveryResult> {
-    return ipc.invoke('llm:discover-models', request)
+    return llmDiscoverModels(request)
   }
 
   return {

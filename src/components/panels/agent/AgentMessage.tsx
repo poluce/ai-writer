@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import type { AgentMessage as AgentMessageType } from '../../../stores/agent-store'
 import type { ToolCallInfo } from '../../../shared/agent-ui-types'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { useI18n } from '../../i18n/use-i18n'
 import MarkdownContent, { StreamingCursor } from '../../ui/MarkdownContent'
 import ToolCallBlock from './ToolCallBlock'
 import ConfirmCard from './ConfirmCard'
@@ -138,7 +138,7 @@ function ToolCallsCollapsibleSection({
 
 export default function AgentMessage({ message }: Props) {
   const { role, content, streaming, toolCalls, artifacts } = message
-  const text = useLocaleStore(state => state.text)
+  const { text } = useI18n()
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   async function copyMessage() {

@@ -1,8 +1,8 @@
 import type { ToolArtifact } from '../../../shared/agent-artifacts'
 import { appErrorMessage } from '../../../i18n/app-errors'
-import { ipc } from '../../../services/ipc-client'
+
 import { useEditorStore } from '../../../stores/editor-store'
-import { useLocaleStore } from '../../../stores/locale-store'
+import { getI18nState } from '../../i18n/use-i18n'
 import { useProjectStore } from '../../../stores/project-store'
 import {
   sameProjectPathKey,
@@ -13,9 +13,11 @@ import {
   captureProjectSession,
   isProjectSessionCurrent,
 } from '../../project-session-gate'
+import { fsReadFileWithSession } from '../../../services/clients/file-client'
+
 
 function artifactText(zhCNText: string, enUSText: string): string {
-  return useLocaleStore.getState().text(zhCNText, enUSText)
+  return getI18nState().text(zhCNText, enUSText)
 }
 
 function artifactError(
@@ -26,7 +28,7 @@ function artifactError(
   if (error === undefined || error === null || error === '') {
     return artifactText(fallbackZhCN, fallbackEnUS)
   }
-  return appErrorMessage(useLocaleStore.getState().locale, error)
+  return appErrorMessage(getI18nState().locale, error)
 }
 
 function reportProjectChangedWhileReadingArtifact(): void {
@@ -77,12 +79,7 @@ export async function openArtifactInEditor(artifact: ToolArtifact): Promise<bool
   // 只信任工具执行时冻结在产物上的项目身份，绝不借用点击时的当前项目。
   let content: string
   try {
-    const result = await ipc.invokeWithProjectSession(
-      projectSession,
-      'fs:read-file',
-      path,
-      projectSession.projectPath,
-    )
+    const result = await fsReadFileWithSession(projectSession, path, projectSession.projectPath)
     if (!isProjectSessionCurrent(projectSession)) {
       reportProjectChangedWhileReadingArtifact()
       return false

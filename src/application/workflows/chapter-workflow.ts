@@ -1,6 +1,5 @@
 import { workflowResourceKey, type WorkflowDefinition } from '../../stores/workflow-store'
 import type { DraftMeta } from '../../services/draft-index'
-import { ipc } from '../../services/ipc-client'
 
 import type { DraftStatus } from '../../shared/draft-status'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
@@ -8,7 +7,11 @@ import { sameProjectPathKey } from '../../shared/project-session-context'
 import { FINALIZATION_SHARED_WRITE_RESOURCE_KINDS } from '../../shared/workflow-resource-claims'
 import { localize } from '../../i18n/core'
 import type { Locale } from '../../i18n/types'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../ui/i18n'
+import { dbBlueprintGetWithSession } from '../../services/clients/blueprint-client'
+import { dbDraftGetFinalizedWithSession, dbDraftGetFullWithSession, dbDraftGetMetaWithSession, dbDraftListWithSession } from '../../services/clients/draft-client'
+import { dbContinuityReadSourceWithSession } from '../../services/clients/project-data-client'
+
 
 export type { DraftStatus, DraftMeta }
 
@@ -76,7 +79,7 @@ function workflowProjectSession(
 }
 
 function chapterWorkflowLocale(locale?: Locale): Locale {
-  return locale ?? useLocaleStore.getState().locale
+  return locale ?? getI18nState().locale
 }
 
 export async function parseDraftMeta(
@@ -92,12 +95,7 @@ export async function parseDraftMeta(
   const idMatch = filePath.match(/^vela:\/\/(?:draft|manuscript)\/(\d+)$/)
   if (idMatch) {
     const draftId = parseInt(idMatch[1])
-    const dbMeta = await ipc.invokeWithProjectSession(
-      projectSession,
-      'db:draft-get-meta',
-      draftId,
-      expectedProjectPath,
-    )
+    const dbMeta = await dbDraftGetMetaWithSession(projectSession, draftId, expectedProjectPath)
     if (!dbMeta) return null
     return {
       ...dbMeta,
@@ -117,12 +115,7 @@ export async function parseDraftMeta(
   if (!chMatch) return null
   const chapterNumber = parseInt(chMatch[1])
 
-  const drafts = await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:draft-list',
-    chapterNumber,
-    expectedProjectPath,
-  )
+  const drafts = await dbDraftListWithSession(projectSession, chapterNumber, expectedProjectPath)
   const d = drafts.find((draft) => draft.version === version)
   return d ? (d as unknown as DraftMeta) : null
 }
@@ -218,7 +211,6 @@ export function createRepairFinalizeWorkflow(
         ),
         executor: async (_step, context, callbacks) => {
           const { useProjectStore } = await import('../../stores/project-store')
-          const { ipc: ipcClient } = await import('../../services/ipc-client')
           const { projectSessionContextFromProject, sameProjectSessionContext } = await import('../../shared/project-session-context')
           const { requireWorkflowProjectSession } = await import('../../services/workflows/workflow-project-session')
           const projectSession = requireWorkflowProjectSession(context)
@@ -230,27 +222,17 @@ export function createRepairFinalizeWorkflow(
             ))
           }
 
-          const draftMeta = await ipcClient.invokeWithProjectSession(
-            projectSession,
-            'db:draft-get-finalized',
-            chapterNumber,
-            projectPath,
-          )
+          const draftMeta = await dbDraftGetFinalizedWithSession(projectSession, chapterNumber, projectPath)
           if (!draftMeta) throw new Error(text(
             `第 ${chapterNumber} 章的定稿记录未获取到`,
             `The finalized record for Chapter ${chapterNumber} could not be found.`,
           ))
-          const full = await ipcClient.invokeWithProjectSession(projectSession, 'db:draft-get-full', draftMeta.id, projectPath)
+          const full = await dbDraftGetFullWithSession(projectSession, draftMeta.id, projectPath)
           if (!full) throw new Error(text(
             `正文提取失败: ID=${draftMeta.id}`,
             `Could not read finalized manuscript content: ID=${draftMeta.id}`,
           ))
-          const finalizedSource = await ipcClient.invokeWithProjectSession(
-            projectSession,
-            'db:continuity-read-source',
-            draftMeta.id,
-            projectPath,
-          )
+          const finalizedSource = await dbContinuityReadSourceWithSession(projectSession, draftMeta.id, projectPath)
           if (
             finalizedSource.status !== 'valid'
             || finalizedSource.snapshot.content !== full.content
@@ -262,7 +244,7 @@ export function createRepairFinalizeWorkflow(
           let chapterTitle = text(`第${chapterNumber}章`, `Chapter ${chapterNumber}`)
           let chapterEntities: string[] = []
           try {
-            const bp = await ipcClient.invokeWithProjectSession(projectSession, 'db:blueprint-get', chapterNumber, projectPath)
+            const bp = await dbBlueprintGetWithSession(projectSession, chapterNumber, projectPath)
             if (bp?.title) chapterTitle = bp.title
             if (Array.isArray(bp?.characters)) chapterEntities = bp.characters
           } catch { /* 蓝图读取失败时使用默认标题 */ }

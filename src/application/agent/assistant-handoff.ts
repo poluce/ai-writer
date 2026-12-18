@@ -10,10 +10,12 @@ import { useAgentStore } from '../../stores/agent-store'
 import { useDraftStore } from '../../stores/draft-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useLayoutStore } from '../../stores/layout-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../ui/i18n'
 import { useProjectStore } from '../../stores/project-store'
-import { ipc } from '../../services/ipc-client'
+
 import { requireIpcSuccess } from '../../services/ipc-result'
+import { dbDraftCreateWithSession, dbDraftGetFullWithSession, dbDraftGetLatestWithSession, dbDraftGetMetaWithSession } from '../../services/clients/draft-client'
+
 
 export type ArchitectureHandoffSection = 'all' | 'premise' | 'worldbuilding' | 'characters' | 'synopsis'
 
@@ -55,7 +57,7 @@ function isSessionActive(projectSession: ProjectSessionContext): boolean {
  * 将「故事架构 / 情节大纲」页面的构思请求带入右侧架构助手。
  */
 export function handoffToArchitect(options: ArchitectHandoffOptions): void {
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   const sectionLabelZh: Record<ArchitectureHandoffSection, string> = {
     all: '故事架构（前提概要、世界观与核心人物）',
     premise: '前提概要',
@@ -100,7 +102,7 @@ export function handoffToArchitect(options: ArchitectHandoffOptions): void {
  * 将「章节蓝图」页面的规划请求带入右侧蓝图助手。
  */
 export function handoffToBlueprint(options: BlueprintHandoffOptions): void {
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   const totalHintZh = options.totalChapters && options.totalChapters > 0
     ? `（全书共规划 ${options.totalChapters} 章）`
     : ''
@@ -126,7 +128,7 @@ export function handoffToBlueprint(options: BlueprintHandoffOptions): void {
  * 将人工确认后的审稿清单带入右侧写作助手，由写作助手逐项精准修稿。
  */
 export function handoffConfirmedReviewToWriter(options: ReviewRevisionHandoffOptions): void {
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   const prompt = text(
     [
       `请基于我已确认的第 ${options.chapterNumber} 章《${options.chapterTitle}》审稿修稿清单（review_id: ${options.reviewSourceId}，草稿 draft_id: ${options.draftId}）协助修改草稿。`,
@@ -155,50 +157,30 @@ export async function openChapterWritingWorkspace(
   projectSession: ProjectSessionContext,
 ): Promise<void> {
   if (!isSessionActive(projectSession)) return
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   const projectPath = projectSession.projectPath
 
-  let draftMeta: DraftMeta | null = await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:draft-get-latest',
-    chapter.chapterNumber,
-    projectPath,
-  )
+  let draftMeta: DraftMeta | null = await dbDraftGetLatestWithSession(projectSession, chapter.chapterNumber, projectPath)
   if (!isSessionActive(projectSession)) return
 
   if (!draftMeta) {
     const createResult = requireIpcSuccess(
-      await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:draft-create',
-        {
+      await dbDraftCreateWithSession(projectSession, {
           chapterNumber: chapter.chapterNumber,
           version: 1,
           source: 'write',
           content: '',
           wordCount: 0,
-        },
-        projectPath,
-      ),
+        }, projectPath),
       text('创建章节草稿', 'Create chapter draft'),
     )
     if (!isSessionActive(projectSession)) return
 
     if (typeof createResult.id === 'number') {
-      draftMeta = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:draft-get-meta',
-        createResult.id,
-        projectPath,
-      )
+      draftMeta = await dbDraftGetMetaWithSession(projectSession, createResult.id, projectPath)
     }
     if (!draftMeta) {
-      draftMeta = await ipc.invokeWithProjectSession(
-        projectSession,
-        'db:draft-get-latest',
-        chapter.chapterNumber,
-        projectPath,
-      )
+      draftMeta = await dbDraftGetLatestWithSession(projectSession, chapter.chapterNumber, projectPath)
     }
     if (!isSessionActive(projectSession)) return
     void useDraftStore.getState().loadChapterDrafts(chapter.chapterNumber, projectPath, projectSession)
@@ -211,12 +193,7 @@ export async function openChapterWritingWorkspace(
     ))
   }
 
-  const full = await ipc.invokeWithProjectSession(
-    projectSession,
-    'db:draft-get-full',
-    draftMeta.id,
-    projectPath,
-  )
+  const full = await dbDraftGetFullWithSession(projectSession, draftMeta.id, projectPath)
   if (!isSessionActive(projectSession)) return
   if (!sameProjectPathKey(useProjectStore.getState().currentProject?.path, projectPath)) return
 

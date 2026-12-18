@@ -5,7 +5,9 @@ import { Type } from 'typebox'
 import { StringEnum } from './string-enum'
 import { CharacterRosterRepository } from '../../repositories/character-roster-repository'
 import { BlueprintRepository } from '../../repositories/blueprint-repository'
-import { getProjectDb, getCurrentProjectPath } from '../../database'
+import { isProjectDatabaseOpen } from '../../database-lifecycle'
+import { capturePiProjectContext } from '../project-context'
+import { SummaryRepository } from '../../repositories/summary-repository'
 import type { RendererActionSink } from '../renderer-action'
 import {
   writingLanguageText,
@@ -172,13 +174,10 @@ export function createManageCharactersTool(
         ))
       }
 
-      const projectPath = getCurrentProjectPath()
-      if (!projectPath) {
+      if (!capturePiProjectContext()) {
         throw new Error(text('未打开小说项目', 'No novel project is currently open'))
       }
-
-      const db = getProjectDb()
-      if (!db) {
+      if (!isProjectDatabaseOpen()) {
         throw new Error(text('项目数据库未初始化', 'Project database is not initialized'))
       }
 
@@ -584,11 +583,11 @@ export function createManageCharactersTool(
         const histChapter = params.chapter_number
         let stateNote = ''
         if (histChapter !== undefined) {
-          const histSnapshot = getChapterStateSnapshot(db, histChapter, match.name)
+          const histSnapshot = SummaryRepository.readCharacterStateSnapshotAt(histChapter, match.name)
           if (histSnapshot) {
             stateNote = text(
-              `\n\n### 第 ${histChapter} 章历史状态快照：\n${histSnapshot}`,
-              `\n\n### Historical State at Ch. ${histChapter}:\n${histSnapshot}`,
+              `\n\n### 第 ${histChapter} 章历史状态快照：\n第 ${histSnapshot.chapterNumber} 章快照片段：\n${histSnapshot.characterStates}`,
+              `\n\n### Historical State at Ch. ${histChapter}:\n第 ${histSnapshot.chapterNumber} 章快照片段：\n${histSnapshot.characterStates}`,
             )
           } else if (match.currentState) {
             stateNote = text(
@@ -781,26 +780,4 @@ function formatSingleCharacter(entry: CharacterRosterEntry, scope: string, isEn:
   }
 
   return lines.join('\n')
-}
-
-function getChapterStateSnapshot(
-  db: ReturnType<typeof getProjectDb>,
-  chapterNumber: number,
-  charName: string,
-): string | null {
-  if (!db) return null
-  try {
-    const row = db.prepare(`
-      SELECT character_states, chapter_number
-      FROM summary_snapshots
-      WHERE chapter_number <= ? AND character_states IS NOT NULL AND character_states != ''
-      ORDER BY chapter_number DESC, id DESC
-      LIMIT 1
-    `).get(chapterNumber) as { character_states: string; chapter_number: number } | undefined
-
-    if (!row?.character_states?.includes(charName)) return null
-    return `第 ${row.chapter_number} 章快照片段：\n${row.character_states}`
-  } catch {
-    return null
-  }
 }

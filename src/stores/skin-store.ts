@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import { ipc } from '../services/ipc-client'
+
 import type {
   SkinAsset,
   SkinCommand,
@@ -9,6 +9,8 @@ import type {
   SkinReadCustomAssetResponse,
   SkinState,
 } from '../shared/skin-types'
+import { skinExecute, skinGetState, skinReadCustomAsset } from '../services/clients/skin-client'
+
 
 const CLASSIC_SKIN_STATE: SkinState = {
   activeSkin: 'classic',
@@ -56,9 +58,9 @@ function invokeRendererSkin(
   channel: 'skin:get-state' | 'skin:execute' | 'skin:read-custom-asset',
   command?: SkinCommand,
 ): Promise<unknown> {
-  if (channel === 'skin:execute') return ipc.invoke('skin:execute', command as SkinCommand)
-  if (channel === 'skin:get-state') return ipc.invoke('skin:get-state')
-  return ipc.invoke('skin:read-custom-asset')
+  if (channel === 'skin:execute') return skinExecute(command as SkinCommand)
+  if (channel === 'skin:get-state') return skinGetState()
+  return skinReadCustomAsset()
 }
 
 const rendererSkinTransport: SkinTransport = { invoke: invokeRendererSkin }

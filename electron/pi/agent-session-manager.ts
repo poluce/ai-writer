@@ -19,7 +19,7 @@ import type { ModelProfile } from '../../src/shared/ipc-channels'
 import { writingLanguageText, type WritingLanguage } from '../../src/shared/writing-language'
 import { formatReviewFocus, normalizeReviewDimensions, type ReviewDimensionKey } from '../../src/shared/review-dimensions'
 import { logFailure, logInfo } from '../../src/shared/fail-log'
-import { getProjectDb } from '../database'
+import { isProjectDatabaseOpen } from '../database-lifecycle'
 import { ReviewRepository } from '../repositories/review-repository'
 
 /** 会话的运行时身份：换模型、凭据、端点或思考等级都算换运行时，会话要重建。 */
@@ -306,7 +306,7 @@ export class AgentSessionManager {
         // 执行提示词生成并获取结果
         const verifyReview = params.target === 'review'
           && typeof params.chapter_number === 'number'
-          && Boolean(getProjectDb())
+          && isProjectDatabaseOpen()
         const reviewIdBefore = verifyReview ? latestReviewId(params.chapter_number!) : 0
 
         await session.prompt(input)

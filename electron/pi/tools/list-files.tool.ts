@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
-import { getCurrentProjectPath } from '../../database'
+import { capturePiProjectContext } from '../project-context'
 import { assertProjectFilePath } from '../../utils/project-context'
 import {
   writingLanguageText,
@@ -108,7 +108,7 @@ export function createListFilesTool(
       : '列举项目内的文件与目录（只读），可传通配符如 "*.md"、"src/**/*.ts"。需要了解项目里有哪些文件时使用本工具，不要用 bash ls/find 猜测。故事事实不是文件：项目状态、设定、蓝图、草稿、人物与审稿报告请使用对应领域工具。',
     parameters: Schema,
     execute: async (_id, params) => {
-      const projectPath = getCurrentProjectPath()
+      const projectPath = capturePiProjectContext()?.rootPath
       if (!projectPath) {
         throw new Error(text('未打开小说项目', 'No novel project is currently open'))
       }

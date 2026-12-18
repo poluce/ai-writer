@@ -1,5 +1,5 @@
-import type { EventPayloadMap } from '../../shared/event-bus'
+import type { RefreshResourcePayload } from '../../application/ui/events'
 
-export function shouldRefreshBlueprints(resources: EventPayloadMap['REFRESH_RESOURCE']['resources']): boolean {
+export function shouldRefreshBlueprints(resources: RefreshResourcePayload['resources']): boolean {
   return resources.includes('all') || resources.includes('blueprints')
 }

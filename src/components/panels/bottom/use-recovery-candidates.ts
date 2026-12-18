@@ -7,9 +7,11 @@ import {
   sameProjectSessionContext,
 } from '../../../shared/project-session-context'
 import type { Locale } from '../../../i18n/types'
-import { ipc } from '../../../services/ipc-client'
+
 import { useEditorStore } from '../../../stores/editor-store'
 import { useProjectStore } from '../../../stores/project-store'
+import { dbRecoveryCandidateListWithSession, dbRecoveryCandidateResolveWithSession, dbRecoveryCandidateUpdateWithSession } from '../../../services/clients/recovery-client'
+
 
 export interface RecoveryCandidatesState {
   candidates: RecoveryCandidate[]
@@ -36,11 +38,7 @@ export function useRecoveryCandidates(
       return () => window.clearTimeout(clearTimer)
     }
     let active = true
-    void ipc.invokeWithProjectSession(
-      projectSession,
-      'db:recovery-candidate-list',
-      currentProject.path,
-    ).then(loaded => {
+    void dbRecoveryCandidateListWithSession(projectSession, currentProject.path).then(loaded => {
       if (!active) return
       const latestProject = useProjectStore.getState().currentProject
       if (!sameProjectSessionContext(projectSession, projectSessionContextFromProject(latestProject))) return
@@ -63,13 +61,7 @@ export function useRecoveryCandidates(
       || !sameProjectSessionContext(projectSession, projectSessionContextFromProject(currentProject))
       || !candidate.sourceCurrent
     ) return
-    const result = await ipc.invokeWithProjectSession(
-      projectSession!,
-      'db:recovery-candidate-update',
-      candidate.candidateId,
-      candidate.visibleText,
-      project.path,
-    )
+    const result = await dbRecoveryCandidateUpdateWithSession(projectSession!, candidate.candidateId, candidate.visibleText, project.path)
     if (!result.success || !result.candidate) {
       setError(result.error || (locale === 'en-US' ? 'Recovery candidate action failed' : '恢复候选操作失败'))
       return
@@ -99,13 +91,7 @@ export function useRecoveryCandidates(
       || !sameProjectPathKey(project.path, currentProject?.path)
       || !sameProjectSessionContext(projectSession, projectSessionContextFromProject(currentProject))
     ) return
-    const result = await ipc.invokeWithProjectSession(
-      projectSession!,
-      'db:recovery-candidate-resolve',
-      candidate.candidateId,
-      'discarded',
-      project.path,
-    )
+    const result = await dbRecoveryCandidateResolveWithSession(projectSession!, candidate.candidateId, 'discarded', project.path)
     if (!result.success) {
       setError(result.error || (locale === 'en-US' ? 'Recovery candidate action failed' : '恢复候选操作失败'))
       return

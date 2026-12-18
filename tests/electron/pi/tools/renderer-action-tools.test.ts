@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createOpenEditorTool } from '../../../../electron/pi/tools/open-editor.tool.ts'
 import type { RendererAction } from '../../../../electron/pi/renderer-action'
 
-vi.mock('../../../../electron/database', () => ({
-  getCurrentProjectPath: vi.fn(),
+vi.mock('../../../../electron/pi/project-context', () => ({
+  capturePiProjectContext: vi.fn(),
 }))
 vi.mock('../../../../electron/repositories/draft-repository', () => ({
   DraftRepository: {
@@ -19,18 +19,18 @@ vi.mock('../../../../electron/security/windows-safe-file-system', () => ({
   windowsSafeFileSystem: { readText: vi.fn() },
 }))
 
-import { getCurrentProjectPath } from '../../../../electron/database'
+import { capturePiProjectContext } from '../../../../electron/pi/project-context'
 import { DraftRepository } from '../../../../electron/repositories/draft-repository'
 import { assertProjectFilePath } from '../../../../electron/utils/project-context'
 import { windowsSafeFileSystem } from '../../../../electron/security/windows-safe-file-system'
 
-const projectPathMock = getCurrentProjectPath as ReturnType<typeof vi.fn>
+const projectContextMock = capturePiProjectContext as ReturnType<typeof vi.fn>
 const getLatestByChapterMock = DraftRepository.getLatestByChapter as ReturnType<typeof vi.fn>
 const assertPathMock = assertProjectFilePath as ReturnType<typeof vi.fn>
 const readTextMock = windowsSafeFileSystem.readText as ReturnType<typeof vi.fn>
 
 beforeEach(() => {
-  projectPathMock.mockReset()
+  projectContextMock.mockReset()
   getLatestByChapterMock.mockReset()
   assertPathMock.mockReset()
   readTextMock.mockReset()
@@ -48,7 +48,7 @@ describe('open_editor', () => {
   })
 
   it('reads a project file only for the file target', async () => {
-    projectPathMock.mockReturnValue('/proj')
+    projectContextMock.mockReturnValue({ projectId: 'test-project', rootPath: '/proj' })
     assertPathMock.mockReturnValue(undefined)
     readTextMock.mockResolvedValue('文件内容')
 
@@ -100,4 +100,3 @@ describe('open_editor', () => {
     await expect(tool.execute('c1', { target: 'draft' })).rejects.toThrow('chapter_number')
   })
 })
-

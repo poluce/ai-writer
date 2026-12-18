@@ -3,7 +3,7 @@ import { Type } from 'typebox'
 
 import { StringEnum } from './string-enum'
 import { knowledgeBaseLoader } from '../../services/knowledge-base-loader'
-import { getCurrentProjectPath } from '../../database'
+import { capturePiProjectContext } from '../project-context'
 import { getEmbeddingConfig } from '../../services/embedding-config'
 import {
   writingLanguageText,
@@ -92,7 +92,7 @@ function textOutput(body: string, details: unknown): ToolOutput {
 }
 
 function requireProjectPath(text: LanguageText): string {
-  const projectPath = getCurrentProjectPath()
+  const projectPath = capturePiProjectContext()?.rootPath
   if (!projectPath) {
     throw new Error(text('未打开小说项目', 'No novel project is open'))
   }

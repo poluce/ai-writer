@@ -463,4 +463,32 @@ export class SummaryRepository {
     ).get() as { characterStates: string; chapterNumber: number } | undefined
     return row ?? null
   }
+
+  /**
+   * 读取指定章节及之前最近一条包含该角色名的角色状态快照。
+   * 供 Pi 人物工具回溯章节历史状态；无可用快照或快照未提及该角色时返回 null。
+   */
+  static readCharacterStateSnapshotAt(
+    chapterNumber: number,
+    characterName: string,
+  ): { chapterNumber: number; characterStates: string } | null {
+    const db = getProjectDb()
+    if (!db) return null
+    try {
+      const row = db.prepare(`
+        SELECT character_states AS characterStates, chapter_number AS chapterNumber
+        FROM summary_snapshots
+        WHERE chapter_number <= ? AND character_states IS NOT NULL AND character_states != ''
+        ORDER BY chapter_number DESC, id DESC
+        LIMIT 1
+      `).get(chapterNumber) as { characterStates: string; chapterNumber: number } | undefined
+      if (!row?.characterStates?.includes(characterName)) return null
+      return {
+        chapterNumber: row.chapterNumber,
+        characterStates: row.characterStates,
+      }
+    } catch {
+      return null
+    }
+  }
 }

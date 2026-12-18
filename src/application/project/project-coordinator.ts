@@ -19,7 +19,7 @@ import { readActiveProject } from '../../services/active-project'
 import { useCharacterStore } from '../../stores/character-store'
 import { useDraftStore } from '../../stores/draft-store'
 import { useEditorStore } from '../../stores/editor-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../ui/i18n'
 import { useAgentStore } from '../../stores/agent-store'
 import { skillRegistry } from '../../services/agent/skill-registry'
 import {
@@ -44,7 +44,7 @@ let disposers: Array<() => void> = []
 function runProjectEventTask(label: () => string, task: () => Promise<void>): void {
   void task().catch((error) => {
     const message = error instanceof Error ? error.message : String(error)
-    const locale = useLocaleStore.getState().locale
+    const locale = getI18nState().locale
     const localizedLabel = label()
     console.error(`[ProjectService] ${localizedLabel}:`, error)
     globalEventBus.emit('SYSTEM_NOTICE', {
@@ -71,7 +71,7 @@ function isProjectSessionCurrent(projectSession: ProjectSessionContext): boolean
  * 应在 App 挂载时调用一次
  */
 export function initProjectService(): void {
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   // 防止重复初始化
   if (disposers.length > 0) return
   disposers.push(registerApplicationPorts())
@@ -215,7 +215,7 @@ async function reloadSkills(): Promise<void> {
 export async function onProjectOpened(
   projectSession: ProjectSessionContext,
 ): Promise<{ warnings: string[] }> {
-  const text = useLocaleStore.getState().text
+  const text = getI18nState().text
   if (!isProjectSessionCurrent(projectSession)) return { warnings: [] }
 
   // 技能目录按项目变（`<项目>/.vela/skills` 只在这个项目下有），开项目必须重扫：

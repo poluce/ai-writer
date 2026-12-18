@@ -6,7 +6,7 @@
  * 同一份报告出现多个 Tab 或丢失草稿关联。
  */
 import { useEditorStore } from '../../stores/editor-store'
-import { useLocaleStore } from '../../stores/locale-store'
+import { getI18nState } from '../ui/i18n'
 
 /** 打开审查报告 Tab 所需的最小报告信息（全文内容由调用方先取好）。 */
 export interface ReviewReportTabSource {
@@ -35,7 +35,7 @@ export function openReviewReportTab({
   chapterDir,
   projectKey,
 }: OpenReviewReportTabParams): void {
-  const uiText = useLocaleStore.getState().text
+  const uiText = getI18nState().text
   useEditorStore.getState().openFile({
     id: `review-${draftFilePath}-${review.reviewIndex}`,
     name: uiText(`审查报告：第${chapterNumber}章`, `Review report: Chapter ${chapterNumber}`),
