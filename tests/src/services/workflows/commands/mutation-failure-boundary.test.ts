@@ -9,7 +9,7 @@ import {
   buildFinalizePostProcessSteps,
   FinalizeChapterCommand,
   type FinalizePostProcessGeneration,
-} from '../../../../../src/services/workflows/commands/finalize-chapter.command.ts'
+} from '../../../../../src/application/workflows/commands/finalize-chapter.command.ts'
 import { runPostProcessPipeline } from '../../../../../src/services/workflows/workflow-utils'
 import { createBoundedCompletionError } from '../../../../../src/services/workflows/bounded-completion'
 import type { CharacterRosterEntry } from '../../../../../src/shared/character-roster'

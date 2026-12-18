@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clearProjectData } from '../../../src/services/project-clear-service'
+import { clearProjectData } from '../../../src/application/project/project-clear-service'
 import { ipc } from '../../../src/services/ipc-client'
 import { useDraftStore } from '../../../src/stores/draft-store'
 import { useEditorStore } from '../../../src/stores/editor-store'

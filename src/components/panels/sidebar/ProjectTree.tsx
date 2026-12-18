@@ -28,7 +28,7 @@ import {
   confirmCurrentProjectSession,
   openArchFile,
 } from './sidebar-file-openers'
-import { openBuiltinEditor } from '../../../services/editor-file-openers'
+import { openBuiltinEditor } from '../../../application/editor/editor-file-openers'
 import { renderIcon } from './sidebar-icons'
 import { showSidebarMenu } from './sidebar-menu'
 import { createProjectArchTabId } from '../../editor/arch-file-refresh-policy'

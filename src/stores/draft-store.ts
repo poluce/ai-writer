@@ -16,7 +16,7 @@ import {
   readActiveProject,
   readActiveProjectSession,
 } from '../services/active-project'
-import { freezeOpenDraftTab, settleFrozenDraftMerge } from '../services/editor-tab-snapshot'
+import { freezeOpenDraftTab, settleFrozenDraftMerge } from './editor-tab-snapshot'
 import { requireIpcSuccess } from '../services/ipc-result'
 import { countDraftUnits } from '../shared/draft-units'
 

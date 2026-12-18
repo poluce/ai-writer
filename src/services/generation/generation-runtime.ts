@@ -5,10 +5,7 @@ import type {
 } from '../../shared/ipc-channels'
 import type { CreativeStrategy, GenerationReasoningStage } from '../../shared/reasoning-types'
 import type { SubmitToolName } from '../../shared/submit-contract'
-import { projectSessionContextFromProject } from '../../shared/project-session-context'
-import { useLLMStore } from '../../stores/llm-store'
-import { useProjectStore } from '../../stores/project-store'
-import { logFailure } from '../../shared/fail-log'
+import { getGenerationRuntimeEnvironment } from '../ports/generation-runtime-environment-port'
 import {
   createGenerationHarness,
   type GenerationMessage,
@@ -34,6 +31,7 @@ export interface GenerationCompletionRequest {
 export interface GenerationRuntimeEnvironment {
   snapshotDefaultModelId(taskKey?: CreationTaskKey): string | null
   snapshotCreativeStrategy?(): CreativeStrategy
+  snapshotProjectSession?(): ProjectSessionContext | null | undefined
   snapshotModel?(modelId: string): ModelProfile | null
   complete(request: GenerationCompletionRequest): Promise<ProviderCompletion>
 }
@@ -85,113 +83,13 @@ function publicModelRevision(model: ModelProfile): string {
   ].join('\u0000')
 }
 
-function createDefaultEnvironment(): GenerationRuntimeEnvironment {
-  return {
-    snapshotDefaultModelId: (taskKey?: CreationTaskKey) => {
-      const store = useLLMStore.getState()
-      if (taskKey) {
-        const candidate = store.resolveTaskModelId(taskKey)
-        if (candidate) return candidate
-      }
-      return store.defaultModelId
-        ?? store.models.find(m => m.purposes?.includes('generation'))?.id
-        ?? null
-    },
-    snapshotCreativeStrategy: () => (
-      useProjectStore.getState().currentProject?.novelConfig.creativeStrategy ?? 'auto'
-    ),
-    snapshotModel: (modelId) => (
-      useLLMStore.getState().models.find(model => model.id === modelId) ?? null
-    ),
-    complete(request) {
-      const llmStore = useLLMStore.getState()
-      return new Promise<ProviderCompletion>((resolve, reject) => {
-        let requestId: string | null = null
-        let settled = false
-        const cleanup = () => request.signal.removeEventListener('abort', cancel)
-        const succeed = (completion: ProviderCompletion) => {
-          if (settled) return
-          settled = true
-          cleanup()
-          resolve(completion)
-        }
-        const fail = (error?: unknown) => {
-          if (settled) return
-          settled = true
-          cleanup()
-          logFailure('Generation', 'stream failed', error, {
-            purpose: request.purpose,
-            modelId: request.modelId,
-          })
-          reject(new Error('模型请求失败'))
-        }
-        const cancel = () => {
-          if (requestId) {
-            llmStore.cancelGeneration(requestId).catch((cancelError) => {
-              logFailure('Generation', 'cancel stream failed', cancelError, {
-                purpose: request.purpose,
-                requestId,
-              })
-            })
-          }
-          fail(request.signal.reason ?? new Error('aborted'))
-        }
-        request.signal.addEventListener('abort', cancel, { once: true })
-        if (request.signal.aborted) {
-          cancel()
-          return
-        }
-
-        const effectiveTaskKey = resolveEffectiveTaskKey(request)
-
-        llmStore.generateStream(
-          [...request.messages],
-          {
-            onDone: (content, usage, finishReason, artifact) => succeed({ content, usage, finishReason, artifact }),
-            onError: fail,
-          },
-          request.modelId,
-          {
-            projectSession: request.projectSession,
-            purpose: request.purpose,
-            creativeStrategy: request.creativeStrategy,
-            reasoningStage: request.reasoningStage,
-            taskKey: effectiveTaskKey,
-            maxTokens: request.plan.maxOutputTokens,
-            responseFormat: request.plan.responseFormat,
-            ...(request.submitTool ? { submitTool: request.submitTool } : {}),
-          },
-        ).then(id => {
-          requestId = id
-          if (request.signal.aborted) cancel()
-        }).catch(fail)
-      })
-    },
-  }
-}
-
-function resolveEffectiveTaskKey(request: GenerationCompletionRequest): CreationTaskKey {
-  if (request.taskKey) return request.taskKey
-  if (request.reasoningStage === 'drafting') return 'drafting'
-  if (request.reasoningStage === 'review') return 'review'
-  if (request.reasoningStage === 'general') return 'assistant'
-  if (
-    request.purpose.includes('field')
-    || request.purpose.includes('core-seed')
-    || request.purpose.includes('world-building')
-  ) {
-    return 'outline'
-  }
-  return 'planning'
-}
-
 /** 一次生成运行：按当前模型 id 现查档案，不再签发执行租约。 */
 export async function createGenerationRuntime(
   options: CreateGenerationRuntimeOptions,
-  environment: GenerationRuntimeEnvironment = createDefaultEnvironment(),
+  environment: GenerationRuntimeEnvironment = getGenerationRuntimeEnvironment(),
 ): Promise<GenerationRuntime> {
   const sessionCandidate = options.projectSession
-    ?? projectSessionContextFromProject(useProjectStore.getState().currentProject)
+    ?? environment.snapshotProjectSession?.()
   const projectSession = sessionCandidate
     ? Object.freeze({ ...sessionCandidate })
     : undefined

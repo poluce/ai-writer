@@ -14,7 +14,7 @@ import {
   DialogDescription,
 } from '../ui/Dialog'
 import { useLocaleStore } from '../../stores/locale-store'
-import type { DraftMeta } from '../../services/workflows/chapter-workflow'
+import type { DraftMeta } from '../../application/workflows/chapter-workflow'
 import type { ReviewDimensionKey } from '../../shared/review-dimensions'
 
 export interface ReviewDimension {

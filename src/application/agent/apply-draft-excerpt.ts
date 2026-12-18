@@ -5,10 +5,10 @@ import {
   type ExcerptReplacementItem,
 } from '../../shared/draft-excerpt'
 import { projectSessionContextFromProject } from '../../shared/project-session-context'
-import { ipc } from '../ipc-client'
-import { requireIpcSuccess } from '../ipc-result'
+import { ipc } from '../../services/ipc-client'
+import { requireIpcSuccess } from '../../services/ipc-result'
 import { useEditorStore } from '../../stores/editor-store'
-import { readActiveProject } from '../active-project'
+import { readActiveProject } from '../../services/active-project'
 import { useLocaleStore } from '../../stores/locale-store'
 
 export interface ReplaceDraftExcerptRequest {

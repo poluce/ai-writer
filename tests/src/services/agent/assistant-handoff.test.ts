@@ -12,7 +12,7 @@ import {
   handoffToArchitect,
   handoffToBlueprint,
   openChapterWritingWorkspace,
-} from '../../../../src/services/agent/assistant-handoff'
+} from '../../../../src/application/agent/assistant-handoff'
 
 const PROJECT_PATH = 'C:\\novels\\handoff-test'
 const PROJECT_SESSION = Object.freeze({

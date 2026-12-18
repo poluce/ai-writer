@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { EN_US_BUILTIN_PROMPTS } from '../../../../../src/services/prompt-language'
 import { BUILTIN_PROMPTS } from '../../../../../src/services/prompt-templates'
-import { buildFinalizedContinuityFacts } from '../../../../../src/services/workflows/commands/finalize-chapter.command.ts'
+import { buildFinalizedContinuityFacts } from '../../../../../src/application/workflows/commands/finalize-chapter.command.ts'
 
 describe('buildFinalizedContinuityFacts', () => {
   it('classifies an explicit character death as character state', () => {

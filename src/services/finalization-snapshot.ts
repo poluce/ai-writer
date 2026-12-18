@@ -2,7 +2,7 @@ import type { ProjectSessionContext } from '../shared/ipc-channels'
 import {
   sameProjectPathKey,
   sameProjectSessionContext} from '../shared/project-session-context'
-import type { EditorTab } from '../stores/editor-store'
+import type { EditorTab } from '../shared/contracts/editor-tab'
 
 export type FinalizationPublicationStatus = 'pending' | 'published'
 

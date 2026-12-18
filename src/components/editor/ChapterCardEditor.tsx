@@ -15,7 +15,7 @@ import {
 import { useProjectStore } from '../../stores/project-store'
 import { useCharacterStore } from '../../stores/character-store'
 import { ipc } from '../../services/ipc-client'
-import { clearProjectData } from '../../services/project-clear-service'
+import { clearProjectData } from '../../application/project/project-clear-service'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import {
   projectSessionContextFromProject,
@@ -31,7 +31,7 @@ import {
 import {
   handoffToBlueprint,
   openChapterWritingWorkspace,
-} from '../../services/agent/assistant-handoff'
+} from '../../application/agent/assistant-handoff'
 import { Button } from '../ui/Button'
 import { MenuItem } from '../ui/MenuItem'
 import { toast } from '../ui/Toast'

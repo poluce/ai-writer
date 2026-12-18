@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { workflowResourceClaimsConflict } from '../../../../src/shared/workflow-resource-claims'
 import { useProjectStore } from '../../../../src/stores/project-store'
 import { useWorkflowStore } from '../../../../src/stores/workflow-store'
-import { migrateLegacyCharacterRoster } from '../../../../src/services/character-roster-migration'
+import { migrateLegacyCharacterRoster } from '../../../../src/application/editor/character-roster-migration'
 import {
   createFinalizeWorkflow,
   createRepairFinalizeWorkflow,
-} from '../../../../src/services/workflows/chapter-workflow'
+} from '../../../../src/application/workflows/chapter-workflow'
 
-vi.mock('../../../../src/services/workflows/commands/legacy-character-roster-repair.command.ts', () => ({
+vi.mock('../../../../src/application/workflows/commands/legacy-character-roster-repair.command.ts', () => ({
   RepairLegacyCharacterRosterCommand: class {
     async execute(): Promise<void> {}
   },

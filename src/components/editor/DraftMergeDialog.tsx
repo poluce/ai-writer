@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from '../ui/Dialog'
 import { useLocaleStore } from '../../stores/locale-store'
-import type { DraftMeta } from '../../services/workflows/chapter-workflow'
+import type { DraftMeta } from '../../application/workflows/chapter-workflow'
 
 export interface DraftMergeData {
   originalContent: string

@@ -1,6 +1,6 @@
-import type { PlanningMaterial } from '../../knowledge-service'
-import { ipc } from '../../ipc-client'
-import { characterRosterEntriesFromCards } from '../../character-roster-client'
+import type { PlanningMaterial } from '../../../services/knowledge-service'
+import { ipc } from '../../../services/ipc-client'
+import { characterRosterEntriesFromCards } from '../../../services/character-roster-client'
 import {
   CHARACTER_ROSTER_SCHEMA_VERSION,
   type CharacterRosterCommitRequest,
@@ -10,20 +10,20 @@ import { CHARACTER_ROLES, CHARACTER_ROLE_LABELS } from '../../../shared/characte
 import { StructuredContractDiagnostic } from '../../../shared/structured-contract-diagnostic'
 import { projectSessionContextFromProject, sameProjectSessionContext } from '../../../shared/project-session-context'
 import { useProjectStore } from '../../../stores/project-store'
-import { promptLanguageText } from '../../prompt-language'
+import { promptLanguageText } from '../../../services/prompt-language'
 import {
   normalizeCharacterRelationshipEdges,
   parseCharacterCardsFromModelOrSource,
-} from '../character-card-normalizer'
-import { createStructuredBatchExecutor, type StructuredBatchContract } from '../structured-batch-executor'
-import { requireWorkflowProjectSession, workflowUiText, workflowWritingLanguage } from '../workflow-project-session'
+} from '../../../services/workflows/character-card-normalizer'
+import { createStructuredBatchExecutor, type StructuredBatchContract } from '../../../services/workflows/structured-batch-executor'
+import { requireWorkflowProjectSession, workflowUiText, workflowWritingLanguage } from '../../../services/workflows/workflow-project-session'
 import {
   BaseWorkflowCommand,
   type CommandExecuteParams,
   type WorkflowGenerationRuntimeDependencies,
-} from './base-command'
+} from '../../../services/workflows/commands/base-command'
 import { internalPrompt } from '../../../prompts/internal/load'
-import { parseModelJson } from '../workflow-utils'
+import { parseModelJson } from '../../../services/workflows/workflow-utils'
 
 const MATERIAL_CHUNK_CHARACTERS = 12_000
 const MATERIAL_EXTRACTION_BATCH_SIZE = 2

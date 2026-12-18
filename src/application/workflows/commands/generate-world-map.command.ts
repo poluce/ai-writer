@@ -1,4 +1,4 @@
-import { BaseWorkflowCommand, type CommandExecuteParams, type WorkflowGenerationRuntimeDependencies } from './base-command'
+import { BaseWorkflowCommand, type CommandExecuteParams, type WorkflowGenerationRuntimeDependencies } from '../../../services/workflows/commands/base-command'
 import { useProjectStore } from '../../../stores/project-store'
 import {
   projectSessionContextFromProject,
@@ -8,9 +8,9 @@ import {
   requireWorkflowProjectSession,
   workflowUiText,
   workflowWritingLanguage,
-} from '../workflow-project-session'
+} from '../../../services/workflows/workflow-project-session'
 import { localizeNovelConfigFacts } from '../../../shared/novel-config-localization'
-import { promptLanguageText } from '../../prompt-language'
+import { promptLanguageText } from '../../../services/prompt-language'
 import { isGoldenFingerEnabled } from '../../../shared/novel-config-generation'
 import {
   normalizeWorldMapArtifact,
@@ -18,8 +18,8 @@ import {
 } from '../../../shared/world-map'
 import type { NovelConfig } from '../../../shared/ipc-channels'
 import type { WritingLanguage } from '../../../shared/writing-language'
-import { GenerationAttemptError } from '../../generation/generation-harness'
-import { BoundedCompletionFailure } from '../bounded-completion'
+import { GenerationAttemptError } from '../../../services/generation/generation-harness'
+import { BoundedCompletionFailure } from '../../../services/workflows/bounded-completion'
 
 /**
  * 世界地图生成命令。

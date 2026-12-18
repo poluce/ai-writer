@@ -19,7 +19,7 @@ import { CharacterCardImportButton } from '../characters/CharacterCardImportButt
 import CodeMirrorEditor from './CodeMirrorEditor'
 import { useProjectStore } from '../../stores/project-store'
 import { useLocaleStore } from '../../stores/locale-store'
-import { handoffToArchitect } from '../../services/agent/assistant-handoff'
+import { handoffToArchitect } from '../../application/agent/assistant-handoff'
 import { globalEventBus } from '../../shared/event-bus'
 import {
   ARCH_REFRESH_BLOCKED_MESSAGE,
@@ -36,7 +36,7 @@ import {
   canExplicitlyRepairCharacterRoster,
   getCharacterRosterRepairPresentation} from './character-roster-repair-state'
 import { useCharacterRosterRepair } from './use-character-roster-repair'
-import { openBuiltinEditor } from '../../services/editor-file-openers'
+import { openBuiltinEditor } from '../../application/editor/editor-file-openers'
 import {
   captureProjectSession,
   isProjectSessionCurrent,

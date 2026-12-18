@@ -8,7 +8,7 @@
  * 2. PostProcessPipeline — 后处理流水线（注册 → 执行 → 持久化 → 修复）
  */
 
-import type { StepCallbacks, WorkflowContext } from '../../stores/workflow-store'
+import type { StepCallbacks, WorkflowContext } from './workflow-contracts'
 import type { AllInvokeChannels, InvokeChannel, ProjectSessionContext } from '../../shared/ipc-channels'
 import { ipc } from '../ipc-client'
 import { localize } from '../../i18n/core'

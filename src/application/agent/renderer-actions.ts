@@ -4,7 +4,7 @@ import type { DraftMeta } from '../../shared/contracts/draft'
 import { globalEventBus } from '../../shared/event-bus'
 import { logFailure } from '../../shared/fail-log'
 import { projectSessionContextFromProject } from '../../shared/project-session-context'
-import { openBuiltinEditor } from '../editor-file-openers'
+import { openBuiltinEditor } from '../editor/editor-file-openers'
 import { useEditorStore } from '../../stores/editor-store'
 import { useLocaleStore } from '../../stores/locale-store'
 import { openReviewReportTab } from '../editor/open-review-report'
@@ -23,7 +23,7 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
         if (!project) return
         const projectSession = projectSessionContextFromProject(project)
         if (!projectSession) return
-        const { ipc } = await import('../ipc-client')
+        const { ipc } = await import('../../services/ipc-client')
         const draftMeta: DraftMeta | null = action.draftId
           ? await ipc.invokeWithProjectSession(projectSession, 'db:draft-get-meta', action.draftId, project.path)
           : await ipc.invokeWithProjectSession(projectSession, 'db:draft-get-latest', action.chapterNumber, project.path)
@@ -221,7 +221,7 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
         content,
         contentRevision: candidate.contentRevision ?? 0,
       }
-      const { ipc } = await import('../ipc-client')
+      const { ipc } = await import('../../services/ipc-client')
       const result = await ipc.invokeWithProjectSession(
         projectSession,
         'db:draft-update-content',

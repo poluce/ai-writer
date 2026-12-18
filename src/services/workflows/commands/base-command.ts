@@ -1,4 +1,4 @@
-import type { WorkflowContext, StepCallbacks } from '../../../stores/workflow-store'
+import type { WorkflowContext, StepCallbacks } from '../workflow-contracts'
 import { globalEventBus, EventPayloadMap } from '../../../shared/event-bus'
 import type { LLMFinishReason, ProjectSessionContext } from '../../../shared/ipc-channels'
 import type { BasePromptBuilder } from '../../prompts/prompt-builder'

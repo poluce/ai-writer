@@ -22,7 +22,7 @@ import type { CharacterRosterCommitRequest } from '../../../../../src/shared/cha
 import type { StepCallbacks, WorkflowContext } from '../../../../../src/stores/workflow-store'
 import { useLLMStore } from '../../../../../src/stores/llm-store'
 import { useProjectStore } from '../../../../../src/stores/project-store'
-import { RunFinalizePostProcessCommand } from '../../../../../src/services/workflows/commands/finalize-chapter.command.ts'
+import { RunFinalizePostProcessCommand } from '../../../../../src/application/workflows/commands/finalize-chapter.command.ts'
 import { workflowRuntimeDependencies } from './workflow-generation-runtime.fixture.ts'
 
 let projectPath = ''

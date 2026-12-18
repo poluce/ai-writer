@@ -35,7 +35,7 @@ import {
   projectSessionContextFromProject,
   sameProjectSessionContext,
 } from './shared/project-session-context'
-import { openChapterWritingWorkspace } from './services/agent/assistant-handoff'
+import { openChapterWritingWorkspace } from './application/agent/assistant-handoff'
 import { getAutoNextChapterPrefill, type NextChapterBlueprint } from './services/auto-next-chapter'
 import type { SkinId } from './shared/skin-types'
 
@@ -131,7 +131,7 @@ export default function App() {
       if (savedZoom) ipc.setZoomLevel(parseFloat(savedZoom))
     }
     // 初始化 ProjectService — 注册全局事件监听（生命周期与 App 一致）
-    import('./services/project-service').then(({ initProjectService }) => {
+    import('./application/project/project-coordinator').then(({ initProjectService }) => {
       initProjectService()
     }).catch(e => console.warn('[ProjectService] 初始化失败:', e))
 
@@ -200,7 +200,7 @@ export default function App() {
 
     return () => {
       // App 卸载时销毁 ProjectService（开发环境 HMR 时会触发）
-      import('./services/project-service').then(({ disposeProjectService }) => {
+      import('./application/project/project-coordinator').then(({ disposeProjectService }) => {
         disposeProjectService()
       }).catch(() => {})
       unsubActionToast()

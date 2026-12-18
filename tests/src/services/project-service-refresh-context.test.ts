@@ -12,7 +12,7 @@ import {
   initProjectService,
   onProjectClosed,
   onProjectOpened,
-} from '../../../src/services/project-service'
+} from '../../../src/application/project/project-coordinator'
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),

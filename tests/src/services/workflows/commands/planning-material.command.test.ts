@@ -6,7 +6,7 @@ import type { StepCallbacks, WorkflowContext } from '../../../../../src/stores/w
 import {
   CommitPlanningMaterialCharactersCommand,
   ExtractPlanningMaterialCharactersCommand as RuntimeCommand,
-} from '../../../../../src/services/workflows/commands/planning-material.command.ts'
+} from '../../../../../src/application/workflows/commands/planning-material.command.ts'
 import { workflowRuntimeDependencies } from './workflow-generation-runtime.fixture.ts'
 
 class ExtractPlanningMaterialCharactersCommand extends RuntimeCommand {

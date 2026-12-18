@@ -4,14 +4,14 @@ import { createHash } from 'node:crypto'
 import type { StepCallbacks, WorkflowContext } from '../../../../src/stores/workflow-store'
 import { useLocaleStore } from '../../../../src/stores/locale-store'
 import { useProjectStore } from '../../../../src/stores/project-store'
-import { createFinalizeWorkflow, createRepairFinalizeWorkflow } from '../../../../src/services/workflows/chapter-workflow'
+import { createFinalizeWorkflow, createRepairFinalizeWorkflow } from '../../../../src/application/workflows/chapter-workflow'
 
 const postProcess = vi.hoisted(() => ({
   params: [] as Array<Record<string, unknown>>,
   execute: vi.fn(async (params: unknown) => { void params }),
 }))
 
-vi.mock('../../../../src/services/workflows/commands/finalize-chapter.command.ts', () => ({
+vi.mock('../../../../src/application/workflows/commands/finalize-chapter.command.ts', () => ({
   RunFinalizePostProcessCommand: class {
     constructor(params: Record<string, unknown>) {
       postProcess.params.push(params)

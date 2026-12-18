@@ -233,7 +233,7 @@ P1–P6 全部完成，并在运行中的真实应用里逐项截图验证；设
 - `src/shared/world-map.ts`：领域类型、工具参数归一化、持久化校验。
 - `src/components/editor/WorldMapEditor.tsx`：页面状态与校对。
 - `src/components/editor/world-map/`：布局算法与 SVG 地图。
-- `src/services/workflows/commands/generate-world-map.command.ts`：生成命令与工具调用。
+- `src/application/workflows/commands/generate-world-map.command.ts`：生成命令与工具调用。
 - `electron/pi/submit-tools.ts`：`submit_world_map` 工具 schema。
 - `electron/controllers/world-map-controller.ts`：项目文件读写。
 

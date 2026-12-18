@@ -5,7 +5,7 @@ import { useLLMStore } from '../../../../../src/stores/llm-store'
 import { setActiveProjectSessionContext } from '../../../../../src/shared/project-session-context'
 import type { StepCallbacks, WorkflowContext } from '../../../../../src/stores/workflow-store'
 import type { WorldMapArtifact } from '../../../../../src/shared/world-map'
-import { GenerateWorldMapCommand } from '../../../../../src/services/workflows/commands/generate-world-map.command.ts'
+import { GenerateWorldMapCommand } from '../../../../../src/application/workflows/commands/generate-world-map.command.ts'
 import { workflowRuntimeDependencies } from './workflow-generation-runtime.fixture.ts'
 
 const projectPath = 'C:\\novels\\world-map-command'

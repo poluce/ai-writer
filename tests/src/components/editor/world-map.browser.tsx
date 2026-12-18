@@ -13,7 +13,7 @@ import { sampleWorldMap } from './world-map-fixture'
 
 const generateExecute = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../../src/services/workflows/commands/generate-world-map.command.ts', () => ({
+vi.mock('../../../../src/application/workflows/commands/generate-world-map.command.ts', () => ({
   GenerateWorldMapCommand: class {
     execute(...args: never[]) { return generateExecute(...args) }
   },

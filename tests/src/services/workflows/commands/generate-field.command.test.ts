@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useProjectStore } from '../../../../../src/stores/project-store'
 import { useLLMStore } from '../../../../../src/stores/llm-store'
 import type { StepCallbacks, WorkflowContext } from '../../../../../src/stores/workflow-store'
-import { GenerateFieldCommand as RuntimeGenerateFieldCommand } from '../../../../../src/services/workflows/commands/generate-field.command.ts'
+import { GenerateFieldCommand as RuntimeGenerateFieldCommand } from '../../../../../src/application/workflows/commands/generate-field.command.ts'
 import { workflowRuntimeDependencies } from './workflow-generation-runtime.fixture.ts'
 
 class GenerateFieldCommand extends RuntimeGenerateFieldCommand {

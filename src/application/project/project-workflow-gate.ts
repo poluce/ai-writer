@@ -1,8 +1,10 @@
-import { confirm } from '../shared/dialog-port'
-import { sameProjectPathKey } from '../shared/project-session-context'
-import { useLocaleStore } from '../stores/locale-store'
-
-type ProjectLifecycleOperation = 'create' | 'open' | 'close'
+import { confirm } from '../../shared/dialog-port'
+import { sameProjectPathKey } from '../../shared/project-session-context'
+import { useLocaleStore } from '../../stores/locale-store'
+import type {
+  ProjectLifecycleOperation,
+  ProjectWorkflowGate,
+} from '../../services/ports/project-workflow-gate-port'
 
 /**
  * 开/关/建项目前的工作流门禁：确认后取消并等待该项目任务结束。
@@ -13,7 +15,7 @@ export async function confirmAndCancelProjectWorkflows(
   operation: ProjectLifecycleOperation,
   shouldContinue: () => boolean = () => true,
 ): Promise<boolean> {
-  const { useWorkflowStore } = await import('../stores/workflow-store')
+  const { useWorkflowStore } = await import('../../stores/workflow-store')
   const text = useLocaleStore.getState().text
   const activeCount = useWorkflowStore.getState().activeRuns.filter(run => (
     sameProjectPathKey(run.projectPath, projectPath)
@@ -43,6 +45,11 @@ export async function confirmAndCancelProjectWorkflows(
 }
 
 export async function cancelProjectWorkflowsAndWait(projectPath: string): Promise<void> {
-  const { useWorkflowStore } = await import('../stores/workflow-store')
+  const { useWorkflowStore } = await import('../../stores/workflow-store')
   await useWorkflowStore.getState().cancelProjectWorkflowsAndWait(projectPath)
+}
+
+export const projectWorkflowGate: ProjectWorkflowGate = {
+  confirmAndCancelProjectWorkflows,
+  cancelProjectWorkflowsAndWait,
 }

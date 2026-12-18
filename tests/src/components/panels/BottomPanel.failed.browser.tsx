@@ -7,7 +7,7 @@ import { useWorkflowStore, type WorkflowRun } from '../../../../src/stores/workf
 import { useLocaleStore } from '../../../../src/stores/locale-store'
 import { useProjectStore } from '../../../../src/stores/project-store'
 import { resetEditorSessionStores, useEditorStore } from '../../../../src/stores/editor-store'
-import { onWorkflowRunStarted } from '../../../../src/services/workflows/workflow-ui-bridge'
+import { onWorkflowRunStarted } from '../../../../src/application/workflows/workflow-ui-bridge'
 import StatusBar from '../../../../src/components/layout/StatusBar'
 import BottomPanel from '../../../../src/components/panels/BottomPanel'
 import type { PromptBudgetReport } from '../../../../src/services/generation/generation-harness'

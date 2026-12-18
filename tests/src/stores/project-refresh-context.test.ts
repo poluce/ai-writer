@@ -16,7 +16,7 @@ vi.mock('../../../src/services/ipc-client', () => ({
   },
 }))
 
-vi.mock('../../../src/services/project-service', () => ({
+vi.mock('../../../src/application/project/project-coordinator', () => ({
   onProjectOpening: vi.fn(),
   onProjectOpened: vi.fn(async () => undefined),
   onProjectClosed: vi.fn(),

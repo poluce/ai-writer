@@ -337,7 +337,7 @@ function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
     toast.info(text(`正在生成【${fieldName}】...`, `Generating "${fieldName}"...`))
     try {
       addLog('info', text(`正在生成【${fieldName}】...`, `Generating "${fieldName}"...`))
-      const { GenerateFieldCommand } = await import('../../services/workflows/commands/generate-field.command')
+      const { GenerateFieldCommand } = await import('../../application/workflows/commands/generate-field.command')
       const cmd = new GenerateFieldCommand(fieldKey)
       const writingLanguage = resolveWritingLanguage(currentProject?.novelConfig?.writingLanguage)
       const context: WorkflowContext = {

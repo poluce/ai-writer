@@ -21,7 +21,7 @@ import { useWorkflowStore, workflowResourceConflictMessage } from '../../stores/
 import {
   createPlanningMaterialCharacterExtractionWorkflow,
   createPlanningMaterialWorkflow,
-} from '../../services/workflows/planning-material-workflow'
+} from '../../application/workflows/planning-material-workflow'
 import { useLocaleStore } from '../../stores/locale-store'
 import { useLayoutStore } from '../../stores/layout-store'
 import { appErrorMessage } from '../../i18n/app-errors'

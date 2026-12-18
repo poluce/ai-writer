@@ -19,7 +19,7 @@ import {
   parseDraftMeta,
   type DraftMeta,
   type DraftStatus,
-  type FrozenDraftSourceIdentity} from '../../services/workflows/chapter-workflow'
+  type FrozenDraftSourceIdentity} from '../../application/workflows/chapter-workflow'
 import { getPendingRevisions, getReviewsForVersion, type RevisionEntry } from '../../services/draft-index'
 import { readDraftBody } from '../../stores/draft-store'
 import { ipc } from '../../services/ipc-client'
@@ -34,7 +34,7 @@ import { type DraftAnnotation } from '../../shared/draft-annotation'
 import { useDraftDiffProposals } from './use-draft-diff-proposals'
 import { PostProcessStatusPanel } from '../ui/PostProcessStatusPanel'
 import { getChapterFinalizeScope } from '../../services/workflows/workflow-utils'
-import { guardRepairPostProcess } from '../../services/workflow-guards'
+import { guardRepairPostProcess } from '../../application/workflows/workflow-guards'
 import {
   captureProjectSession,
   isProjectSessionCurrent,
@@ -427,7 +427,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
     if (!ok || !isProjectSessionCurrent(projectSession)) return
     try {
       const { useWorkflowStore } = await import('../../stores/workflow-store')
-      const { createFinalizeWorkflow } = await import('../../services/workflows/chapter-workflow')
+      const { createFinalizeWorkflow } = await import('../../application/workflows/chapter-workflow')
       if (!isProjectSessionCurrent(projectSession)) return
       const targetTab = useEditorStore.getState().tabs.find(
         tab => tab.id === tabId && tab.projectKey === projectKey,
@@ -510,7 +510,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
         return
       }
       const { useWorkflowStore } = await import('../../stores/workflow-store')
-      const { createRepairFinalizeWorkflow } = await import('../../services/workflows/chapter-workflow')
+      const { createRepairFinalizeWorkflow } = await import('../../application/workflows/chapter-workflow')
       if (!isProjectSessionCurrent(projectSession)) return
       useWorkflowStore.getState().startWorkflow(
         createRepairFinalizeWorkflow(meta.chapterNumber, projectSession.projectPath, projectSession, stepKey),

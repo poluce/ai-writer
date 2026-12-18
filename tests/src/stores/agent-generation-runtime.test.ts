@@ -4,6 +4,8 @@ import { useLLMStore } from '../../../src/stores/llm-store'
 import { useLocaleStore } from '../../../src/stores/locale-store'
 import { useProjectStore } from '../../../src/stores/project-store'
 import { selectIsGenerating, useAgentStore } from '../../../src/stores/agent-store'
+import { captureAgentEditorSnapshot } from '../../../src/application/agent/editor-snapshot'
+import { registerAgentEditorSnapshotProvider } from '../../../src/services/ports/agent-editor-snapshot-port'
 
 const ipcInvoke = vi.hoisted(() => vi.fn())
 
@@ -16,6 +18,8 @@ vi.mock('../../../src/services/ipc-client', () => ({
     invokeWithProjectSession: vi.fn(),
   },
 }))
+
+registerAgentEditorSnapshotProvider(captureAgentEditorSnapshot)
 
 describe('Agent IPC bridge', () => {
   beforeEach(() => {

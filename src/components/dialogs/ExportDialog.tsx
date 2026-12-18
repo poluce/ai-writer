@@ -4,7 +4,7 @@ import { useProjectStore } from '../../stores/project-store'
 import {
   exportNovel,
   type ExportFormat,
-  type ExportProjectSnapshot} from '../../services/export-service'
+  type ExportProjectSnapshot} from '../../application/export/export-service'
 import { ipc } from '../../services/ipc-client'
 import {
   Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription} from '../ui/Dialog'

@@ -8,7 +8,7 @@ import { ipc } from './ipc-client'
 import type { ProjectSessionContext } from '../shared/ipc-channels'
 import type { LLMFinishReason } from '../shared/ipc-channels'
 import { sameProjectPathKey } from '../shared/project-session-context'
-import type { WorkflowRun } from '../stores/workflow-store'
+import type { WorkflowRun } from './workflows/workflow-contracts'
 import type { SafeDiagnosticWorkflow } from './safe-call-diagnostic'
 
 /** LLM 调用统计 */

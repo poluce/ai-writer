@@ -24,7 +24,11 @@ const TEST_GENERATION_MODEL = {
   },
 } as ReturnType<typeof useLLMStore.getState>['models'][number]
 import { useProjectStore } from '../../../../../src/stores/project-store'
-import { FinalizeChapterCommand } from '../../../../../src/services/workflows/commands/finalize-chapter.command.ts'
+import { FinalizeChapterCommand } from '../../../../../src/application/workflows/commands/finalize-chapter.command.ts'
+import { createRendererGenerationRuntimeEnvironment } from '../../../../../src/application/generation/renderer-environment'
+import { registerGenerationRuntimeEnvironmentProvider } from '../../../../../src/services/ports/generation-runtime-environment-port'
+
+registerGenerationRuntimeEnvironmentProvider(createRendererGenerationRuntimeEnvironment)
 
 const finalizationClient = vi.hoisted(() => ({
   commitFinalizationSnapshot: vi.fn(),

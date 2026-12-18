@@ -7,6 +7,8 @@ import { useEditorStore } from '../../../src/stores/editor-store'
 import { useLocaleStore } from '../../../src/stores/locale-store'
 import { registerProjectLifecycleHooks, useProjectStore } from '../../../src/stores/project-store'
 import { useWorkflowStore } from '../../../src/stores/workflow-store'
+import { projectWorkflowGate } from '../../../src/application/project/project-workflow-gate'
+import { registerProjectWorkflowGate } from '../../../src/services/ports/project-workflow-gate-port'
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -32,6 +34,7 @@ vi.mock('../../../src/services/ipc-client', () => ({
 }))
 
 setDialogPort({ alertError: mocks.alertError, confirm: mocks.confirm })
+registerProjectWorkflowGate(projectWorkflowGate)
 
 // 生命周期钩子通过 Seam 注册：project-store 不再动态导入 project-service。
 registerProjectLifecycleHooks({

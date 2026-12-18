@@ -1,5 +1,5 @@
-import { useEditorStore } from '../stores/editor-store'
-import { readActiveProject } from './active-project'
+import { useEditorStore } from '../../stores/editor-store'
+import { readActiveProject } from '../../services/active-project'
 
 /**
  * 打开内置编辑器 — 跨 Store 编排（读 project-store、写 editor-store）。

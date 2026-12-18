@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { handleRendererAction } from '../../../src/services/agent/renderer-actions'
+import { handleRendererAction } from '../../../src/application/agent/renderer-actions'
 import { applyToolCallResult } from '../../../src/stores/agent-store'
 import { resetEditorSessionStores, useEditorStore } from '../../../src/stores/editor-store'
 import { useLayoutStore } from '../../../src/stores/layout-store'

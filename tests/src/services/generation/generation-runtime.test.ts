@@ -102,6 +102,10 @@ describe('GenerationRuntime', () => {
   it('rejects a blank explicit model id', async () => {
     await expect(createGenerationRuntime({
       modelId: '   ',
+    }, {
+      snapshotDefaultModelId: () => 'model-a',
+      snapshotModel: () => null,
+      complete: vi.fn(),
     })).rejects.toMatchObject({ code: 'MODEL_NOT_FOUND' })
   })
 

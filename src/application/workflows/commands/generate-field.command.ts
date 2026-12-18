@@ -1,14 +1,14 @@
-import { BaseWorkflowCommand, CommandExecuteParams, type WorkflowGenerationRuntimeDependencies } from './base-command'
+import { BaseWorkflowCommand, CommandExecuteParams, type WorkflowGenerationRuntimeDependencies } from '../../../services/workflows/commands/base-command'
 import { useProjectStore } from '../../../stores/project-store'
 import type { NovelConfig } from '../../../shared/ipc-channels'
 import {
   projectSessionContextFromProject,
   sameProjectSessionContext,
 } from '../../../shared/project-session-context'
-import { requireWorkflowProjectSession } from '../workflow-project-session'
-import { workflowUiText, workflowWritingLanguage } from '../workflow-project-session'
-import { composePromptSystemRole, resolvePromptTemplate, renderPrompt } from '../../prompt-templates'
-import { promptLanguageText } from '../../prompt-language'
+import { requireWorkflowProjectSession } from '../../../services/workflows/workflow-project-session'
+import { workflowUiText, workflowWritingLanguage } from '../../../services/workflows/workflow-project-session'
+import { composePromptSystemRole, resolvePromptTemplate, renderPrompt } from '../../../services/prompt-templates'
+import { promptLanguageText } from '../../../services/prompt-language'
 import { localizeNovelConfigFacts } from '../../../shared/novel-config-localization'
 import {
   generationFieldLabels,
@@ -19,15 +19,15 @@ import {
 } from '../../../shared/novel-config-generation'
 import { internalPrompt } from '../../../prompts/internal/load'
 import type { WritingLanguage } from '../../../shared/writing-language'
-import { GenerationAttemptError, PromptBudgetExceededError } from '../../generation/generation-harness'
-import { BoundedCompletionFailure } from '../bounded-completion'
+import { GenerationAttemptError, PromptBudgetExceededError } from '../../../services/generation/generation-harness'
+import { BoundedCompletionFailure } from '../../../services/workflows/bounded-completion'
 import {
   GENERATED_GLOBAL_GUIDANCE_MAX_CHARS,
   GENERATED_GLOBAL_GUIDANCE_MAX_RULES,
   GENERATED_GLOBAL_GUIDANCE_MIN_RULES,
   isGeneratedGlobalGuidanceValid,
   preserveAuthorText,
-} from '../novel-config-expansion'
+} from '../../../services/workflows/novel-config-expansion'
 
 /**
  * 单字段 AI 生成命令

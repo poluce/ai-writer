@@ -12,30 +12,31 @@
  * - Store 只暴露纯数据 + 操作方法，不包含生命周期逻辑
  */
 
-import { globalEventBus, type EventPayloadMap } from '../shared/event-bus'
-import type { ProjectSessionContext } from '../shared/ipc-channels'
-import { registerProjectLifecycleHooks, useProjectStore } from '../stores/project-store'
-import { readActiveProject } from './active-project'
-import { useCharacterStore } from '../stores/character-store'
-import { useDraftStore } from '../stores/draft-store'
-import { useEditorStore } from '../stores/editor-store'
-import { useLocaleStore } from '../stores/locale-store'
-import { useAgentStore } from '../stores/agent-store'
-import { skillRegistry } from './agent/skill-registry'
+import { globalEventBus, type EventPayloadMap } from '../../shared/event-bus'
+import type { ProjectSessionContext } from '../../shared/ipc-channels'
+import { registerProjectLifecycleHooks, useProjectStore } from '../../stores/project-store'
+import { readActiveProject } from '../../services/active-project'
+import { useCharacterStore } from '../../stores/character-store'
+import { useDraftStore } from '../../stores/draft-store'
+import { useEditorStore } from '../../stores/editor-store'
+import { useLocaleStore } from '../../stores/locale-store'
+import { useAgentStore } from '../../stores/agent-store'
+import { skillRegistry } from '../../services/agent/skill-registry'
 import {
   flushAgentConversations,
   loadProjectAgentConversations,
   subscribeAgentConversationPersistence,
-} from './agent/conversation-archive'
+} from '../../services/agent/conversation-archive'
 import {
   projectSessionContextFromProject,
   sameProjectSessionContext,
-} from '../shared/project-session-context'
+} from '../../shared/project-session-context'
 import {
   reconcileFinalizationCompletion,
   type FinalizationCompletion,
   type FinalizationSnapshot,
-} from './finalization-snapshot'
+} from '../../services/finalization-snapshot'
+import { registerApplicationPorts } from '../register-application-ports'
 
 /** 存放解绑函数，用于 dispose 时清理 */
 let disposers: Array<() => void> = []
@@ -73,6 +74,7 @@ export function initProjectService(): void {
   const text = useLocaleStore.getState().text
   // 防止重复初始化
   if (disposers.length > 0) return
+  disposers.push(registerApplicationPorts())
 
   // 项目生命周期钩子：project-store 通过 Seam 回调，不再反向动态导入本模块。
   registerProjectLifecycleHooks({
@@ -274,7 +276,7 @@ export async function onProjectClosed(projectPath: string | null): Promise<void>
   useAgentStore.getState().beginProjectLoad()
   // 项目技能随项目一起消失。
   void reloadSkills()
-  const { useEditorStore } = await import('../stores/editor-store')
+  const { useEditorStore } = await import('../../stores/editor-store')
   if (projectPath) {
     // 正常关闭只清理对应项目，保留其他项目的未保存草稿。
     useEditorStore.getState().clearProjectTabs(projectPath)

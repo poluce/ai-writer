@@ -5,7 +5,7 @@ import type { ProjectSessionContext } from '../../../../src/shared/ipc-channels'
 import {
   createFinalizeWorkflow,
   createRepairFinalizeWorkflow,
-} from '../../../../src/services/workflows/chapter-workflow'
+} from '../../../../src/application/workflows/chapter-workflow'
 
 const projectPath = 'C:\\novels\\english-chapter'
 const projectSession: ProjectSessionContext = {

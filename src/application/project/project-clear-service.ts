@@ -1,14 +1,14 @@
-import { ipc } from './ipc-client'
-import { useDraftStore } from '../stores/draft-store'
-import { useEditorDraftLedgerStore } from '../stores/editor-draft-ledger-store'
-import { useEditorStore, type EditorTab } from '../stores/editor-store'
-import { useProjectStore } from '../stores/project-store'
-import { useWorkflowStore } from '../stores/workflow-store'
-import type { ProjectClearScope, ProjectSessionContext } from '../shared/ipc-channels'
+import { ipc } from '../../services/ipc-client'
+import { useDraftStore } from '../../stores/draft-store'
+import { useEditorDraftLedgerStore } from '../../stores/editor-draft-ledger-store'
+import { useEditorStore, type EditorTab } from '../../stores/editor-store'
+import { useProjectStore } from '../../stores/project-store'
+import { useWorkflowStore } from '../../stores/workflow-store'
+import type { ProjectClearScope, ProjectSessionContext } from '../../shared/ipc-channels'
 import {
   getActiveProjectSessionContext,
   sameProjectSessionContext,
-} from '../shared/project-session-context'
+} from '../../shared/project-session-context'
 
 export interface ClearProjectDataOptions {
   creativeFields?: boolean

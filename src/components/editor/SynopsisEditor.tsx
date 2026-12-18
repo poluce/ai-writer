@@ -10,7 +10,7 @@ import { AutoGrowTextarea } from './AutoGrowTextarea'
 import { SynopsisToc } from './SynopsisToc'
 import { ipc } from '../../services/ipc-client'
 import { requireIpcSuccess } from '../../services/ipc-result'
-import { handoffToArchitect } from '../../services/agent/assistant-handoff'
+import { handoffToArchitect } from '../../application/agent/assistant-handoff'
 import { globalEventBus } from '../../shared/event-bus'
 import {
   createProjectArchTabId,

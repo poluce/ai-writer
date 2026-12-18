@@ -31,7 +31,7 @@ import { ExternalFileGrantService } from '../../../electron/services/external-fi
 import { nodeTestSecureFileSystem } from '../../helpers/node-test-secure-file-system'
 import { setActiveProjectSessionContext } from '../../../src/shared/project-session-context'
 import type { ProjectSessionContext } from '../../../src/shared/ipc-channels'
-import { exportNovel } from '../../../src/services/export-service'
+import { exportNovel } from '../../../src/application/export/export-service'
 
 const temporaryRoots: string[] = []
 

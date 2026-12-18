@@ -11,7 +11,7 @@ import {
   onProjectClosed,
   onProjectOpening,
   onProjectOpened,
-} from '../../../src/services/project-service'
+} from '../../../src/application/project/project-coordinator'
 import {
   CHARACTER_DRAFT_TAB,
   CONFIG_DRAFT_TAB,

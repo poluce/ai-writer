@@ -6,21 +6,21 @@
  * - 分章 Markdown（每章一个 .md）
  * - 纯文本 TXT
  */
-import { ipc } from './ipc-client'
-import { requireIpcSuccess } from './ipc-result'
-import { useWorkflowStore } from '../stores/workflow-store'
-import { useLocaleStore } from '../stores/locale-store'
-import type { Locale } from '../i18n/types'
-import type { FileWriteCommitState, ProjectSessionContext } from '../shared/ipc-channels'
+import { ipc } from '../../services/ipc-client'
+import { requireIpcSuccess } from '../../services/ipc-result'
+import { useWorkflowStore } from '../../stores/workflow-store'
+import { useLocaleStore } from '../../stores/locale-store'
+import type { Locale } from '../../i18n/types'
+import type { FileWriteCommitState, ProjectSessionContext } from '../../shared/ipc-channels'
 import type {
   FinalizedDraftExportAuthorityReceipt,
-  FinalizedDraftExportSnapshot} from '../shared/contracts/finalization'
+  FinalizedDraftExportSnapshot} from '../../shared/contracts/finalization'
 import {
   getActiveProjectSessionContext,
   sameProjectPathKey,
-  sameProjectSessionContext} from '../shared/project-session-context'
-import type { WritingLanguage } from '../shared/writing-language'
-import { randomUUID } from '../utils/id'
+  sameProjectSessionContext} from '../../shared/project-session-context'
+import type { WritingLanguage } from '../../shared/writing-language'
+import { randomUUID } from '../../utils/id'
 
 
 export type ExportFormat = 'merged-md' | 'split-md' | 'txt'

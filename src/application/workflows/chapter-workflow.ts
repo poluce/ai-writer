@@ -1,6 +1,6 @@
 import { workflowResourceKey, type WorkflowDefinition } from '../../stores/workflow-store'
-import type { DraftMeta } from '../draft-index'
-import { ipc } from '../ipc-client'
+import type { DraftMeta } from '../../services/draft-index'
+import { ipc } from '../../services/ipc-client'
 
 import type { DraftStatus } from '../../shared/draft-status'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
@@ -40,7 +40,7 @@ export interface FinalizeOnlyParams {
   chapterTitle: string
   draftPath: string
   draftContent: string
-  snapshot?: import('../finalization-snapshot').FinalizationSnapshot
+  snapshot?: import('../../services/finalization-snapshot').FinalizationSnapshot
 }
 
 const CHAPTER_CONTEXT_READ_RESOURCE_KEYS = Object.freeze([
@@ -218,9 +218,9 @@ export function createRepairFinalizeWorkflow(
         ),
         executor: async (_step, context, callbacks) => {
           const { useProjectStore } = await import('../../stores/project-store')
-          const { ipc: ipcClient } = await import('../ipc-client')
+          const { ipc: ipcClient } = await import('../../services/ipc-client')
           const { projectSessionContextFromProject, sameProjectSessionContext } = await import('../../shared/project-session-context')
-          const { requireWorkflowProjectSession } = await import('./workflow-project-session')
+          const { requireWorkflowProjectSession } = await import('../../services/workflows/workflow-project-session')
           const projectSession = requireWorkflowProjectSession(context)
           const project = useProjectStore.getState().currentProject
           if (!project || !sameProjectSessionContext(projectSession, projectSessionContextFromProject(project))) {

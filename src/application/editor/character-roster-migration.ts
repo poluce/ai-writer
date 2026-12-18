@@ -1,12 +1,12 @@
-import { randomUUID } from '../utils/id'
-import { useLocaleStore } from '../stores/locale-store'
-import { useProjectStore } from '../stores/project-store'
+import { randomUUID } from '../../utils/id'
+import { useLocaleStore } from '../../stores/locale-store'
+import { useProjectStore } from '../../stores/project-store'
 import {
   projectSessionContextFromProject,
   sameProjectPathKey,
   sameProjectSessionContext,
-} from '../shared/project-session-context'
-import { requireWorkflowProjectSession } from './workflows/workflow-project-session'
+} from '../../shared/project-session-context'
+import { requireWorkflowProjectSession } from '../../services/workflows/workflow-project-session'
 
 /**
  * 旧角色名单迁移的显式、安全入口。它会根据持久化状态执行“旧 Markdown
@@ -28,7 +28,7 @@ export async function migrateLegacyCharacterRoster(projectPath: string): Promise
     throw new Error(text('当前项目已切换，请在原项目中重试', 'The project changed. Return to the original project and try again.'))
   }
 
-  const { useWorkflowStore, workflowResourceKey } = await import('../stores/workflow-store')
+  const { useWorkflowStore, workflowResourceKey } = await import('../../stores/workflow-store')
   const runId = randomUUID()
   const completedRunId = await useWorkflowStore.getState().startWorkflow({
     runId,
@@ -44,7 +44,7 @@ export async function migrateLegacyCharacterRoster(projectPath: string): Promise
         'Convert preserved legacy graph evidence into a structured roster; failures leave all character data unchanged.',
       ),
       executor: async (_step, context, callbacks) => {
-        const { RepairLegacyCharacterRosterCommand } = await import('./workflows/commands/legacy-character-roster-repair.command')
+        const { RepairLegacyCharacterRosterCommand } = await import('../workflows/commands/legacy-character-roster-repair.command')
         const currentProject = useProjectStore.getState().currentProject
         const genre = sameProjectSessionContext(
           requireWorkflowProjectSession(context),

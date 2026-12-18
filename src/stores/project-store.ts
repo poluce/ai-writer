@@ -11,7 +11,7 @@ import { alertError } from '../shared/dialog-port'
 import { appErrorMessage } from '../i18n/app-errors'
 import {
   cancelProjectWorkflowsAndWait,
-  confirmAndCancelProjectWorkflows} from '../services/project-workflow-gate'
+  confirmAndCancelProjectWorkflows} from '../services/ports/project-workflow-gate-port'
 import { useEditorDraftLedgerStore } from './editor-draft-ledger-store'
 import { useLocaleStore } from './locale-store'
 import type { RecentProjectEntry } from '../shared/recent-projects'

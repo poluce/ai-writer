@@ -1,5 +1,5 @@
-import type { EditorTabSaveSnapshot } from '../stores/editor-store'
-import { useEditorStore } from '../stores/editor-store'
+import type { EditorTabSaveSnapshot } from './editor-store'
+import { useEditorStore } from './editor-store'
 
 export interface FrozenOpenDraftTab {
   tabId: string

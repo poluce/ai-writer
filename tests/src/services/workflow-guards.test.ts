@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ProjectSessionContext } from '../../../src/shared/ipc-channels'
-import { guardRepairPostProcess } from '../../../src/services/workflow-guards'
+import { guardRepairPostProcess } from '../../../src/application/workflows/workflow-guards'
 import { ipc } from '../../../src/services/ipc-client'
 
 vi.mock('../../../src/services/ipc-client', () => ({

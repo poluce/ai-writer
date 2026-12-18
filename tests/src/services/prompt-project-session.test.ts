@@ -272,8 +272,11 @@ describe('project custom prompt session ownership', () => {
   })
 
   it('requires every workflow prompt lookup to await catalog hydration with its frozen project session', () => {
-    const workflowRoot = join(process.cwd(), 'src/services/workflows')
-    const sourceFiles = sourceFilesAt(workflowRoot)
+    const workflowRoots = [
+      join(process.cwd(), 'src/application/workflows'),
+      join(process.cwd(), 'src/services/workflows'),
+    ]
+    const sourceFiles = workflowRoots.flatMap(sourceFilesAt)
     const unsafeLookups = sourceFiles.flatMap((file) => {
       const source = readFileSync(file, 'utf8')
       return [...source.matchAll(/(?:getPromptTemplate|resolvePromptTemplate)\(([^)]*)\)/g)]

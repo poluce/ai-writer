@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { exportNovel } from '../../../src/services/export-service'
+import { exportNovel } from '../../../src/application/export/export-service'
 import { ipc } from '../../../src/services/ipc-client'
 import { setActiveProjectSessionContext } from '../../../src/shared/project-session-context'
 import type { ProjectSessionContext } from '../../../src/shared/ipc-channels'

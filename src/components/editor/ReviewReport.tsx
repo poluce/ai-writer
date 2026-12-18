@@ -11,7 +11,7 @@ import { useLocaleStore } from '../../stores/locale-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { ipc } from '../../services/ipc-client'
 import { requireIpcSuccess } from '../../services/ipc-result'
-import { handoffConfirmedReviewToWriter } from '../../services/agent/assistant-handoff'
+import { handoffConfirmedReviewToWriter } from '../../application/agent/assistant-handoff'
 import { resolveWritingLanguage } from '../../shared/writing-language'
 import {
   createHumanConfirmedReviewSnapshot,
@@ -122,7 +122,7 @@ function ReviewReportSession({
     let cancelled = false
     void (async () => {
       const [{ parseDraftMeta }, { readDraftBody }] = await Promise.all([
-        import('../../services/workflows/chapter-workflow'),
+        import('../../application/workflows/chapter-workflow'),
         import('../../stores/draft-store'),
       ])
       if (cancelled) return
@@ -240,7 +240,7 @@ function ReviewReportSession({
 
     let cancelled = false
     void (async () => {
-      const { parseDraftMeta } = await import('../../services/workflows/chapter-workflow')
+      const { parseDraftMeta } = await import('../../application/workflows/chapter-workflow')
       if (cancelled || !isProjectSessionCurrent(projectSession)) return
       const draftMeta = await parseDraftMeta(
         draftPath,
@@ -340,7 +340,7 @@ function ReviewReportSession({
 
     setConfirming(true)
     try {
-      const { parseDraftMeta } = await import('../../services/workflows/chapter-workflow')
+      const { parseDraftMeta } = await import('../../application/workflows/chapter-workflow')
       if (!isProjectSessionCurrent(projectSession)) return
       const draftMeta = await parseDraftMeta(
         draftPath,
@@ -513,7 +513,7 @@ function ReviewReportSession({
         return
       }
 
-      const { parseDraftMeta } = await import('../../services/workflows/chapter-workflow')
+      const { parseDraftMeta } = await import('../../application/workflows/chapter-workflow')
       const latestDraftMeta = await parseDraftMeta(
         draftPath,
         projectSession.projectPath,

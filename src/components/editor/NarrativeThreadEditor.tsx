@@ -43,7 +43,7 @@ import { Label } from '../ui/Label'
 import { NativeSelect } from '../ui/NativeSelect'
 import { Textarea } from '../ui/Textarea'
 import { toast } from '../ui/Toast'
-import { openBuiltinEditor } from '../../services/editor-file-openers'
+import { openBuiltinEditor } from '../../application/editor/editor-file-openers'
 import { openChapterFile } from '../panels/sidebar/sidebar-file-openers'
 import PlotTreeView from './PlotTreeView'
 

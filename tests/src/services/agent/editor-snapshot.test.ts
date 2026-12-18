@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { captureAgentEditorSnapshot, resetAgentSnapshotSurfaceForTests } from '../../../../src/services/agent/editor-snapshot'
+import { captureAgentEditorSnapshot, resetAgentSnapshotSurfaceForTests } from '../../../../src/application/agent/editor-snapshot'
 import { useLayoutStore } from '../../../../src/stores/layout-store'
 import { useProjectStore } from '../../../../src/stores/project-store'
 

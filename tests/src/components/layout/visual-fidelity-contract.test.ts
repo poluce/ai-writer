@@ -60,8 +60,8 @@ const editorFiles = [
 ]
 
 const workflowFiles = [
-  'src/services/agent/assistant-handoff.ts',
-  'src/services/workflows/chapter-workflow.ts',
+  'src/application/agent/assistant-handoff.ts',
+  'src/application/workflows/chapter-workflow.ts',
 ]
 
 const visibleWorkflowPropertyNames = new Set([
@@ -152,7 +152,7 @@ describe('writer console visual fidelity contract', () => {
   it('keeps visible editor and workflow UI on the Lucide icon system', () => {
     const visibleEditors = editorFiles.map(visibleJsxSource).join('\n')
     const visibleWorkflows = workflowFiles.map(visibleWorkflowSource).join('\n')
-    const exportLogs = source('src/services/export-service.ts')
+    const exportLogs = source('src/application/export/export-service.ts')
 
     expect(visibleEditors).not.toMatch(editorPseudoIconPattern)
     expect(visibleWorkflows).not.toMatch(editorPseudoIconPattern)

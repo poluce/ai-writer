@@ -2,14 +2,14 @@
  * 工作流前置校验工具（保留定稿后处理修复校验）。
  */
 
-import { useProjectStore } from '../stores/project-store'
-import { ipc } from './ipc-client'
-import type { ProjectData, ProjectSessionContext } from '../shared/ipc-channels'
+import { useProjectStore } from '../../stores/project-store'
+import { ipc } from '../../services/ipc-client'
+import type { ProjectData, ProjectSessionContext } from '../../shared/ipc-channels'
 import {
   projectSessionContextFromProject,
   sameProjectPathKey,
   sameProjectSessionContext,
-} from '../shared/project-session-context'
+} from '../../shared/project-session-context'
 
 export interface GuardResult {
   ok: boolean

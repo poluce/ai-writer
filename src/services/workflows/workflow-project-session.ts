@@ -1,6 +1,6 @@
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { sameProjectPathKey } from '../../shared/project-session-context'
-import type { WorkflowContext } from '../../stores/workflow-store'
+import type { WorkflowContext } from './workflow-contracts'
 import type { WritingLanguage } from '../../shared/writing-language'
 import type { Locale } from '../../i18n/types'
 

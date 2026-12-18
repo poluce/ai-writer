@@ -20,7 +20,7 @@ import {
   isProjectSessionCurrent,
   isProjectSessionPath} from '../../project-session-gate'
 import { parseReport } from '../../editor/review-report-shared'
-import { openReviewReportTab } from '../../../services/editor/open-review-report'
+import { openReviewReportTab } from '../../../application/editor/open-review-report'
 import type { ReviewMeta } from '../../../shared/contracts/review'
 import { deleteFinalizedChapter } from './finalized-chapter-deletion'
 

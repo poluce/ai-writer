@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, FileText, FolderTree, Loader2, Map, Trash2 } from 'lucide-react'
 
-import { clearProjectData, type ClearProjectDataOptions } from '../../services/project-clear-service'
+import { clearProjectData, type ClearProjectDataOptions } from '../../application/project/project-clear-service'
 import { alertError } from '../ui/AlertDialog'
 import { Button } from '../ui/Button'
 import { useLocaleStore } from '../../stores/locale-store'

@@ -5,6 +5,7 @@ import { dependencyRepositoryRoot, layerOf, loadSources, type ImportEdge, type S
 import {
   LEGACY_DATABASE_IMPORTERS,
   LEGACY_IPC_CLIENT_IMPORTERS,
+  LEGACY_RAW_IPC_MOVED_IN_P1,
   LEGACY_RAW_IPC_FILES,
   LEGACY_SERVICE_STORE_EDGES,
   LEGACY_UI_STORE_EDGES,
@@ -93,7 +94,9 @@ describe('coupling contract', () => {
       if (file.rel === TRANSPORT || file.rel.startsWith(CLIENTS_DIR)) continue
       const source = readFileSync(path.join(dependencyRepositoryRoot, file.rel), 'utf8')
       if (!RAW_RENDERER_IPC.test(source)) continue
-      if (!LEGACY_RAW_IPC_FILES.has(file.rel)) violations.push(file.rel)
+      if (!LEGACY_RAW_IPC_FILES.has(file.rel) && !LEGACY_RAW_IPC_MOVED_IN_P1.has(file.rel)) {
+        violations.push(file.rel)
+      }
     }
     expect(violations, `出现新的原始 IPC 访问：\n${violations.join('\n')}`).toEqual([])
   })

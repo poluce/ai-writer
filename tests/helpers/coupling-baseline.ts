@@ -5,70 +5,11 @@
  * 调用必须直接修复，不得写进这里。
  */
 
-/** P1：services 中仍在读取 stores 的历史边（22 个文件，61 条边）。 */
-export const LEGACY_SERVICE_STORE_EDGES: ReadonlySet<string> = new Set([
-  'src/services/agent/apply-draft-excerpt.ts -> src/stores/editor-store.ts [value]',
-  'src/services/agent/apply-draft-excerpt.ts -> src/stores/locale-store.ts [value]',
-  'src/services/agent/assistant-handoff.ts -> src/stores/agent-store.ts [value]',
-  'src/services/agent/assistant-handoff.ts -> src/stores/draft-store.ts [value]',
-  'src/services/agent/assistant-handoff.ts -> src/stores/editor-store.ts [value]',
-  'src/services/agent/assistant-handoff.ts -> src/stores/layout-store.ts [value]',
-  'src/services/agent/assistant-handoff.ts -> src/stores/locale-store.ts [value]',
-  'src/services/agent/assistant-handoff.ts -> src/stores/project-store.ts [value]',
-  'src/services/agent/editor-snapshot.ts -> src/stores/editor-store.ts [value]',
-  'src/services/agent/editor-snapshot.ts -> src/stores/layout-store.ts [value]',
-  'src/services/agent/editor-snapshot.ts -> src/stores/mcp-store.ts [value]',
-  'src/services/agent/editor-snapshot.ts -> src/stores/project-store.ts [value]',
-  'src/services/agent/editor-snapshot.ts -> src/stores/workflow-store.ts [value]',
-  'src/services/agent/renderer-actions.ts -> src/stores/character-store.ts [value]',
-  'src/services/agent/renderer-actions.ts -> src/stores/draft-store.ts [value]',
-  'src/services/agent/renderer-actions.ts -> src/stores/editor-store.ts [value]',
-  'src/services/agent/renderer-actions.ts -> src/stores/locale-store.ts [value]',
-  'src/services/agent/renderer-actions.ts -> src/stores/project-store.ts [value]',
-  'src/services/character-roster-migration.ts -> src/stores/locale-store.ts [value]',
-  'src/services/character-roster-migration.ts -> src/stores/project-store.ts [value]',
-  'src/services/character-roster-migration.ts -> src/stores/workflow-store.ts [value]',
-  'src/services/editor-file-openers.ts -> src/stores/editor-store.ts [value]',
-  'src/services/editor-tab-snapshot.ts -> src/stores/editor-store.ts [value]',
-  'src/services/editor/open-review-report.ts -> src/stores/editor-store.ts [value]',
-  'src/services/editor/open-review-report.ts -> src/stores/locale-store.ts [value]',
-  'src/services/export-service.ts -> src/stores/locale-store.ts [value]',
-  'src/services/export-service.ts -> src/stores/workflow-store.ts [value]',
-  'src/services/finalization-snapshot.ts -> src/stores/editor-store.ts [type]',
-  'src/services/generation/generation-runtime.ts -> src/stores/llm-store.ts [value]',
-  'src/services/generation/generation-runtime.ts -> src/stores/project-store.ts [value]',
-  'src/services/project-clear-service.ts -> src/stores/draft-store.ts [value]',
-  'src/services/project-clear-service.ts -> src/stores/editor-draft-ledger-store.ts [value]',
-  'src/services/project-clear-service.ts -> src/stores/editor-store.ts [value]',
-  'src/services/project-clear-service.ts -> src/stores/project-store.ts [value]',
-  'src/services/project-clear-service.ts -> src/stores/workflow-store.ts [value]',
-  'src/services/project-service.ts -> src/stores/agent-store.ts [value]',
-  'src/services/project-service.ts -> src/stores/character-store.ts [value]',
-  'src/services/project-service.ts -> src/stores/draft-store.ts [value]',
-  'src/services/project-service.ts -> src/stores/editor-store.ts [value]',
-  'src/services/project-service.ts -> src/stores/locale-store.ts [value]',
-  'src/services/project-service.ts -> src/stores/project-store.ts [value]',
-  'src/services/project-workflow-gate.ts -> src/stores/locale-store.ts [value]',
-  'src/services/project-workflow-gate.ts -> src/stores/workflow-store.ts [value]',
-  'src/services/stats-service.ts -> src/stores/workflow-store.ts [type]',
-  'src/services/workflow-guards.ts -> src/stores/project-store.ts [value]',
-  'src/services/workflows/chapter-workflow.ts -> src/stores/locale-store.ts [value]',
-  'src/services/workflows/chapter-workflow.ts -> src/stores/project-store.ts [value]',
-  'src/services/workflows/chapter-workflow.ts -> src/stores/workflow-store.ts [value]',
-  'src/services/workflows/commands/base-command.ts -> src/stores/workflow-store.ts [type]',
-  'src/services/workflows/commands/finalize-chapter.command.ts -> src/stores/project-store.ts [value]',
-  'src/services/workflows/commands/finalize-chapter.command.ts -> src/stores/workflow-store.ts [type]',
-  'src/services/workflows/commands/generate-field.command.ts -> src/stores/project-store.ts [value]',
-  'src/services/workflows/commands/generate-world-map.command.ts -> src/stores/project-store.ts [value]',
-  'src/services/workflows/commands/legacy-character-roster-repair.command.ts -> src/stores/project-store.ts [value]',
-  'src/services/workflows/commands/planning-material.command.ts -> src/stores/project-store.ts [value]',
-  'src/services/workflows/planning-material-workflow.ts -> src/stores/locale-store.ts [value]',
-  'src/services/workflows/planning-material-workflow.ts -> src/stores/project-store.ts [value]',
-  'src/services/workflows/planning-material-workflow.ts -> src/stores/workflow-store.ts [value]',
-  'src/services/workflows/workflow-project-session.ts -> src/stores/workflow-store.ts [type]',
-  'src/services/workflows/workflow-ui-bridge.ts -> src/stores/layout-store.ts [value]',
-  'src/services/workflows/workflow-utils.ts -> src/stores/workflow-store.ts [type]',
-])
+/**
+ * P1 已清零：services 中读取 stores 的历史边（原 22 个文件、61 条边）已全部迁入
+ * src/application 或改为 store-free/端口。此集合保持为空，不得再添加条目。
+ */
+export const LEGACY_SERVICE_STORE_EDGES: ReadonlySet<string> = new Set([])
 
 /** P2：components/stores 中仍在直接导入通用 ipc-client 的历史文件（44 个）。 */
 export const LEGACY_IPC_CLIENT_IMPORTERS: ReadonlySet<string> = new Set([
@@ -156,29 +97,19 @@ export const LEGACY_RAW_IPC_FILES: ReadonlySet<string> = new Set([
   'src/components/settings/generation-model-settings-shared.ts',
   'src/components/updates/UpdateSection.tsx',
   'src/components/updates/use-update-state.ts',
-  'src/services/agent/apply-draft-excerpt.ts',
-  'src/services/agent/assistant-handoff.ts',
   'src/services/agent/conversation-archive.ts',
-  'src/services/agent/renderer-actions.ts',
   'src/services/agent/skill-registry.ts',
   'src/services/architecture-service.ts',
   'src/services/authoritative-chapter-sequence.ts',
   'src/services/blueprint-domain.ts',
   'src/services/draft-index.ts',
-  'src/services/export-service.ts',
   'src/services/finalization-client.ts',
   'src/services/knowledge-service.ts',
-  'src/services/project-clear-service.ts',
   'src/services/prompt-catalog.ts',
   'src/services/stats-service.ts',
   'src/services/vela-protocol.ts',
-  'src/services/workflow-guards.ts',
   'src/services/workflows/blueprint-character-sync.ts',
   'src/services/workflows/blueprint-persistence.ts',
-  'src/services/workflows/chapter-workflow.ts',
-  'src/services/workflows/commands/finalize-chapter.command.ts',
-  'src/services/workflows/commands/legacy-character-roster-repair.command.ts',
-  'src/services/workflows/commands/planning-material.command.ts',
   'src/services/workflows/directory-character-sync-recovery.ts',
   'src/services/workflows/workflow-utils.ts',
   'src/services/world-map-service.ts',
@@ -190,6 +121,23 @@ export const LEGACY_RAW_IPC_FILES: ReadonlySet<string> = new Set([
   'src/stores/mcp-store.ts',
   'src/stores/project-store.ts',
   'src/stores/skin-store.ts',
+])
+
+/**
+ * P1 文件迁移路径别名：以下 10 个文件的原始 IPC 调用是迁移前既有边（从
+ * LEGACY_RAW_IPC_FILES 移出并登记在此，总数不增加）；P2 统一迁入领域客户端后删除。
+ */
+export const LEGACY_RAW_IPC_MOVED_IN_P1: ReadonlySet<string> = new Set([
+  'src/application/agent/apply-draft-excerpt.ts',
+  'src/application/agent/assistant-handoff.ts',
+  'src/application/agent/renderer-actions.ts',
+  'src/application/export/export-service.ts',
+  'src/application/project/project-clear-service.ts',
+  'src/application/workflows/chapter-workflow.ts',
+  'src/application/workflows/commands/finalize-chapter.command.ts',
+  'src/application/workflows/commands/legacy-character-roster-repair.command.ts',
+  'src/application/workflows/commands/planning-material.command.ts',
+  'src/application/workflows/workflow-guards.ts',
 ])
 
 /** P3：electron 中仍在直接导入低层 database.ts 的历史文件（27 个，不含 repository）。 */

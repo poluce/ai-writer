@@ -2,15 +2,15 @@ import {
   BaseWorkflowCommand,
   type CommandExecuteParams,
   type WorkflowGenerationRuntimeDependencies,
-} from './base-command'
+} from '../../../services/workflows/commands/base-command'
 import type { StepCallbacks, WorkflowContext } from '../../../stores/workflow-store'
 import { useProjectStore } from '../../../stores/project-store'
-import { resolvePromptTemplate } from '../../prompt-templates'
-import { PostProcessPromptBuilder } from '../../prompts/prompt-builder'
-import { ipc } from '../../ipc-client'
-import { requireIpcSuccess } from '../../ipc-result'
-import { commitFinalizationSnapshot } from '../../finalization-client'
-import type { FinalizationSnapshot } from '../../finalization-snapshot'
+import { resolvePromptTemplate } from '../../../services/prompt-templates'
+import { PostProcessPromptBuilder } from '../../../services/prompts/prompt-builder'
+import { ipc } from '../../../services/ipc-client'
+import { requireIpcSuccess } from '../../../services/ipc-result'
+import { commitFinalizationSnapshot } from '../../../services/finalization-client'
+import type { FinalizationSnapshot } from '../../../services/finalization-snapshot'
 import {
   projectSessionContextFromProject,
   sameProjectSessionContext,
@@ -22,7 +22,7 @@ import {
   parseModelJson,
   type PostProcessStep,
   type PostProcessStatus,
-} from '../workflow-utils'
+} from '../../../services/workflows/workflow-utils'
 import type { ChapterInfo } from '../chapter-workflow'
 import type {
   FinalizedCharacterStateCandidate,
@@ -35,7 +35,7 @@ import {
   workflowUiLocale,
   workflowUiText,
   workflowWritingLanguage,
-} from '../workflow-project-session'
+} from '../../../services/workflows/workflow-project-session'
 import {
   CHARACTER_STATE_TEXT_FIELDS,
   characterRosterIdentityKey,

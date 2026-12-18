@@ -6,7 +6,7 @@ import type { Locale } from '../../i18n/types'
 import { useLocaleStore } from '../../stores/locale-store'
 import { useProjectStore } from '../../stores/project-store'
 import { workflowResourceKey, type WorkflowDefinition } from '../../stores/workflow-store'
-import { importPlanningMaterial, type PlanningMaterial } from '../knowledge-service'
+import { importPlanningMaterial, type PlanningMaterial } from '../../services/knowledge-service'
 
 export interface PlanningMaterialWorkflowParams {
   projectSession: ProjectSessionContext

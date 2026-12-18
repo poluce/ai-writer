@@ -2,15 +2,15 @@ import {
   BaseWorkflowCommand,
   type CommandExecuteParams,
   type WorkflowGenerationRuntimeDependencies,
-} from './base-command'
+} from '../../../services/workflows/commands/base-command'
 import { useProjectStore } from '../../../stores/project-store'
 import { sharedInternalPrompt } from '../../../prompts/internal/load'
-import { ipc } from '../../ipc-client'
+import { ipc } from '../../../services/ipc-client'
 import {
   projectSessionContextFromProject,
   sameProjectSessionContext,
 } from '../../../shared/project-session-context'
-import { requireWorkflowProjectSession } from '../workflow-project-session'
+import { requireWorkflowProjectSession } from '../../../services/workflows/workflow-project-session'
 import {
   CHARACTER_ROSTER_SCHEMA_VERSION,
   type CharacterRosterCommitRequest,
@@ -18,12 +18,12 @@ import {
   type CharacterRosterSnapshot,
 } from '../../../shared/character-roster'
 import { globalEventBus } from '../../../shared/event-bus'
-import { parseModelJson } from '../workflow-utils'
+import { parseModelJson } from '../../../services/workflows/workflow-utils'
 import {
   CHARACTER_ROSTER_JSON_CONTRACT,
   CHARACTER_ROSTER_JSON_REPAIR_SYSTEM,
   parseCharacterRosterJsonResponse,
-} from './character-roster-json-contract'
+} from '../../../services/workflows/commands/character-roster-json-contract'
 
 /**
  * 旧项目修复的模型契约与新架构生成保持相同的版本化输出形状。旧 Markdown

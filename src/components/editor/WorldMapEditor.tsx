@@ -21,7 +21,7 @@ import { toast } from '../ui/Toast'
 import { Button } from '../ui/Button'
 import { captureProjectSession, isProjectSessionCurrent } from '../project-session-gate'
 import { loadWorldMap, saveWorldMap } from '../../services/world-map-service'
-import { GenerateWorldMapCommand } from '../../services/workflows/commands/generate-world-map.command'
+import { GenerateWorldMapCommand } from '../../application/workflows/commands/generate-world-map.command'
 import type { StepCallbacks, WorkflowContext } from '../../stores/workflow-store'
 import type {
   WorldMapData,

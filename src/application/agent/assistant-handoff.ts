@@ -12,8 +12,8 @@ import { useEditorStore } from '../../stores/editor-store'
 import { useLayoutStore } from '../../stores/layout-store'
 import { useLocaleStore } from '../../stores/locale-store'
 import { useProjectStore } from '../../stores/project-store'
-import { ipc } from '../ipc-client'
-import { requireIpcSuccess } from '../ipc-result'
+import { ipc } from '../../services/ipc-client'
+import { requireIpcSuccess } from '../../services/ipc-result'
 
 export type ArchitectureHandoffSection = 'all' | 'premise' | 'worldbuilding' | 'characters' | 'synopsis'
 

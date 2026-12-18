@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEditorStore } from '../../../../src/stores/editor-store'
 import { useLocaleStore } from '../../../../src/stores/locale-store'
 import { useProjectStore } from '../../../../src/stores/project-store'
-import { applyDraftExcerptReplace } from '../../../../src/services/agent/apply-draft-excerpt'
+import { applyDraftExcerptReplace } from '../../../../src/application/agent/apply-draft-excerpt'
 
 const invokeWithProjectSession = vi.hoisted(() => vi.fn())
 

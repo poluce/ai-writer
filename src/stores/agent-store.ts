@@ -13,7 +13,8 @@ import {
   type ArtifactContext,
   type ToolArtifact,
 } from '../shared/agent-artifacts'
-import { captureAgentEditorSnapshot } from '../services/agent/editor-snapshot'
+import { captureAgentEditorSnapshot } from '../services/ports/agent-editor-snapshot-port'
+import { dispatchAgentRendererAction } from '../services/ports/agent-renderer-action-port'
 import { createAgentExecutionContext } from '../services/agent/project-context'
 import { writingLanguageText } from '../shared/writing-language'
 import { projectSessionContextFromProject } from '../shared/project-session-context'
@@ -42,11 +43,8 @@ import type {
   PiToolCallInfo,
   RendererActionResult,
 } from '../shared/agent-events'
-import { handleRendererAction } from '../services/agent/renderer-actions'
 import { useLocaleStore } from './locale-store'
 import type { Locale } from '../i18n/types'
-
-export { handleRendererAction }
 
 // ===== 类型定义 =====
 
@@ -1096,7 +1094,7 @@ if (typeof window !== 'undefined') {
   ipc.on('agent:event', handleAgentEvent)
 
   ipc.on('agent:renderer-action', ({ action, requestId }) => {
-    void handleRendererAction(action).then((result) => {
+    void dispatchAgentRendererAction(action).then((result) => {
       if (!requestId) return
       const payload: RendererActionResult = result ?? {
         ok: false,
