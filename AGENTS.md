@@ -1,211 +1,258 @@
 # AGENTS.md — ai-writer (Vela) 架构与工程规范指南
 
-> 本文档是所有 AI Agent（以及维护者）在阅读、修改、扩展本项目代码时的权威上下文与行为准则。在进行任何代码修改或功能设计前，必须严格遵守本文档所规定的原则。
+> 本文是 AI Agent 与维护者进入仓库的上下文入口。修改代码前先读本文件与对应 ADR；
+> 若文档与可执行契约冲突，以 `tests/layering-contract.test.ts`、`tests/coupling-contract.test.ts`、
+> `tests/test-placement-contract.test.ts` 和源码为准，并在同一次改动中修正文档，避免规则继续腐化。
 
 ---
 
-## 核心硬性设计规范（Critical Rules for Agents）
+## 一、核心工程红线
 
-### 1. 默认严禁添加 Emoji 图标（Zero Emoji Default）
-* **硬性规定**：在所有用户界面（UI）、卡片标题、表单 Label、下拉菜单选项、系统提示、按钮文案中，**默认一律严禁添加任何 Emoji 表情符号**（例如：星星、闪电、大脑、火箭、备忘录、握笔、放大镜、齿轮、灯泡等符号）。
-* **原因与风格定位**：本项目是一个专业级长篇小说创作桌面 IDE，面向严肃创作者，追求**极简、克制、纯粹、专业**的工具质感。繁杂的 Emoji 会带来廉价的“AI 玩具感”与严重的视觉噪音。
-* **图标规范**：需要视觉引导或区分维度时，统一使用经过统一设计语言约束的 `lucide-react` 矢量图标；文案本身保持干净纯粹。
+### 1. 界面与文案
 
-### 2. 文案极致精炼，拒绝啰嗦废话
-* 下拉菜单选项直接使用最简短明确的名词（如：`全局默认`、`关闭`、`低`、`中`、`高`、`最高`），**严禁**在选项后面追加冗长的解释性括号后缀（如禁止写成 `低思考 (Low) - 适度推演，流畅快速`）。
-* 界面标签与说明文字直奔主题，拒绝 AI 产品经理式的空话套话。
+* **默认禁止 Emoji**：UI、标题、Label、下拉选项、系统提示、按钮文案中不添加 Emoji；需要视觉提示时使用项目已有的 `lucide-react` 图标。
+* **文案精炼**：选项直接使用最短明确的名词（如 `全局默认`、`关闭`、`低`、`中`、`高`、`最高`）；不要堆砌解释性括号后缀、营销话术或冗长说明。
 
-### 3. 从根因出发重构，坚决拒绝表面启发式“猜谜”代码
-* 当遇到历史脏数据、概念混淆或逻辑冲突时，必须从数据结构定义、IPC 通信契约和状态源头彻底解耦重构；
-* **严禁**编写基于正则、特殊字符启发式猜测、或者临时前缀判断等“打补丁”代码（例如严禁编写 `isLegacyChannelNamePollution` 这类魔法猜谜函数）；
-* 保证实体边界清晰、职责单一：渠道负责通信认证，模型负责采样执行，预设负责业务调度。
+### 2. 根因修复，不写“猜谜”代码
 
-### 4. 即时自动持久化（Immediate Auto-persistence）
-* 设置项变动（模型、思考强度、预设、外观等）必须在发生改变时立即自动持久化保存到磁盘（`~/.vela/config.json` 或项目文件）；
-* 坚决避免强迫用户修改后四处寻找并点击“保存”按钮的过时交互体验。
+* 遇到历史数据、概念混淆或逻辑冲突，优先从数据结构、IPC 契约、领域类型和状态源头重构；
+* 不要用通道名前缀、字符串包含、正则匹配或特殊字符猜测业务语义（例如不要根据 channel 名前缀猜写权限、不要根据 Markdown 标题猜角色名册结构）；
+* 如果输入格式本身就是确定的正则文法（如固定编号、纯数字校验），正则可以作为解析/校验工具使用，但必须有明确契约与测试，不能用来弥补缺失的领域建模。
 
-### 5. 测试集中放置（Centralized Tests）
-* 全部测试与测试辅助文件统一放在仓库根 `tests/`；`src/`、`electron/`、`scripts/`、`.release/` 下不得出现 `__tests__` 目录或共置测试文件，旧根目录 `test/` 不再保留。
-* 模块测试与测试夹具镜像生产目录：`tests/src/**`、`tests/electron/**`、`tests/scripts/**`、`tests/scripts/lib/**`；脚本侧浏览器交互夹具放 `tests/scripts/browser-fixtures/`；发布脚本测试在 `tests/release/`。命名边界：`*.test.ts` / `*.test.tsx` 由 Node 套件运行，`*.browser.tsx` 由真实浏览器套件运行，`*.node-test.mjs` 由显式 `node --test` 运行。
-* `tests/` 根只放运行基础设施与跨模块契约：`setup-*.ts`、`source-contract.ts`、`helpers/`、`layering-contract.test.ts`、`source-contract.test.ts`、`test-placement-contract.test.ts`。
-* `tests/test-placement-contract.test.ts` 守护测试唯一目录、禁止 `__tests__`、命名边界与配置接线；新增、移动或删除测试时必须保持全绿。
+### 3. 持久化跟随交互语义
+
+* **自动保存型设置**（语言/外观/编辑器选项/助手设置等已经在 UI 明示“自动保存”的项）必须在变更后立即持久化，不要求用户再点一次保存；
+* **结构化表单/凭据类配置**（代理、MCP、模型表单、提示词模板、项目策略等）允许保留明确的“保存/应用”动作，但必须清楚显示 dirty/saving/success/error 状态，成功提交后再把结果当作已保存；
+* 不要为了追求“零保存按钮”制造静默丢失，也不要在自动保存项旁边保留多余的旧保存按钮；新增设置时按现有 UI 契约选择交互，不把某一种交互绝对化。
+
+### 4. 测试集中与镜像约定
+
+* 全部测试和测试辅助文件统一放在仓库根 `tests/`；`src/`、`electron/`、`scripts/`、`.release/` 下不得新增 `__tests__`、共置测试文件或测试夹具；旧根 `test/` 不再使用。
+* `tests/` 根只保留基础设施和跨模块契约：`setup-*.ts`、`source-contract.ts`、`helpers/`、`layering-contract.test.ts`、`coupling-contract.test.ts`、`source-contract.test.ts`、`test-placement-contract.test.ts`、`setup-locale.test.ts`。
+* **新增/迁移测试**按生产模块路径镜像放置：`tests/src/<生产模块目录>/<文件名>.test.ts(x)`、`tests/electron/...`、`tests/scripts/...`；脚本浏览器交互夹具放 `tests/scripts/browser-fixtures/`，发布脚本测试放 `tests/release/`。
+* 当前仍有集中搬迁和 P1 分层迁移留下的存量测试留在原领域目录（例如测试 `src/application/**` 的用例暂在 `tests/src/services/**`、`tests/src/stores/**`）。不要复制这种错位继续新增；修改这些测试时可就地更新 import，但新文件必须放镜像目录。`tests/test-placement-contract.test.ts` 只保证镜像目录存在与命名边界，不逐个强制存量测试重命名。
+* 命名与运行器边界：`*.test.ts` / `*.test.tsx` 由 Node 套件运行，`*.browser.tsx` 由真实浏览器套件运行，`*.node-test.mjs` 由显式 Node 测试入口运行。Node 与浏览器测试共用 `tests/setup-locale.ts`（locale 通过异步 `beforeEach` 重置，避免 setup 抢先加载被测试 mock 的模块）。
 
 ---
 
-## 项目全景与技术架构
+## 二、系统全景与数据所有权
 
-ai-writer（代号 Vela）是一个面向长篇小说严肃创作的**本地优先（Local-first）桌面 IDE**。
+### 技术栈
 
-### 1. 技术栈构成
-* **宿主环境**：Electron + Node.js 22.19+（Windows x64）
-* **前端框架**：React 19 + TypeScript + Tailwind CSS
-* **状态管理**：Zustand（按领域拆分的专用 Store）
-* **核心编辑器**：CodeMirror 6（深度定制的小说排版、段落沉浸、行号计算、双语对齐、差异 Diff 比对）
-* **测试体系**：Vitest（单元测试）+ Vitest Browser Mode（基于 Playwright Chromium 的真实浏览器 DOM 测试）
-* **持久化**：
-  * 全局配置：`~/.vela/config.json`
-  * 模型凭据：`~/.vela/models.json`
-  * 最近工程：`~/.vela/recent-projects.json`
-  * 项目内部：`<项目根>/.vela/vela.db`（SQLite 权威事实表）与 `<项目根>/.vela/agent-durable/`（pi-durable 会话 JSONL 存储与索引）
-  * 旧版助手会话存档（只读迁移源）：`<项目根>/.vela/agent-sessions/`
+* **宿主**：Electron 41 + Windows x64 桌面应用，包管理器 `pnpm@11.21.0`，Node `>=22.19.0`（当前开发环境 24.x）；仓库按 Windows 单一工具链维护。
+* **渲染层**：React 19 + TypeScript + Tailwind CSS v4 + Zustand 5；编辑器为 CodeMirror 6（章节正文排版、草稿单元、diff 等）。
+* **主进程**：Electron 主进程 + better-sqlite3 + `@earendil-works/pi-*` 1.10（`pi-durable` / `pi-ai` / `pi-agent-core`）+ LanceDB（知识库向量）。
+* **测试**：Vitest（Node 套件）+ Vitest Browser Mode + Playwright Chromium（真实浏览器 DOM 套件）+ `scripts/run-node-test-suite.mjs` 的显式 Node 套件。
 
-### 2. 分层架构概览
+### 每类事实只有一个权威源
+
+不要把“SQLite”理解成整个应用所有数据的唯一存储；按事实归属区分：
+
+| 事实 | 权威存储 / 入口 | 说明 |
+| :--- | :--- | :--- |
+| 全局配置、外观、模型设置、最近项目 | `~/.vela/config.json`、`~/.vela/models.json`、`~/.vela/recent-projects.json` | 由 `electron/utils/config-utils.ts` 等定义；MCP 配置另存 `~/.vela/mcp_config.json` |
+| 项目创作事实 | `<项目根>/.vela/vela.db`（SQLite） | 项目核心、细纲、草稿/修订、审稿、定稿、后处理、连续性、叙事线、恢复/知识库元数据等；schema 与事务由 `electron/repositories/**` 拥有 |
+| 助手会话 | `<项目根>/.vela/agent-durable/<conversationId>/main.jsonl` + `.vela/agent-durable/index.json` | 唯一权威会话日志与索引；旧 `<项目根>/.vela/agent-sessions/**` 只是只读迁移源 |
+| 已定稿实体稿 | 从 SQLite 定稿事实发布/重建的物理 Markdown 投影 | 定稿事实以 SQLite 为准；物理文件失败可重试恢复，不能用旧文件内容回写覆盖数据库事实 |
+| 工作区普通文件 | 用户工作区文件（受文件 capability/路径围栏约束） | 通用 read/write/edit/bash 不等于可以绕过领域工具直接改数据库事实 |
+
+### 分层架构
 
 ```mermaid
-flowchart TD
-  subgraph UI ["前端展现层 (React / Tailwind / Zustand)"]
-    PresetsSettings["预设调度矩阵 (PresetsSettings)"]
-    ModelSettings["渠道与模型管理 (SettingsPage)"]
-    Editor["正文编辑器 (CodeMirrorEditor)"]
-    Sidebar["创作助手面板 (AgentInputBox / Conversation)"]
-    Stores["Store 状态层 (llm-store, project-store, agent-store)"]
+flowchart LR
+  subgraph Renderer["渲染层 src/"]
+    View["components/**<br/>React 视图与容器"]
+    App["application/**<br/>跨 store 用例、组合根端口实现"]
+    Stores["stores/**<br/>Zustand 状态容器"]
+    Clients["services/clients/**<br/>领域 IPC 客户端"]
+    Domain["services/**<br/>领域服务、生成运行时、纯适配"]
+    Shared["shared/** + hooks/utils/lib/tokens/i18n<br/>契约与根级辅助"]
+    Transport["services/ipc-client.ts<br/>唯一通用传输层"]
   end
 
-  subgraph Runtime ["前端运行时与协调层 (src/services/)"]
-    GenRuntime["生成运行时 (generation-runtime.ts)"]
-    GenHarness["上下文与预算管理 (generation-harness.ts)"]
-    ReasoningPolicy["推理策略解析 (reasoning-policy.ts)"]
-    WorkflowCommands["工作流命令集合 (BaseWorkflowCommand)"]
-  end
+  Preload["preload / window.velaAPI"]
+  Main["electron/**<br/>ipc-handlers、controllers、services、pi"]
+  Repos["repositories/**<br/>SQL 与事务"]
+  Lifecycle["database-lifecycle.ts"]
+  Database["database.ts<br/>低层连接生命周期"]
 
-  subgraph MainProcess ["主进程与基础设施 (electron/)"]
-    ConfigController["配置控制器 (config-controller.ts)"]
-    LLMController["LLM 通信控制器 (llm-controller.ts)"]
-    ParamPolicy["采样与思考参数转换 (generation-parameter-policy.ts)"]
-    PiAgent["Pi Agent 统一内核 (agent-session-manager.ts)"]
-    NativeDb["better-sqlite3 同步仓储 (database.ts)"]
-  end
-
-  UI --> Stores
-  Stores --> Runtime
-  Runtime --> MainProcess
+  View --> App
+  View --> Stores
+  View --> Clients
+  View --> Shared
+  App --> Stores
+  App --> Domain
+  App --> Clients
+  App --> Shared
+  Stores --> Domain
+  Stores --> Clients
+  Clients --> Transport
+  Domain --> Shared
+  Transport --> Preload
+  Preload --> Main
+  Main --> Repos
+  Main --> Lifecycle
+  Repos --> Database
+  Lifecycle --> Database
 ```
 
-### 分层硬性规则（由 tests/layering-contract.test.ts 守护，违规即测试红灯）
+图中的跨越 preload 的箭头是 IPC 边界，不是 TypeScript 静态 import；主进程不能静态依赖渲染层模块。
 
-1. **application/Store/Service/Shared 严禁依赖 components 视图层**（静态与动态 `import()` 均算违规）；`src/services/**` 不得依赖 stores/application/components，`src/stores/**` 不得依赖 application/components；
-2. **src/shared 契约层是叶子**：不得依赖 stores/services/application/components（含 `import type`）；
-3. **主进程运行时闭包纯净**：`electron/` 的运行时（值）依赖闭包不得进入渲染层 `src/services/ipc-client.ts`、`src/stores/`、`src/application/`、`src/components/`；主进程需要共享逻辑时，只允许引入环境无关模块（如 `src/shared/`、`src/services/prompt-templates-core.ts`、`src/services/agent/assistant-identity.ts`）；
-4. **根级辅助层**（hooks/utils/lib/tokens/i18n）不得依赖业务层；
-5. **运行时依赖图无环**：src 与 electron 的全部运行时（值）依赖（含动态 `import()`）构成严格 DAG；项目生命周期跨层编排通过 Seam 注入（project-store 的 `registerProjectLifecycleHooks` 由应用层协调器在组合根注册），「读当前项目」统一走 `src/services/active-project.ts` 的共享快照镜像，禁止直接跨层互导；
-6. **渲染层应用层与 IPC 唯一出口**（ADR 0012）：`src/application/**` 只承载跨 store 用例编排，可以依赖 stores/services/shared/helpers/prompts，不得依赖 components；服务层保持 store-free；渲染层通用 `src/services/ipc-client.ts` 只由 `src/services/clients/**` 使用，components/stores 不得直接导入，不得写原始 `ipc.invoke*`/`ipc.on` channel 或直接访问 `window.velaAPI`；`ipc-channels.ts` 只做按领域拆分后的聚合出口；
-7. **主进程项目数据库边界**（ADR 0013）：`electron/database.ts` 只允许 `electron/repositories/**` 与 `electron/database-lifecycle.ts` 导入；controller、Pi 工具和应用服务通过 repository/领域 service 与冻结项目会话访问数据；`electron/controllers/db-controller.ts` 只做领域子 controller 的组合注册；
-8. **只减不增的耦合契约**：`tests/coupling-contract.test.ts`（R6–R10）与 `tests/helpers/coupling-baseline.ts` 守护上述边界；迁移期间的基线条目只能删除，不得新增或扩大；新增 import/调用必须直接遵守最终规则；
+---
+
+## 三、分层硬性规则（由契约测试守护）
+
+以下规则是当前可执行事实，不只是口号。违反时先修代码；不要为了通过测试放宽契约。
+
+1. **单向依赖与 store-free 服务（R1/R6/R7）**
+   * `src/application/**` 负责跨 store 用例编排：可依赖 stores、services（含 clients）、shared、helpers、prompts，不得依赖 components；组件可以依赖 application。
+   * `src/services/**` 保持 store-free：不得依赖 stores、application、components。
+   * `src/stores/**` 不得依赖 application、components；store 需要触发生命周期/应用编排时通过组合根注入端口（见下）。
+   * `src/shared/**` 是叶子：不得依赖 stores/services/application/components（包括 `import type`）。
+   * `src/hooks|utils|lib|tokens|i18n/**` 根级辅助层不得依赖 components/stores/services/application。
+
+2. **渲染层 IPC 唯一出口（R8a/R8b）**
+   * `src/services/ipc-client.ts` 只允许 `src/services/clients/**` 使用；components、stores、application 的业务文件不得直接导入它，也不得写原始 `ipc.invoke*` / `ipc.on` / `ipc.once` / `ipc.send` channel，或直接访问 `window.velaAPI`。
+   * 领域客户端位于 `src/services/clients/**`（config、window、project、draft、blueprint、character、review、narrative、knowledge、llm、agent、mcp、skills、update、stats、post-process、finalization-data 等）。基础函数走当前/默认会话，`*WithSession` 函数显式接收冻结的 `ProjectSessionContext`；工作流与异步用例必须传调用方冻结的 session，不能重新读取当前项目。
+   * `src/shared/ipc/*.ts` 按领域定义 channel/类型；`src/shared/ipc-channels.ts` 只做聚合导出与 `AllInvokeChannels`/`AllEventChannels` 组合，保持既有 import 路径可用。不得把 channel 字符串重新散落到组件或 store。
+   * `src/services/finalization-client.ts` 已迁入 `src/services/clients/finalization-client.ts`；它因直接调用 preload 的定稿通道而保留 `window.velaAPI` 访问，但只能存在于 clients 边界。
+
+3. **运行时值依赖图必须无环（R5）**
+   * `src` 与 `electron` 的全部运行时（值）依赖，包括静态 import 与动态 `import()`，构成严格 DAG；`shared` 与 `electron` 子图也必须无环。
+   * 类型-only 边不等于运行时依赖；类型循环由 TypeScript 编译约束，不能借类型边引入运行时循环。新增 seam/端口必须在组件装配处解除方向冲突，而不是加 `@ts-ignore` 或让反向运行时 import 混过去。
+
+4. **主进程运行时闭包不能进入渲染层（R3）**
+   * `electron/**` 的值依赖闭包不得到达 `src/services/ipc-client.ts`、`src/stores/**`、`src/application/**`、`src/components/**`。
+   * 主进程需要共享逻辑时只引入环境无关的 `src/shared/**`、`src/prompts/**` 或明确列在契约测试允许范围内的纯辅助模块（如 `src/services/prompt-templates-core.ts`、`src/services/agent/assistant-identity.ts`）；不要从主进程 import 渲染层运行时。
+
+5. **渲染层组合根与端口（ADR 0012）**
+   * `src/main.tsx` 装配 React 并注入 `dialog-port` 的真实实现（`setDialogPort`）。
+   * `src/application/register-application-ports.ts` 在 `initProjectService()` 启动时注册并返回清理函数，`disposeProjectService()` 负责反注册。它连接 store 需要的端口与 application 实现：project lifecycle hooks、workflow UI listener、project workflow gate、agent editor snapshot provider、agent renderer action handler、generation runtime renderer environment。
+   * `src/services/ports/**` 与 `src/services/workflows/workflow-ui-port.ts` 是无状态端口契约；store/service 不得静态 import application 实现它们。新增端口时同步接入登记/清理生命周期，避免测试间泄漏或只注册一半。
+   * 应用层实现示例：`src/application/project/project-workflow-gate.ts`、`src/application/agent/{editor-snapshot,renderer-actions}.ts`、`src/application/generation/renderer-environment.ts`、`src/application/workflows/workflow-ui-bridge.ts`。
+
+6. **当前项目读取的真实边界**
+   * 渲染层非响应式的“当前项目”快照读取统一走 `src/services/active-project.ts`（`readActiveProject` / `readActiveProjectSession` / `isActiveProjectSession` / `matchActiveProjectSession`）；投影源是 `project-store` 提交时更新到 `src/shared/project-session-context.ts` 的只读镜像。不要绕过它去 import store。
+   * 该镜像只是便利入口，不是权限凭证。跨异步执行必须一开始就捕获并冻结 `ProjectSessionContext`/租约并传参；不能用执行中“再读当前项目”替代冻结会话。
+   * 主进程受信项目会话由 `electron/services/project-access.ts` 的 `ProjectAccessService` 持有；Pi 工具通过 `electron/pi/project-context.ts` 的 `capturePiProjectContext()` 获取冻结项目上下文，再经 repository 访问数据。不能把渲染层镜像当作主进程权限依据。
+
+7. **主进程数据库访问边界（R9 / ADR 0013）**
+   * `electron/database.ts` 只允许 `electron/repositories/**` 与 `electron/database-lifecycle.ts` 导入（以及它自己的测试）；controller、Pi 工具、services、`ipc-handlers.ts` 不得直接 import `database.ts`、`getProjectDb()`、`getCurrentProjectPath()`。
+   * `electron/database-lifecycle.ts` 是合法生命周期适配层，暴露打开/关闭/状态/路径查询/受控事务；`electron/controllers/project-controller.ts` 的项目打开/关闭/回滚经由它完成。领域读写走 repository；缺少仓库能力时新增 repository 方法并补测试，不要在 controller/工具里就地写 SQL。
+   * `electron/controllers/db-controller.ts` 只做组合注册；具体 handler 按领域位于 `electron/controllers/db/{project-core,blueprint,character,draft,continuity,narrative,review,workflow-records}.ts`，统一会话/路径/mutation guard 包装位于 `db/shared.ts`。新增 `db:*` channel 必须接入共享注册器与契约类型，保持 channel 名、参数、返回值与 guard 语义不变。
+
+8. **UI 公共入口与事件边界（R10 / P4）**
+   * `src/components/ui/**` 是纯展示基础组件：不得直接读取 stores，也不得直接使用事件总线。数据、文案、回调由容器或调用方注入；例如 `PostProcessStatusPanel` 由 `src/components/editor/PostProcessStatusContainer.tsx` 负责项目会话、数据加载与刷新订阅。
+   * 组件读取语言统一经 `src/components/i18n/use-i18n.ts`（重导出 `src/application/ui/i18n.ts` 的 `useI18n` / `getI18nState`）；组件不得直接 import `src/stores/locale-store.ts`。非组件应用代码读取语言也使用 `getI18nState()`，使 locale-store 只作为适配核心的唯一状态源。
+   * 组件不得直接 import 或 emit `globalEventBus`。跨组件领域刷新统一经 `src/application/ui/events.ts` 的适配函数（如 `emitRefreshResource`/`onRefreshResource`、`emitChapterDeletionUpdated`/`onChapterDeletionUpdated`、`onArchFileUpdated`、`onFinalizeComplete`、`onWorkflowComplete`）；适配层内部继续复用同一个总线实例，订阅返回解绑函数，行为不变。stores/services/application 自身仍可按原有契约使用 `shared/event-bus.ts`，但不要把它重新暴露给 components。
+
+9. **只减不增的耦合 ratchet（R6–R10）**
+   * `tests/coupling-contract.test.ts` 守护 service→store、store→application/components、components/store→ipc-client、原始 IPC/velaAPI 白名单、database.ts 导入者、components/ui→stores；`tests/helpers/coupling-baseline.ts` 的迁移基线已全部清零。
+   * 新增代码必须直接遵守最终规则；不得向 `coupling-baseline.ts` 添加条目或扩大集合。若你确需临时基线，先确认目标规则需要调整并有 ADR 与评审，而不是偷偷减弱测试。
 
 ### UI 反馈 Seam（dialog-port）
 
-* Store/Service 需要弹窗反馈（错误告警、破坏性确认）时，统一通过 `src/shared/dialog-port.ts` 的 `alertError` / `confirm` 转发，严禁直接（或动态）import `components/ui`；
-* `src/main.tsx` 作为组合根在启动时通过 `setDialogPort` 注入 `AlertDialog`/`Confirm` 的真实实现；测试用 `setDialogPort` 注入 mock，未注入时降级为 console，任何环境不崩溃。
+* Store/Service/Application 需要弹窗反馈（错误告警、破坏性确认）时，统一通过 `src/shared/dialog-port.ts` 的 `alertError` / `confirm` 转发，严禁直接（或动态）import `components/ui`。
+* `src/main.tsx` 的 `setDialogPort` 是生产组合根；测试用 `setDialogPort` 注入 mock，未注入时降级为 console，任何环境不崩溃。
 
 ---
 
-## 核心领域系统详解
+## 四、核心领域系统
 
-### 1. 渠道与模型体系（Channels & Models Separation）
-* **Channel（模型渠道 / 传输网关）**：
-  * 负责传输凭证与网络端点：`provider`（如 openai, gemini, deepseek, ollama, custom）、`protocol`、`baseUrl`、`apiKey`、`channelName`；
-  * 一个渠道下可以包含 1 个或多个具体模型。
-* **Model（具体执行模型）**：
-  * 负责模型本身执行维度的配置：`modelName`（提供商实际模型 ID）、`name`（用户别名）、`temperature`、`contextWindowTokens`、`maxOutputTokens`、`capabilities`；
-  * 单个模型的采样参数由该模型独立持有，严禁提升到渠道全局。
-* **统一分组展示**：
-  * 前端通过 `src/shared/agent-runtime.ts` 的 `groupModelsByChannel(models)` 函数将离散的模型档案按渠道进行稳定聚类，供所有下拉框和列表渲染。
+### 1. 渠道与模型（Channels & Models Separation）
+
+* **Channel（模型渠道 / 传输网关）**：传输凭证与端点（`provider`、`protocol`、`baseUrl`、`apiKey`、`channelName` 等），一个渠道可有多个模型。
+* **Model（具体执行模型）**：执行配置与档案（`modelName`、`name`、`temperature`、`contextWindowTokens`、`maxOutputTokens`、`capabilities` 等）；单个模型的采样参数不得提升为渠道全局。
+* 前端按渠道稳定分组展示模型：`src/shared/agent-runtime.ts` 的 `groupModelsByChannel(models)`；不要在组件里各自写聚类逻辑。
 
 ### 2. 创作环节模型与思考调度矩阵（Task Model Routing & Presets）
-系统将长篇小说全生命周期的 5 大幕后 AI 生成环节端到台前，让作者对幕后调用的模型和思考预算拥有 100% 知情权与支配权：
 
-| 环节标识 (`CreationTaskKey`) | 对应创作场景 | 运行时语义 |
+| 环节 (`CreationTaskKey`) | 对应场景 | 运行时语义 |
 | :--- | :--- | :--- |
-| `outline` | 《小说设定》面板中核心大纲、世界观、人物设定、金手指等字段生成 | `reasoningStage: 'planning'` |
+| `outline` | 《小说设定》里的核心大纲、世界观、人物设定、金手指等字段生成 | `reasoningStage: 'planning'` |
 | `planning` | 故事架构规划、分卷大纲、主支线推演、章节细纲拆解 | `reasoningStage: 'planning'` |
-| `drafting` | 编辑器章节正文起草、段落扩写、剧情续写、对话生成 | `reasoningStage: 'drafting'` |
-| `review` | 审稿面板错漏排查、前后文冲突检测、伏笔核验、正文润色 | `reasoningStage: 'review'` |
-| `assistant` | 右侧边栏 AI 创作助手日常灵感碰撞、设定问答 | `reasoningStage: 'general'` |
+| `drafting` | 章节正文起草、段落扩写、剧情续写、对话生成 | `reasoningStage: 'drafting'` |
+| `review` | 审稿错漏排查、前后文冲突检测、伏笔核验、正文润色 | `reasoningStage: 'review'` |
+| `assistant` | 右侧边栏 AI 创作助手日常问答与灵感协作 | `reasoningStage: 'general'` |
 
-* **双层调度机制**：
-  * **全局默认基准**：在「预设」顶部设置 `defaultModelId`（全局默认模型）与 `defaultThinkingLevel`（全局默认思考）；
-  * **环节级配置**：下方 5 个环节的模型下拉框选择 `全局默认` 时，自动跟随基准；思考下拉框选择 `全局默认` 时，自动跟随基准思考；单独指定时则专属覆盖。
-* **解析服务接口**：
-  * `useLLMStore.getState().resolveTaskModelId(taskKey)`：解析该环节当前应使用的具体模型 ID（优先专属，优雅回退到默认）；
-  * `useLLMStore.getState().resolveTaskThinkingLevel(taskKey)`：解析该环节当前应使用的思考强度（关闭/低/中/高/最高）。
+* 全局基准为 `defaultModelId` 与 `defaultThinkingLevel`；环节级配置选择“全局默认”时自动跟随，否则用专属覆盖。
+* 解析入口在 `useLLMStore.getState()`：`resolveTaskModelId(taskKey)` 与 `resolveTaskThinkingLevel(taskKey)`；实际生成必须通过 `GenerationRuntime`（或 assistant 的 pi 运行时）解析，不要在组件内自行 fallback。
 
 ### 3. 统一思考与推理策略（Reasoning Policy Engine）
-* 位于 `src/shared/reasoning-policy.ts`，是整个应用唯一的推理能力计算 Seam；
-* 将抽象的业务意图（`off` | `low` | `medium` | `high` | `max`）映射为不同 Provider 的真实 API 参数：
-  * **OpenAI / Relay**：映射为 `reasoning_effort: 'low' | 'medium' | 'high'`；
-  * **Google Gemini**：映射为 `thinkingBudget: 0 | 1024 | 8192 | 24576`；
-  * **DeepSeek V4**：映射为 `thinking: { type: 'enabled', reasoning_effort: ... }` 或 `thinking: { type: 'disabled' }`；
-* **安全优雅降级**：若模型本身不支持推理思考（`capabilities.reasoning !== true`），策略自动返回 `status: 'unsupported'`，底层直接发起标准采样请求，绝不会发送非法字段给服务商导致报错中断。
-* **作用范围**：工作流生成与单次生成仍按模型档案应用温度/思考预算策略；助手会话改由 pi-durable 驱动后，只使用 pi-durable / pi-ai 原生支持的模型与思考等级，不再向助手请求写入应用自定的温度或思考预算补丁。
 
-### 4. 生成运行时与任务取消调度（Generation Runtime & AbortSignal）
-* 位于 `src/services/generation/generation-runtime.ts`；
-* 生成请求统一封装为 `GenerationCompletionRequest`（携带 `modelId`、`messages`、`plan`、`signal` 与 `submitTool`）；
-* 请求直接绑定标准的 Web 标准 `AbortSignal`；用户点击取消或组件卸载时立即触发中断，安全终止远程 HTTP 连接与本地流式响应，杜绝请求悬挂与资源泄漏。
+* `src/shared/provider-presets.ts` 拥有内置 Provider、模型能力和 `reasoningAdapter` / `providerValues` 映射；`src/shared/reasoning-policy.ts` 将抽象意图（`off | low | medium | high | max`）解析为有效推理等级、状态（`mapped | capped | forced | unsupported` 等）和 Provider 指令；主进程 `electron/llm/generation-parameter-policy.ts` 把指令落到请求参数。
+* 支持 `openai-reasoning-effort`、`gemini-thinking-budget`、`deepseek-v4-thinking` 等适配器；具体数值与能力以 provider preset 数据为准，不要在 UI/服务中复制一份映射。
+* 模型不支持推理时，策略返回 `unsupported` 并安全降级，不发送非法参数；若用户请求被 Provider 实际上限裁剪，保留可解释回执。
+* 工作流与单次生成按模型档案/Provider 指令应用温度与思考策略；assistant 会话改由 pi-durable/pi-ai 原生模型与思考等级驱动，不再向 assistant 请求注入应用自定的温度或思考预算补丁。
 
-### 5. Pi Durable 内核与单一真实数据源（Single Source of Truth）
-* **深度复用 Pi Durable，拒绝盲目自研**：
-  * 助手对话的多轮循环、工具任务、重试、自动压缩与崩溃恢复由 `@earendil-works/pi-durable` 的 `Harness` 承担，模型与底层传输走 `@earendil-works/pi-ai`，基于标准 Function Calling；
-  * 当前依赖为 Pi `1.10.x`：`pi-agent-core` 只保留 `Agent` / 工具循环，旧的 `AgentHarness` / `SessionRepo` / `ExecutionEnv` / Skills 等实验性 harness API 已移除。Vela 在 `electron/pi/` 中通过 `agent-session.ts` 把领域工具、执行工具、确认钩子、系统提示与用量记账适配到 pi-durable 扩展；`execution-env.ts` + `local-execution-env.ts` + `execution-tools.ts` 仍是应用自有的执行环境与 read/write/edit/bash；`agent-system-prompt.ts` + `electron/services/writing-skill-catalog.ts` 是应用自有技能目录。新增能力优先复用 pi-durable 的扩展/钩子/watch API 与 `pi-ai`，不要引入已移除的 Pi 旧 harness 导入。
-* **物理仓储唯一真实数据源**：
-  * 彻底废除前端 `agent-conversations.json` 双轨写盘与防抖定时器；
-  * 每个 Vela 会话对应 `<项目>/.vela/agent-durable/<id>/` 下独立的 pi-durable JSONL storage（`main.jsonl` + 文档日志），由 `AgentConversationStore` + `DurableConversationSession`（`electron/pi/agent-conversation-store.ts` / `durable-conversation-store.ts`）管理；`.vela/agent-durable/index.json` 是应用侧元数据索引（标题、配置快照、legacy 来源）。
-  * 旧 `<项目>/.vela/agent-sessions/**/*.jsonl`（Pi v4 与上一版 vela-v1）在首次列出、打开或重命名时自动迁移进 pi-durable 存储；旧文件只读不改（删除会话时才清理），迁移记录写入索引，绝不重复导入。旧会话读取与折叠逻辑保留在 `agent-session-store.ts` / `durable-entry-mapping.ts`。
-* **双模态执行总开关**：
-  * 边栏助手支持 `[ 计划 | 写作 ]` 双模态切换；
-  * **写作模式**：创作工具调用全自动静默放行物理落盘，零弹窗阻断；
-  * **计划模式**：弹出清晰的 Diff 审查卡片，支持用户审阅确认。
-* **受控 Seam 协议（Zero Raw Write）**：
-  * 严禁大模型裸写数据库或直改物理小说事实，所有事实变更必须通过强类型的 Domain Tool（如 `propose_chapter_blueprint`、`novel_config`）提交。
+### 4. 生成运行时与取消（Generation Runtime & AbortSignal）
 
-### 6. SQLite 嵌入式存储与跨环境双 ABI 并存机制
-* **存储底座选型**：使用 `better-sqlite3` 作为小说工程本地主数据库（`.vela/vela.db`），保障 ACID 事务回滚与同步低延迟；
-* **双二进制旁路架构（Dual-ABI Architecture）**：
-  * Electron 桌面端固定使用 `node_modules/better-sqlite3/build/Release/`（Electron ABI）；
-  * Node.js 终端测试通过 `scripts/native-abi.mjs` 自动下载/构建至 `node_modules/.native-abi/` 旁路沙盒，并通过 Vitest `Module._load` 钩子定向引流；
-  * 桌面端写作与终端跑全量测试并发运行，永不发生 ABI 冲突与 EBUSY 崩溃。
+* 位于 `src/services/generation/generation-runtime.ts`；请求统一封装为 `GenerationCompletionRequest`（`modelId`、`messages`、`plan`、`signal`、可选 `submitTool` 等），并绑定标准 `AbortSignal`。
+* 运行时通过 `GenerationRuntimeEnvironment` 读取默认模型、创意策略、模型档案和实际流式完成函数；默认渲染环境由 `src/application/generation/renderer-environment.ts` 实现，在组合根经端口注册。services 不直接读 llm/project store（P1 已清零），测试若需要默认环境应显式注册或传入 environment。
+* 取消/卸载必须触发 abort，运行时负责取消主进程流并清理监听；新增长时生成路径不得自建不受控的请求循环。
+
+### 5. Pi Durable 内核与会话事实源
+
+* **复用 Pi 原生内核**：多轮循环、工具调用、重试、压缩与恢复由 `@earendil-works/pi-durable` 的 `Harness` 承担，模型传输走 `@earendil-works/pi-ai`，领域工具通过 `electron/pi/tool-types.ts` / `submit-tools.ts` 适配。`@earendil-works/pi-agent-core` 1.10 在这里主要提供 `AgentTool`/消息类型等，不要再引入旧的实验性 `AgentHarness`/`SessionRepo`/`ExecutionEnv`/Skills API。
+* 应用自有组合位于 `electron/pi/`：`agent-session.ts` 把 domain tools、execution tools、确认钩子、系统提示、用量记账接到 durable harness；`execution-env.ts`、`confined-execution-env.ts`、`local-execution-env.ts`、`execution-tools.ts` 提供 read/write/edit/bash 的受控执行环境；`agent-system-prompt.ts` 与 `electron/services/writing-skill-catalog.ts` 负责系统提示/技能目录。
+* **会话数据唯一权威**：每个会话的 durable JSONL 位于 `<项目>/.vela/agent-durable/<id>/`（`main.jsonl` + 文档日志），由 `AgentConversationStore` + `DurableConversationSession`（`electron/pi/agent-conversation-store.ts`、`durable-conversation-store.ts`）管理；`.vela/agent-durable/index.json` 存标题、配置快照、legacy 来源。前端不得恢复 `agent-conversations.json` 双轨或防抖写盘。
+* 旧 `<项目>/.vela/agent-sessions/**/*.jsonl`（Pi v4 / 旧 vela-v1）在列出、打开、重命名时迁移进 durable 存储；旧文件只读不改（删除会话时才清理），迁移记录写入索引，不重复导入。旧读取/折叠在 `agent-session-store.ts` / `durable-entry-mapping.ts`。
+* **双模态执行**：边栏有 `plan` 与 `writing` 模式。`writing` 会自动放行常规领域创作工具落盘，但不是无限制静默：`bash`、MCP 写入、`manage_skills` 安装、`delete_review_report` 等高风险/敏感操作仍走确认；`plan` 模式对配置为需确认的写入操作展示审核卡/Diff，用户确认后才提交。不要把写作模式描述成“零确认”，也不要绕过确认钩子。
+* **受控 Seam / Zero Raw Write**：大模型不得通过裸 SQL 直接写 SQLite 事实，也不得用通用文件工具绕过领域 proposal/commit 流程改定稿、细纲、角色名册等权威事实。需要改变领域事实时走对应 Domain Tool 与确认/提交 seam；通用 read/write/edit/bash 只处理工作区文件与辅助材料。
+
+### 6. SQLite 与跨环境双 ABI
+
+* `better-sqlite3` 是项目创作事实的 SQLite 底座（`<项目>/.vela/vela.db`），事务回滚与同步低延迟由 repository 持有；参见上文数据库边界。
+* **Electron 运行时**使用包内 `node_modules/better-sqlite3/build/Release/` 的 Electron ABI；`pnpm run rebuild:electron`（或 `predev`）通过 `scripts/prepare-native-for-electron.mjs` 准备。
+* **Node 测试**不覆盖 Electron 的 Release：`pretest` 运行 `scripts/prepare-native-for-node.mjs`，把 sidecar 放到 `node_modules/.native-abi/better-sqlite3/<node-abi-key>/better_sqlite3.node`（必要时优先复用/下载）；Vitest 通过 alias 指向 `scripts/better-sqlite3-node.cjs` 与 `tests/setup-better-sqlite3.ts` 加载该 sidecar。
+* 因此桌面端开着时也可以并行跑 Node 测试，不共享同一 `.node` 文件；不要为了修测试去覆盖应用用的 `build/Release`。
 
 ---
 
-## 工程开发与验证命令（Developer Cheat Sheet）
+## 五、开发与验证命令
 
-### 1. 运行环境（Windows-only）
-* 本项目按 Windows x64 单一工具链维护：Node.js 22.19+（当前 24.x）、pnpm 11.21.0（`packageManager` 锁定）。
-* 所有 `pnpm` / `node` / Electron 命令都在 Windows 终端（PowerShell 或 CMD）中执行；仓库的 `node_modules` 按 Windows ABI 落盘。
-* 首次配置在仓库根目录执行：
+### 环境
+
+* Windows x64；Node `>=22.19.0`（当前开发环境 24.x），`pnpm@11.21.0`；首次配置：
   ```powershell
   corepack enable
   pnpm install
   ```
 
-### 2. 核心验证命令
-* **全局 TypeScript 类型检查**：
-  ```powershell
-  pnpm run typecheck
-  ```
-* **运行单元测试 (Unit Tests)**：
-  ```powershell
-  pnpm test -- tests/<module-path>/<name>.test.ts
-  ```
-* **运行真实浏览器 DOM 测试 (Browser Tests)**：
-  ```powershell
-  pnpm test:browser -- tests/src/<module-path>/<name>.browser.tsx
-  ```
-* **运行显式 node:test 测试**：
+### 常用命令
+
+```powershell
+pnpm run typecheck                         # tsc --noEmit，必须 exit 0
+pnpm test -- tests/<path>/<file>.test.ts   # Node/Vitest 定向套件
+pnpm test                                  # 全量 Node 套件
+pnpm test:browser -- tests/src/<...>.browser.tsx
+pnpm test:browser                          # 全量浏览器套件（Chromium）
+pnpm test:node                             # 显式 Node 测试入口（scripts/run-node-test-suite.mjs）
+pnpm run build                             # 生成提示词模块后 tsc + vite build
+pnpm run lint                              # ESLint；改动文件保持 0 warnings，全量结果可能含既有历史告警
+pnpm run check:i18n                        # i18n 覆盖检查
+pnpm run check:prompts                     # 生成提示词模块一致性
+pnpm dev                                   # 开发服务器；vite-plugin-electron 根据主进程文件变化重载
+```
+
+* 直接运行单个 node:test 文件：
   ```powershell
   node --test tests/scripts/lib/continuity-calibration.node-test.mjs
   ```
-* **触发 Electron 进程热重载**：修改 `electron/` 下的主进程文件并保存，`pnpm dev` 会自动重启 Electron。
+* `pnpm dev` 的端口/资源约束与主进程热重载由 `scripts/dev.mjs` 和 Vite 配置决定；不要另起未托管的开发服务器。
+* **已知基线**：在未配置真实 Provider 凭据/测试网关的环境中，`tests/scripts/real-provider-generation-qualification.test.ts` 会出现环境性失败（当前基线 7 项失败）；它是真实 Provider 资格验证，不应为通过它而删弱测试。除此之外，任何 Node/browser 失败都应视为本次改动回归。历史浏览器失败 `chapter-card-ledger-ux` 的旧术语断言已修复，当前浏览器套件全绿。
 
 ---
 
-## 编码清单（Agent Checklist）
+## 六、编码清单（提交前逐项自检）
 
-在提交任何更改前，请对照以下清单逐项自检：
-1. [ ] **无 Emoji**：UI、文案、下拉框、标题中没有任何 Emoji 表情符号。
-2. [ ] **类型无误**：运行 `pnpm run typecheck` 退出码为 0，无任何 TypeScript 类型错误或未使用的变量警告。
-3. [ ] **测试通过**：相关的 `pnpm test -- tests/...` 和 `pnpm test:browser -- tests/...` 全部通过；新增测试全部落在 `tests/`。
-4. [ ] **渠道与模型解耦**：没有把通道层字段写进模型层，也没有把业务预设塞进模型基础设施层。
-5. [ ] **即时生效**：所有的设置项保存均通过 IPC 自动持久化，无冗余的手动保存阻断。
-6. [ ] **原生复用**：优先复用 Pi Agent 与现有领域 Seam，严禁私自编写自研循环或绕过 Seam 直写文件。
-7. [ ] **分层与测试布局守护**：`tests/layering-contract.test.ts`、`tests/coupling-contract.test.ts`、`tests/test-placement-contract.test.ts` 全绿；未新增跨层反向依赖（含动态 import/type import）、原始 IPC 直连或数据库句柄外泄，弹窗反馈统一走 `dialog-port`，未引入新的运行时依赖环，也未扩大 `tests/helpers/coupling-baseline.ts` 的基线。
+1. [ ] 无 Emoji；新文案符合精炼与现有双语 `text(zh, en)` 风格；不为非自动保存表单虚构自动保存，也不为自动保存项增加多余保存按钮。
+2. [ ] `pnpm run typecheck` exit 0；相关定向 Node/browser 测试通过；新增测试位于 `tests/` 的镜像目录，未新增 `__tests__`/共置测试。
+3. [ ] 未把通道层字段塞进模型层，未把业务预设塞进模型基础设施；模型/环节路由优先复用现有 store 解析与 Provider preset。
+4. [ ] 分层未反向：application 不依赖 components；services 不依赖 stores/application；stores 不依赖 application/components；shared 不依赖业务层；主进程闭包不进入渲染层。
+5. [ ] 渲染层 IPC 只用 `src/services/clients/**` 领域客户端：不新增原始 `ipc.invoke*`/`ipc.on`/`velaAPI`；异步工作流传冻结 `ProjectSessionContext`，不读当前项目绕过冻结会话。
+6. [ ] 主进程数据访问走 repository 或 `database-lifecycle.ts`/`ProjectAccess`；不 import `database.ts`，不直接 `getProjectDb()`/`getCurrentProjectPath()`；新 `db:*` handler 接入 `electron/controllers/db/**` 共享注册与 guard。
+7. [ ] 组件不直接 import `locale-store` 或 `globalEventBus`；`components/ui/**` 保持纯展示（只通过 props/hooks 适配层），事件刷新走 `src/application/ui/events.ts`；界面语言用 `useI18n`/`getI18nState`。
+8. [ ] store/service 需要应用能力时走 `src/services/ports/**` 并经 `registerApplicationPorts`/`initProjectService` 注册和清理；不静态 import application。
+9. [ ] `pnpm test -- tests/layering-contract.test.ts tests/coupling-contract.test.ts tests/test-placement-contract.test.ts` 全绿；`tests/helpers/coupling-baseline.ts` 基线保持为空，不新增/扩大条目。
+10. [ ] 优先复用 Pi Durable/pi-ai/现有领域 Seam；不编写自研多轮循环、不裸写数据库事实、不用正则猜历史数据；改动涉及架构规则时同步更新 ADR/本文件及相应契约测试。
