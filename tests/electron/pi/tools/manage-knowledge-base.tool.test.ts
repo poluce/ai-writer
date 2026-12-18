@@ -19,14 +19,14 @@ vi.mock('../../../../electron/services/knowledge-base-loader', () => ({
   knowledgeBaseLoader: {
     run: vi.fn(async (op: (kb: Record<string, unknown>) => unknown) => {
       return op({
-        searchKnowledge: vi.fn(async (query: string, _path: string, _proto: string, _model: unknown, _topK: number) => [
+        searchKnowledge: vi.fn(async (query: string) => [
           { text: `关于 ${query} 的深度考据资料`, score: 0.92, fileName: '历史考据.md' },
         ]),
-        searchKnowledgeFTS: vi.fn(async (query: string, _path: string, _topK: number) => [
+        searchKnowledgeFTS: vi.fn(async (query: string) => [
           { text: `FTS: ${query}`, score: 0.85, fileName: '历史考据.md' },
         ]),
         listDocuments: vi.fn(async () => [...mockState.docs]),
-        importText: vi.fn(async (_text: string, _fileName: string) => ({
+        importText: vi.fn(async () => ({
           success: true,
           docId: 'new-doc-id',
           chunkCount: 4,

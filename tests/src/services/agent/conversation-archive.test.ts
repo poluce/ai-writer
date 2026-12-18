@@ -16,11 +16,6 @@ vi.mock('../../../../src/services/ipc-client', () => ({
   },
 }))
 
-const sessionA = {
-  projectId: 'a',
-  projectPath: 'C:\\novels\\A',
-}
-
 describe('single source of truth conversation archive', () => {
   beforeEach(() => {
     invoke.mockReset()
@@ -48,7 +43,7 @@ describe('single source of truth conversation archive', () => {
       ],
     })
 
-    const archive = await loadProjectAgentConversations(sessionA)
+    const archive = await loadProjectAgentConversations()
     expect(invoke).toHaveBeenCalledWith('agent:list-conversations')
     expect(archive.activeConversationId).toBe('p-1')
     expect(archive.conversations).toHaveLength(1)
@@ -56,7 +51,7 @@ describe('single source of truth conversation archive', () => {
   })
 
   it('flushAgentConversations resolves immediately as a safe no-op without writing files', async () => {
-    await expect(flushAgentConversations(sessionA)).resolves.toBeUndefined()
+    await expect(flushAgentConversations()).resolves.toBeUndefined()
     expect(invoke).not.toHaveBeenCalledWith('agent:save-global-conversations', expect.anything())
   })
 })

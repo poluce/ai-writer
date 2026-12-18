@@ -18,7 +18,7 @@ const projectPath = 'C:\\novels\\same-project'
 
 const originalLocale = useLocaleStore.getState().locale
 
-function projectWithLease(_projectId = 'same-project-id') {
+function projectForSession() {
   return {
     id: 'same-project-id',
     name: 'Same project',
@@ -31,7 +31,7 @@ beforeEach(() => {
   mocks.alertError.mockReset()
   useLocaleStore.setState({ locale: 'en-US' })
   useEditorStore.getState().clearTabs()
-  useProjectStore.setState({ currentProject: projectWithLease('lease-B') })
+  useProjectStore.setState({ currentProject: projectForSession() })
   setActiveProjectSessionContext({
     projectId: 'same-project-id',
     projectPath,

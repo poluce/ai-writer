@@ -1,4 +1,3 @@
-import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import type { AgentConversationArchive } from '../../shared/agent-conversation-archive'
 import { logFailure } from '../../shared/fail-log'
 import { agentListConversations } from '../clients/agent-client'
@@ -10,9 +9,7 @@ import { agentListConversations } from '../clients/agent-client'
  * 前端不再维护双轨写盘逻辑、防抖定时器或本地 agent-conversations.json 镜像。
  */
 
-export async function loadProjectAgentConversations(
-  _projectSession?: ProjectSessionContext | null,
-): Promise<AgentConversationArchive> {
+export async function loadProjectAgentConversations(): Promise<AgentConversationArchive> {
   try {
     const result = await agentListConversations()
     return {
@@ -30,9 +27,7 @@ export async function loadProjectAgentConversations(
  * 原生会话单数据源下，所有条目在每一次模型生成时由底层即时写入 .jsonl。
  * 此函数保留为 No-op 以兼容已有调用点，零延迟、不阻塞退出。
  */
-export async function flushAgentConversations(
-  _projectSession?: ProjectSessionContext | null | undefined,
-): Promise<void> {
+export async function flushAgentConversations(): Promise<void> {
   return Promise.resolve()
 }
 

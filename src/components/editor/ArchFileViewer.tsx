@@ -117,6 +117,8 @@ function ArchFileViewerSession({
   const savedContentRef = useRef(initialSavedContent)
   // 编辑器当前内容（用 ref 而非 state，避免每次键入都重渲染导致光标跳末尾）
   const currentContentRef = useRef(initialContent)
+  // 仅镜像空内容标记供渲染使用；正文仍留在 ref 中，避免每次键入都改写 CodeMirror 的 content。
+  const [isContentBlank, setIsContentBlank] = useState(() => initialContent.trim() === '')
   // 传给 CodeMirrorEditor 的初始内容（只有『外部重载』时才更新，不随用户键入变化）
   const [editorContent, setEditorContent] = useState(initialContent)
 
@@ -156,6 +158,9 @@ function ArchFileViewerSession({
     : ARCH_PROJECT_MISMATCH_MESSAGE
 
   // 外部内容更新时的热重载（拦截 store.syncTabContent 带来的 props.content 更新）
+  // 这是“props 切换到外部新内容”的事件式同步：决定是否应用时要同时读写 reloadGate 与编辑器状态，
+  // 不能拆成渲染期派生；仅在内容真正变化时才落地，不会形成渲染回环。
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!projectMatches) return
     const decision = decideArchExternalRefresh({
@@ -176,6 +181,7 @@ function ArchFileViewerSession({
       savedContentRef.current = initialContent
       currentContentRef.current = initialContent
       setEditorContent(initialContent)
+      setIsContentBlank(initialContent.trim() === '')
       if (isStructuredStep) {
         const parsed = parseDynamicArchSections(defaultStepTitle, initialContent)
         setDocumentTitle(parsed.documentTitle)
@@ -185,6 +191,7 @@ function ArchFileViewerSession({
       setRefreshBlockedMessage(null)
     }
   }, [defaultStepTitle, initialContent, isStructuredStep, projectMatches, tabId])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
 
   // 内容变化回调：更新 ref，不触发重渲染，避免 content prop 回传导致光标跳末尾
@@ -193,6 +200,7 @@ function ArchFileViewerSession({
     reloadGateRef.current.recordContentChange()
     setLoading(false)
     currentContentRef.current = md
+    setIsContentBlank(md.trim() === '')
     const storeAction = archEditStoreAction({
       savedContent: savedContentRef.current,
       currentContent: md})
@@ -347,6 +355,7 @@ function ArchFileViewerSession({
         savedContentRef.current = decision.content
         currentContentRef.current = decision.content
         setEditorContent(decision.content)
+        setIsContentBlank(decision.content.trim() === '')
         if (isStructuredStep) {
           const parsed = parseDynamicArchSections(defaultStepTitle, decision.content)
           setDocumentTitle(parsed.documentTitle)
@@ -418,6 +427,7 @@ function ArchFileViewerSession({
     savedContentRef.current = projection
     currentContentRef.current = projection
     setEditorContent(projection)
+    setIsContentBlank(projection.trim() === '')
     setIsDirty(false)
     writeArchEditState(useEditorStore.getState(), tabId, projection, 'sync-saved')
   }, [initialSavedContent, isCharacterProjection, rosterSnapshot?.renderedMarkdown, tabId])
@@ -529,7 +539,7 @@ function ArchFileViewerSession({
             </div>
           )}
 
-          {currentContentRef.current.trim() === '' && (
+          {isContentBlank && (
             <div className="p-3 mb-4 rounded-lg text-xs" style={{ backgroundColor: 'var(--color-editor-bg)', color: 'var(--color-text-muted)', border: '1px solid var(--color-border)' }}>
               {text(
                 '尚未填写内容，点击右上角「AI 构思」或直接在此编辑...',

@@ -914,7 +914,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
           ))
         }
         const { flushAgentConversations } = await import('../services/agent/conversation-archive')
-        await flushAgentConversations(projectSession)
+        await flushAgentConversations()
         const result = await dbCloseWithSession(projectSession, projectPath)
         requireIpcSuccess(result, '关闭项目数据库')
         if (!sameProjectSessionContext(

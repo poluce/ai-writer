@@ -79,7 +79,7 @@ export function ChannelCard({
     </div>
   )
 }
-export function providerIcon(provider: string): ReactNode {
+function providerIcon(provider: string): ReactNode {
   const commonProps = { size: 18, strokeWidth: 1.8 }
 
   switch (provider) {

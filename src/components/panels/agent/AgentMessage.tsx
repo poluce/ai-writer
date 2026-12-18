@@ -1,7 +1,7 @@
 /**
  * 单条消息渲染：用户气泡、助手 Markdown、工具折叠条 / 确认卡 / 产物卡。
  */
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
   Check,
   Copy,
@@ -85,12 +85,12 @@ function ToolCallsCollapsibleSection({
 }) {
   const summary = getToolSummary(toolCalls, text)
   const [expanded, setExpanded] = useState(summary.hasWaitingConfirm)
-
-  useEffect(() => {
-    if (summary.hasWaitingConfirm) {
-      setExpanded(true)
-    }
-  }, [summary.hasWaitingConfirm])
+  const [wasWaitingConfirm, setWasWaitingConfirm] = useState(summary.hasWaitingConfirm)
+  // 待确认操作首次出现时自动展开全部工具明细；之后仍允许作者手动收起。
+  if (wasWaitingConfirm !== summary.hasWaitingConfirm) {
+    setWasWaitingConfirm(summary.hasWaitingConfirm)
+    if (summary.hasWaitingConfirm) setExpanded(true)
+  }
 
   const visibleCalls = expanded
     ? toolCalls

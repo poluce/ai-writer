@@ -1,6 +1,7 @@
 import { renderToString } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { BottomPanelTabs, runningTaskCount } from '../../../../src/components/panels/BottomPanelTabs'
+import { runningTaskCount } from '../../../../src/components/panels/bottom-panel-tabs-model'
+import { BottomPanelTabs } from '../../../../src/components/panels/BottomPanelTabs'
 import { useLayoutStore } from '../../../../src/stores/layout-store'
 
 describe('BottomPanelTabs', () => {

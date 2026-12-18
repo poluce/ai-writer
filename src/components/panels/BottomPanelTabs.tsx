@@ -2,6 +2,7 @@ import { Cpu, ListChecks, ScrollText } from 'lucide-react'
 import { useLayoutStore, type BottomTab } from '../../stores/layout-store'
 import { useWorkflowStore } from '../../stores/workflow-store'
 import { useI18n } from '../i18n/use-i18n'
+import { runningTaskCount } from './bottom-panel-tabs-model'
 
 /** 底部面板的三个页签；顺序即展示顺序。 */
 const BOTTOM_TABS: ReadonlyArray<{
@@ -14,11 +15,6 @@ const BOTTOM_TABS: ReadonlyArray<{
   { id: 'log', zh: '日志', en: 'Logs', Icon: ScrollText },
   { id: 'models', zh: '模型调用', en: 'Model calls', Icon: Cpu },
 ]
-
-/** 任务页签上的运行中数量：只统计正在跑或等待中的任务。 */
-export function runningTaskCount(runs: ReadonlyArray<{ status?: string }>): number {
-  return runs.filter(r => r.status === 'running' || r.status === 'waiting').length
-}
 
 /**
  * 底部面板页签条。

@@ -27,7 +27,8 @@ import { Input } from '../ui/Input'
 import { Label } from '../ui/Label'
 import { NativeSelect } from '../ui/NativeSelect'
 import { Textarea } from '../ui/Textarea'
-import { SEVERITY_META, SeverityIcon, severityCopy } from './ReviewSeverityBadge'
+import { SEVERITY_META, severityCopy } from './review-severity'
+import { SeverityIcon } from './ReviewSeverityBadge'
 import {
   chapterGoalStatusLabel,
   normalizeSeverity,

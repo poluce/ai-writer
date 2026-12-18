@@ -90,15 +90,14 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
     }
     return DEFAULT_TOC_WIDTH
   })
-  const tocWidthRef = useRef(tocWidth)
-  tocWidthRef.current = tocWidth
   const [isResizingToc, setIsResizingToc] = useState(false)
 
   const handleSashPointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault()
     setIsResizingToc(true)
     const startX = e.clientX
-    const startWidth = tocWidthRef.current
+    const startWidth = tocWidth
+    let lastWidth = startWidth
 
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
@@ -106,7 +105,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
     const onPointerMove = (ev: PointerEvent) => {
       const delta = ev.clientX - startX
       const nextWidth = Math.min(Math.max(startWidth + delta, MIN_TOC_WIDTH), MAX_TOC_WIDTH)
-      tocWidthRef.current = nextWidth
+      lastWidth = nextWidth
       setTocWidth(nextWidth)
     }
 
@@ -117,7 +116,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerUp)
       try {
-        localStorage.setItem('synopsis_toc_width', String(tocWidthRef.current))
+        localStorage.setItem('synopsis_toc_width', String(lastWidth))
       } catch {
         // ignore
       }
@@ -125,7 +124,7 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
 
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
-  }, [])
+  }, [tocWidth])
   const requestGate = useRef(new LatestRequestGate())
   /** 右侧整份文档的滚动容器与各段落元素（左侧目录滚动定位用）。 */
   const scrollRef = useRef<HTMLDivElement | null>(null)

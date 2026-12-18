@@ -1113,7 +1113,7 @@ if (typeof window !== 'undefined') {
     if (!currentSession) return
     try {
       const { loadProjectAgentConversations } = await import('../services/agent/conversation-archive')
-      const archive = await loadProjectAgentConversations(currentSession)
+      const archive = await loadProjectAgentConversations()
       useAgentStore.getState().hydrateFromArchive(currentSession, archive)
     } catch {
       // ignore

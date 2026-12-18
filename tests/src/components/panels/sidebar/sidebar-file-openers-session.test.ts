@@ -18,7 +18,7 @@ import { useProjectStore } from '../../../../../src/stores/project-store'
 
 const projectPath = 'C:\\novels\\same-project'
 
-const projectWithLease = (_projectId = 'same-project-id') => ({
+const projectForSession = () => ({
   id: 'same-project-id',
   name: 'Same project',
   path: projectPath,
@@ -38,7 +38,7 @@ function deferred<T>() {
 beforeEach(() => {
   mocks.toastError.mockReset()
   useEditorStore.getState().clearTabs()
-  useProjectStore.setState({ currentProject: projectWithLease('lease-A') })
+  useProjectStore.setState({ currentProject: projectForSession() })
   setActiveProjectSessionContext({
     projectId: 'same-project-id',
     projectPath,
@@ -97,7 +97,7 @@ describe('sidebar file openers keep the original project session', () => {
     const opening = openChapterFile(`${projectPath}\\manuscript\\chapter_1.md`, '第1章')
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledOnce())
 
-    useProjectStore.setState({ currentProject: projectWithLease('lease-B') })
+    useProjectStore.setState({ currentProject: projectForSession() })
     setActiveProjectSessionContext({
       projectId: 'same-project-id',
       projectPath,
@@ -114,11 +114,11 @@ describe('sidebar file openers keep the original project session', () => {
   it.skip('rejects a confirmation that resolves after the same path is reopened with a new lease', async () => {
     const delayedConfirmation = deferred<boolean>()
     const confirmation = confirmCurrentProjectSession(
-      projectWithLease('lease-A'),
+      projectForSession(),
       () => delayedConfirmation.promise,
     )
 
-    useProjectStore.setState({ currentProject: projectWithLease('lease-B') })
+    useProjectStore.setState({ currentProject: projectForSession() })
     setActiveProjectSessionContext({
       projectId: 'same-project-id',
       projectPath,

@@ -15,7 +15,7 @@ export interface QueuedTask<T> {
  * 在忙碌时平滑排队缓冲，杜绝并发冲突或因繁忙被动创建碎片会话。
  */
 export class ConversationQueue {
-  private queue: QueuedTask<any>[] = []
+  private queue: QueuedTask<unknown>[] = []
   private active = false
 
   /** 当前队列中的总任务数（排队中 + 执行中） */
@@ -39,11 +39,13 @@ export class ConversationQueue {
    */
   enqueue<T>(run: () => Promise<T>, label?: string): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      const task: QueuedTask<T> = {
+      const task: QueuedTask<unknown> = {
         id: randomUUID(),
         label,
         run,
-        resolve,
+        // 队列按到达顺序串行执行，唯一的 resolve 调用来自该任务的 run 结果，
+        // 所以这里的窄化保持了 enqueue<T> 对外返回 Promise<T> 的契约。
+        resolve: (value: unknown) => resolve(value as T),
         reject,
       }
       this.queue.push(task)

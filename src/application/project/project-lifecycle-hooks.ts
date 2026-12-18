@@ -32,7 +32,7 @@ export function isProjectSessionCurrent(projectSession: ProjectSessionContext): 
 export async function onProjectOpening(projectSession: ProjectSessionContext): Promise<void> {
   const previous = projectSessionContextFromProject(useProjectStore.getState().currentProject)
   if (previous && !sameProjectSessionContext(previous, projectSession)) {
-    await flushAgentConversations(previous)
+    await flushAgentConversations()
   }
   useCharacterStore.getState().beginProjectLoad(projectSession.projectPath)
   useDraftStore.getState().beginProjectLoad(projectSession.projectPath)
@@ -67,7 +67,7 @@ export async function onProjectOpened(
   const results = await Promise.allSettled([
     useCharacterStore.getState().load(projectSession.projectPath, projectSession),
     useDraftStore.getState().loadAllDrafts(projectSession.projectPath, projectSession),
-    loadProjectAgentConversations(projectSession).then((archive) => {
+    loadProjectAgentConversations().then((archive) => {
       if (!isProjectSessionCurrent(projectSession)) return
       useAgentStore.getState().hydrateFromArchive(projectSession, archive)
     }),
