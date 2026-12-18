@@ -10,7 +10,7 @@
 
 ## 一、 系统架构决策（System Architecture — `architecture/`）
 
-记录底层技术栈、数据库引擎、Pi Agent 现代底座、跨环境编译与系统安全基石（共 11 篇）：
+记录底层技术栈、数据库引擎、Pi Agent 现代底座、跨环境编译与系统安全基石（共 13 篇）：
 
 | 编号 | 决策标题 | 核心效力与架构定位 |
 | :--- | :--- | :--- |
@@ -25,6 +25,8 @@
 | [`0009`](architecture/0009-agent-harness-orchestration-and-unified-semantics.md) | Pi AgentHarness 执行编排与统一采样/写入安全架构 | Harness 接管多轮生命周期，助手对话与工作流生成共用采样参数与原子写入熔断保护 |
 | [`0010`](architecture/0010-skill-catalog-loaded-through-pi-loader.md) | 技能目录（Skill）按 Pi 原生规范与加载器解析 | 直接复用 Pi 原生加载器解析 YAML frontmatter，规范诊断完全透明化展示 |
 | [`0011`](architecture/0011-single-source-of-truth-agent-session-storage.md) | 创作助手会话原生化与单一真实数据源 | 彻底废除前端写盘，100% 以 Pi Agent 原生 `JsonlSessionRepo` 为单一事实源 |
+| [`0012`](architecture/0012-renderer-application-layer-and-ipc-clients.md) | 渲染层应用编排层与领域 IPC 客户端边界 | 引入 `src/application` 承载跨 store 用例；`src/services` 保持 store-free；领域客户端是渲染层唯一 IPC 出口 |
+| [`0013`](architecture/0013-main-process-project-database-boundary.md) | 主进程项目数据库访问边界 | `database.ts` 只由 repository 与生命周期适配层访问；拆分领域 db controller，禁止 controller/Pi 工具直连数据库 |
 
 ---
 

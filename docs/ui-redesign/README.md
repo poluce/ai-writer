@@ -74,7 +74,7 @@ P1–P6 全部完成，并在运行中的真实应用里逐项截图验证；设
 
 | 阶段 | 状态 | 涉及文件 |
 | :--- | :--- | :--- |
-| P1 令牌 | 已完成 | `src/index.css`（light 色板 / 圆角 / 投影）、`tests/src/tokens/tokens.test.ts` |
+| P1 令牌 | 已完成 | `src/index.css`（light 色板 / 圆角 / 投影）、`tests/src/styles/tokens.test.ts` |
 | P2 表面层级与行高 | 已完成 | `src/index.css`（左导航 66→54、树节点 26→30）、`electron/main.ts`、`index.html` |
 | P3 空态收口 | 已完成 | `OpenProjectFirstPage.tsx`、`ProjectTree.tsx`、`AgentConversation.tsx`、`Sidebar.tsx` |
 | P4 助手切换器取代右栏 | 已完成 | 新增 `AssistantSwitcher.tsx`；删除 `RightToolWindowBar.tsx`；`App.tsx` |

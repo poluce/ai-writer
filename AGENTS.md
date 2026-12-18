@@ -83,11 +83,14 @@ flowchart TD
 
 ### 分层硬性规则（由 tests/layering-contract.test.ts 守护，违规即测试红灯）
 
-1. **Store/Service/Shared 严禁依赖 components 视图层**（静态与动态 `import()` 均算违规）；
-2. **src/shared 契约层是叶子**：不得依赖 stores/services/components（含 `import type`）；
-3. **主进程运行时闭包纯净**：`electron/` 的运行时（值）依赖闭包不得进入渲染层 `src/services/ipc-client.ts`、`src/stores/`、`src/components/`；主进程需要共享逻辑时，只允许引入环境无关模块（如 `src/shared/`、`src/services/prompt-templates-core.ts`、`src/services/agent/assistant-identity.ts`）；
+1. **application/Store/Service/Shared 严禁依赖 components 视图层**（静态与动态 `import()` 均算违规）；`src/services/**` 不得依赖 stores/application/components，`src/stores/**` 不得依赖 application/components；
+2. **src/shared 契约层是叶子**：不得依赖 stores/services/application/components（含 `import type`）；
+3. **主进程运行时闭包纯净**：`electron/` 的运行时（值）依赖闭包不得进入渲染层 `src/services/ipc-client.ts`、`src/stores/`、`src/application/`、`src/components/`；主进程需要共享逻辑时，只允许引入环境无关模块（如 `src/shared/`、`src/services/prompt-templates-core.ts`、`src/services/agent/assistant-identity.ts`）；
 4. **根级辅助层**（hooks/utils/lib/tokens/i18n）不得依赖业务层；
-5. **运行时依赖图无环**：src 与 electron 的全部运行时（值）依赖（含动态 `import()`）构成严格 DAG；项目生命周期跨层编排通过 Seam 注入（project-store 的 `registerProjectLifecycleHooks` 由 project-service 的 `initProjectService` 在组合根注册），「读当前项目」统一走 `src/services/active-project.ts` 的共享快照镜像，禁止直接跨层互导；
+5. **运行时依赖图无环**：src 与 electron 的全部运行时（值）依赖（含动态 `import()`）构成严格 DAG；项目生命周期跨层编排通过 Seam 注入（project-store 的 `registerProjectLifecycleHooks` 由应用层协调器在组合根注册），「读当前项目」统一走 `src/services/active-project.ts` 的共享快照镜像，禁止直接跨层互导；
+6. **渲染层应用层与 IPC 唯一出口**（ADR 0012）：`src/application/**` 只承载跨 store 用例编排，可以依赖 stores/services/shared/helpers/prompts，不得依赖 components；服务层保持 store-free；渲染层通用 `src/services/ipc-client.ts` 只由 `src/services/clients/**` 使用，components/stores 不得直接导入，不得写原始 `ipc.invoke*`/`ipc.on` channel 或直接访问 `window.velaAPI`；`ipc-channels.ts` 只做按领域拆分后的聚合出口；
+7. **主进程项目数据库边界**（ADR 0013）：`electron/database.ts` 只允许 `electron/repositories/**` 与 `electron/database-lifecycle.ts` 导入；controller、Pi 工具和应用服务通过 repository/领域 service 与冻结项目会话访问数据；`electron/controllers/db-controller.ts` 只做领域子 controller 的组合注册；
+8. **只减不增的耦合契约**：`tests/coupling-contract.test.ts`（R6–R10）与 `tests/helpers/coupling-baseline.ts` 守护上述边界；迁移期间的基线条目只能删除，不得新增或扩大；新增 import/调用必须直接遵守最终规则；
 
 ### UI 反馈 Seam（dialog-port）
 
@@ -205,4 +208,4 @@ flowchart TD
 4. [ ] **渠道与模型解耦**：没有把通道层字段写进模型层，也没有把业务预设塞进模型基础设施层。
 5. [ ] **即时生效**：所有的设置项保存均通过 IPC 自动持久化，无冗余的手动保存阻断。
 6. [ ] **原生复用**：优先复用 Pi Agent 与现有领域 Seam，严禁私自编写自研循环或绕过 Seam 直写文件。
-7. [ ] **分层与测试布局守护**：`tests/layering-contract.test.ts`、`tests/test-placement-contract.test.ts` 全绿；Store/Service 未新增对 components 的反向依赖（含动态 import），弹窗反馈统一走 `dialog-port`，未引入新的运行时依赖环。
+7. [ ] **分层与测试布局守护**：`tests/layering-contract.test.ts`、`tests/coupling-contract.test.ts`、`tests/test-placement-contract.test.ts` 全绿；未新增跨层反向依赖（含动态 import/type import）、原始 IPC 直连或数据库句柄外泄，弹窗反馈统一走 `dialog-port`，未引入新的运行时依赖环，也未扩大 `tests/helpers/coupling-baseline.ts` 的基线。
