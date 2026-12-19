@@ -1494,12 +1494,19 @@ internal static class ExactNsisProbeParent {
     }
   }, 60_000)
 
-  // 测试对象：发布监视器对 NSIS 临时 helper 的路径规范化与身份校验能力，而不是 8.3 功能本身。
-  // 当 Windows 以 8.3 短路径报告 helper 的镜像路径时，监视器必须先把别名还原为长路径，确认
-  // helper 确实是受信 TEMP 根的直接子目录，并且只在身份绑定的 TEMP 宿主被观察到后才接受这条
-  // NSIS 卸载器进程链。合法的长/短路径写法不同不能误拒，伪造的短路径别名也不能绕过校验。
-  // 如果当前机器的 TEMP 根没有生成独立短路径别名，就无法构造这种输入，用例会明确跳过。
-  windowsIt('Windows 以 8.3 短路径报告 NSIS 临时 helper 时，只在身份绑定的 TEMP 宿主被确认后才放行', async (context) => {
+  // 这个用例做什么（模拟一次 NSIS 卸载，不运行真实 NSIS 卸载器）：
+  // 1. 在 TEMP 下创建模仿 NSIS 的临时目录 ~nsuA9....tmp，编译一个 C# 假卸载器/假 helper：
+  //    同一份 exe 既放在 installed-app\Uninstall AI Writer.exe 扮演“卸载器”，也放在
+  //    TEMP 目录的 Un_A9.exe 扮演“临时 helper”。它用命令行参数决定当前扮演哪个角色。
+  // 2. 取 TEMP 的 8.3 短名作为启动路径，依次启动 cmd -> PowerShell -> 假卸载器 -> 假 helper；
+  //    helper 再启动两条假检查命令：一条 PowerShell 查询不存在的进程，一条 cmd 的 tasklist|find
+  //    查询不存在的 AI Writer.exe。两条命令预期都失败（exit 1），helper 把结果写进 probe-results.txt。
+  // 3. 发布监控器读取 control/status 文件、记录整条进程链与退出事件；gate 放行后检查根进程 exit 0、
+  //    两条检查结果都是 1，process-events.jsonl 记录了卸载器/helper/wrapper 的正确父子关系和预期
+  //    退出分类、没有 failure 事件、也不泄漏原始命令行（tasklist /FI 与 Get-CimInstance）。
+  // 注意：它验证的是发布监控器对这条进程链的识别与取证，不验证应用是否支持/开启 8.3；若本机
+  // TEMP 路径没有不同的 8.3 短名，就无法构造“Windows 返回短路径”的输入，用例会明确跳过。
+  windowsIt('模拟 NSIS 卸载：临时 helper 路径被 Windows 报成 8.3 短名时，发布监控器仍能完整识别卸载进程链', async (context) => {
     const root = mkdtempSync(join(tmpdir(), 'ai-novel-release-gate-nsis-uninstaller-'))
     const controlPath = join(root, 'control.jsonl')
     const statusPath = join(root, 'status.json')
@@ -1671,7 +1678,7 @@ internal static class ExactNsisUninstallerHelper {
     ) {
       rmSync(helperDirectory, { recursive: true, force: true })
       rmSync(root, { recursive: true, force: true })
-      context.skip('当前 TEMP 根没有生成独立的 8.3 短路径别名，无法构造“Windows 返回短路径镜像名”的输入；本次跳过的是发布监视器的短路径规范化/身份校验用例，不是产品失败，也不代表用户需要开启 8.3。')
+      context.skip('当前 TEMP 路径没有生成不同的 8.3 短名（短路径与长路径相同），无法模拟 Windows 返回短路径的输入，因此跳过这项发布监控器路径识别测试；这不是产品失败，也不要求用户开启 8.3。')
       return
     }
     const helperLaunchPath = join(shortTempRoot, helperDirectoryName, 'Un_A9.exe')
