@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 
-import { guardRepairPostProcess } from '../../../application/workflows/workflow-guards'
+import { guardFinalizePostProcessRetry } from '../../../application/workflows/workflow-guards'
 import type { Locale } from '../../../i18n/types'
 import type { FinalizationResult } from '../../../shared/contracts/finalization'
 import type { ProjectData, ProjectSessionContext } from '../../../shared/ipc-channels'
@@ -29,13 +29,13 @@ export interface UseDraftEditorRecoveryActionsInput {
 
 export interface DraftEditorRecoveryActions {
   doRetryManuscriptPublication: () => Promise<void>
-  doRepairFinalize: (stepKey?: string) => Promise<void>
+  doContinueFinalize: (stepKey?: string) => Promise<void>
 }
 
 /**
  * 定稿后的恢复请求生命周期：
  * - 实体稿发布失败后只按已提交的 finalizationId 重试，不再交回正文或路径。
- * - 修复定稿后处理只重跑失败的步骤，先经过工作流守卫再启动。
+ * - 定稿后处理失败后继续同一次定稿，只重跑失败的步骤，先经过工作流守卫再启动。
  */
 export function useDraftEditorRecoveryActions(input: UseDraftEditorRecoveryActionsInput): DraftEditorRecoveryActions {
   const {
@@ -74,31 +74,36 @@ export function useDraftEditorRecoveryActions(input: UseDraftEditorRecoveryActio
     }
   }, [currentProject, projectKey, retryManuscriptPublication, tabId, text])
 
-  /** 修复定稿后处理 — 只重跑失败的步骤 */
-  const doRepairFinalize = useCallback(async (stepKey?: string) => {
+  /** 继续未完成的定稿 — 只重跑失败的后处理步骤 */
+  const doContinueFinalize = useCallback(async (stepKey?: string) => {
     const projectSession = captureProjectSession(currentProject)
     if (!projectMatches || !currentProject || !meta || isChapterBusy || !projectSession || !isProjectSessionPath(projectSession, projectKey)) return
     try {
-      const guard = await guardRepairPostProcess(meta.chapterNumber, projectKey, projectSession)
+      const guard = await guardFinalizePostProcessRetry(meta.chapterNumber, projectKey, projectSession)
       if (!isProjectSessionCurrent(projectSession)) return
       if (!guard.ok) {
         toast.error(locale === 'zh-CN'
-          ? (guard.message || text('无法执行修复', 'Could not run the repair.'))
-          : text('无法执行修复', 'Could not run the repair.'))
+          ? (guard.message || text('无法继续定稿', 'Could not continue finalization.'))
+          : text('无法继续定稿', 'Could not continue finalization.'))
         return
       }
       const { useWorkflowStore } = await import('../../../stores/workflow-store')
-      const { createRepairFinalizeWorkflow } = await import('../../../application/workflows/chapter-workflow')
+      const { createFinalizeWorkflow } = await import('../../../application/workflows/chapter-workflow')
       if (!isProjectSessionCurrent(projectSession)) return
       useWorkflowStore.getState().startWorkflow(
-        createRepairFinalizeWorkflow(meta.chapterNumber, projectSession.projectPath, projectSession, stepKey),
+        createFinalizeWorkflow({
+          projectPath: projectSession.projectPath,
+          chapterNumber: meta.chapterNumber,
+          chapterTitle: meta.chapterTitle ?? '',
+          retryPostProcess: { stepKey },
+        }, projectSession),
         false,
       )
     } catch (e) {
       if (!isProjectSessionCurrent(projectSession)) return
-      toast.error(text(`修复启动失败：${e}`, 'Could not start the repair.'))
+      toast.error(text(`继续定稿失败：${e}`, 'Could not continue finalization.'))
     }
   }, [currentProject, isChapterBusy, locale, meta, projectKey, projectMatches, text])
 
-  return { doRetryManuscriptPublication, doRepairFinalize }
+  return { doRetryManuscriptPublication, doContinueFinalize }
 }

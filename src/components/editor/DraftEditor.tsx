@@ -179,7 +179,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
   })
 
   // 定稿后的实体稿发布重试与失败后处理修复
-  const { doRetryManuscriptPublication, doRepairFinalize } = useDraftEditorRecoveryActions({
+  const { doRetryManuscriptPublication, doContinueFinalize } = useDraftEditorRecoveryActions({
     currentProject,
     projectMatches,
     projectKey,
@@ -247,7 +247,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
         onToggleAnnotations={() => setAnnotationListOpen(open => !open)}
         onOpenReview={() => setReviewDialogOpen(true)}
         onFinalize={() => { void doFinalize() }}
-        onRepairFinalize={() => { void doRepairFinalize() }}
+        onContinueFinalize={() => { void doContinueFinalize() }}
       />
 
       {/* 后处理状态面板（仅定稿草稿显示） */}
@@ -255,7 +255,7 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
         <div className="px-3 py-1.5" style={{ borderBottom: '1px solid var(--color-border)' }}>
           <PostProcessStatusContainer
             scope={getChapterFinalizeScope(meta.chapterNumber)}
-            onRetry={doRepairFinalize}
+            onRetry={doContinueFinalize}
             onStatusLoad={setHasProcessFailure}
           />
         </div>

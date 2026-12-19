@@ -4,7 +4,6 @@ import { useLocaleStore } from '../../../../../src/stores/locale-store'
 import type { ProjectSessionContext } from '../../../../../src/shared/ipc-channels'
 import {
   createFinalizeWorkflow,
-  createRepairFinalizeWorkflow,
 } from '../../../../../src/application/workflows/chapter-workflow'
 
 const projectPath = 'C:\\novels\\english-chapter'
@@ -16,7 +15,7 @@ const originalLocale = useLocaleStore.getState().locale
 afterEach(() => useLocaleStore.setState({ locale: originalLocale }))
 
 describe('chapter workflow locale', () => {
-  it('freezes English titles, steps, descriptions, and completion copy for finalize and repair workflows', () => {
+  it('freezes English titles, steps, descriptions, and completion copy for finalize and its retry', () => {
     useLocaleStore.setState({ locale: 'en-US' })
 
     const workflows = [
@@ -27,7 +26,12 @@ describe('chapter workflow locale', () => {
         draftPath: 'vela://draft/2',
         draftContent: 'Draft',
       }, projectSession),
-      createRepairFinalizeWorkflow(2, projectPath, projectSession),
+      createFinalizeWorkflow({
+        projectPath,
+        chapterNumber: 2,
+        chapterTitle: 'A New Term',
+        retryPostProcess: {},
+      }, projectSession),
     ]
 
     expect(workflows.map(workflow => ({
@@ -38,7 +42,7 @@ describe('chapter workflow locale', () => {
       completion: workflow.onComplete?.message,
     }))).toEqual([
       expect.objectContaining({ locale: 'en-US', title: 'Finalize — Chapter 2 A New Term', step: 'Finalize chapter' }),
-      expect.objectContaining({ locale: 'en-US', title: 'Repair post-processing — Chapter 2', step: 'Rebuild post-processing' }),
+      expect.objectContaining({ locale: 'en-US', title: 'Finalize — Chapter 2 A New Term', step: 'Finish post-processing' }),
     ])
     expect(workflows.flatMap(workflow => [
       workflow.title,

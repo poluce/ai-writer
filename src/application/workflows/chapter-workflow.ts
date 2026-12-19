@@ -46,6 +46,16 @@ export interface FinalizeOnlyParams {
   snapshot?: import('../../services/finalization-snapshot').FinalizationSnapshot
 }
 
+export interface FinalizeRetryParams {
+  projectPath: string
+  chapterNumber: number
+  chapterTitle: string
+  /** 继续同一次定稿中尚未完成的后处理，不重新提交正文。 */
+  retryPostProcess: {
+    stepKey?: string
+  }
+}
+
 const CHAPTER_CONTEXT_READ_RESOURCE_KEYS = Object.freeze([
   workflowResourceKey('novel-config'),
   workflowResourceKey('architecture'),
@@ -121,46 +131,140 @@ export async function parseDraftMeta(
 }
 
 export function createFinalizeWorkflow(
-  params: FinalizeOnlyParams,
+  params: FinalizeOnlyParams | FinalizeRetryParams,
   sourceProjectSession: ProjectSessionContext,
 ): WorkflowDefinition {
   const uiLocale = chapterWorkflowLocale()
+  const text = (zhCNText: string, enUSText: string) => localize(uiLocale, zhCNText, enUSText)
+  const { projectPath, chapterNumber, chapterTitle } = params
+  const projectSession = workflowProjectSession(projectPath, sourceProjectSession, uiLocale)
+  const retry = 'retryPostProcess' in params ? params.retryPostProcess : undefined
+  const common = {
+    type: 'chapter_finalize' as const,
+    projectPath,
+    projectSession,
+    uiLocale,
+    resourceKeys: finalizeWriteResourceKeys(chapterNumber),
+    readResourceKeys: CHAPTER_CONTEXT_READ_RESOURCE_KEYS,
+    title: text(
+      `定稿 — 第${chapterNumber}章 ${chapterTitle}`,
+      `Finalize — Chapter ${chapterNumber} ${chapterTitle}`,
+    ),
+  }
+
+  if (retry) {
+    return {
+      ...common,
+      steps: [
+        {
+          name: text('完成后处理', 'Finish post-processing'),
+          description: text(
+            '继续定稿中未完成的章节要点、连续性事实和角色状态生成',
+            'Finish the remaining chapter notes, continuity facts, and character state work from the finalized manuscript',
+          ),
+          executor: async (_step, context, callbacks) => {
+            const { useProjectStore } = await import('../../stores/project-store')
+            const { projectSessionContextFromProject, sameProjectSessionContext } = await import('../../shared/project-session-context')
+            const { requireWorkflowProjectSession } = await import('../../services/workflows/workflow-project-session')
+            const projectSession = requireWorkflowProjectSession(context)
+            const project = useProjectStore.getState().currentProject
+            if (!project || !sameProjectSessionContext(projectSession, projectSessionContextFromProject(project))) {
+              throw new Error(text(
+                '当前项目已切换，继续定稿已停止',
+                'The project changed, so the finalization could not continue.',
+              ))
+            }
+
+            const draftMeta = await dbDraftGetFinalizedWithSession(projectSession, chapterNumber, projectPath)
+            if (!draftMeta) throw new Error(text(
+              `第 ${chapterNumber} 章的定稿记录未获取到`,
+              `The finalized record for Chapter ${chapterNumber} could not be found.`,
+            ))
+            const full = await dbDraftGetFullWithSession(projectSession, draftMeta.id, projectPath)
+            if (!full) throw new Error(text(
+              `正文提取失败: ID=${draftMeta.id}`,
+              `Could not read finalized manuscript content: ID=${draftMeta.id}`,
+            ))
+            const finalizedSource = await dbContinuityReadSourceWithSession(projectSession, draftMeta.id, projectPath)
+            if (
+              finalizedSource.status !== 'valid'
+              || finalizedSource.snapshot.content !== full.content
+            ) throw new Error(text(
+              '定稿正文来源收据已失效',
+              'The finalized manuscript source receipt is stale.',
+            ))
+
+            let resolvedChapterTitle = text(`第${chapterNumber}章`, `Chapter ${chapterNumber}`)
+            let chapterEntities: string[] = []
+            try {
+              const bp = await dbBlueprintGetWithSession(projectSession, chapterNumber, projectPath)
+              if (bp?.title) resolvedChapterTitle = bp.title
+              if (Array.isArray(bp?.characters)) chapterEntities = bp.characters
+            } catch { /* 蓝图读取失败时使用默认标题 */ }
+
+            const { RunFinalizePostProcessCommand } = await import('./commands/finalize-chapter.command')
+            await new RunFinalizePostProcessCommand({
+              project,
+              chapterNumber,
+              chapterTitle: resolvedChapterTitle,
+              draftContent: full.content,
+              draftId: draftMeta.id,
+              finalizedSource: finalizedSource.snapshot.source,
+              sourceLabel: text(
+                `第${chapterNumber}章定稿`,
+                `Chapter ${chapterNumber} finalized manuscript`,
+              ),
+              onlyFailed: true,
+              stepKey: retry.stepKey,
+              chapterEntities,
+            }).execute({ step: {}, context, callbacks })
+
+            const { globalEventBus } = await import('../../shared/event-bus')
+            globalEventBus.emit('REFRESH_RESOURCE', {
+              resources: ['fileTree', 'characterCards', 'drafts'],
+              projectPath,
+              projectSession,
+            })
+          },
+        },
+      ],
+      onComplete: {
+        mode: 'open',
+        message: text(
+          `第${chapterNumber}章定稿已完成`,
+          `Chapter ${chapterNumber} finalization completed`,
+        ),
+      },
+    }
+  }
+
+  const commitParams = params as FinalizeOnlyParams
   const chapterInfo: ChapterInfo = {
-    projectPath: params.projectPath,
-    chapterNumber: params.chapterNumber,
-    title: params.chapterTitle,
+    projectPath: commitParams.projectPath,
+    chapterNumber: commitParams.chapterNumber,
+    title: commitParams.chapterTitle,
     role: '',
     purpose: '',
     characters: [],
     keyEvents: '',
   }
   return {
-    type: 'chapter_finalize',
-    projectPath: params.projectPath,
-    projectSession: workflowProjectSession(params.projectPath, sourceProjectSession),
-    uiLocale,
-    resourceKeys: finalizeWriteResourceKeys(params.chapterNumber),
-    readResourceKeys: CHAPTER_CONTEXT_READ_RESOURCE_KEYS,
-    title: localize(uiLocale,
-      `定稿 — 第${params.chapterNumber}章 ${params.chapterTitle}`,
-      `Finalize — Chapter ${params.chapterNumber} ${params.chapterTitle}`,
-    ),
+    ...common,
     steps: [
       {
-        name: localize(uiLocale, '定稿', 'Finalize chapter'),
-        description: localize(
-          uiLocale,
+        name: text('定稿', 'Finalize chapter'),
+        description: text(
           '提交定稿到数据库并生成章节要点、连续性事实和角色状态',
           'Commit the finalized chapter and update chapter notes, continuity facts, and character states',
         ),
         executor: async (step, context, callbacks) => {
           const { FinalizeChapterCommand } = await import('./commands/finalize-chapter.command')
           const cmd = new FinalizeChapterCommand({
-            draftPath: params.draftPath,
-            draftContent: params.draftContent,
-            chapterNumber: params.chapterNumber,
+            draftPath: commitParams.draftPath,
+            draftContent: commitParams.draftContent,
+            chapterNumber: commitParams.chapterNumber,
             chapterInfo,
-            snapshot: params.snapshot,
+            snapshot: commitParams.snapshot,
           })
           return cmd.execute({ step, context, callbacks })
         },
@@ -170,116 +274,9 @@ export function createFinalizeWorkflow(
     // workflow onComplete 中重新读 DB 并打开/覆盖旧 tab。
     onComplete: {
       mode: 'silent',
-      message: localize(
-        uiLocale,
-        `第${params.chapterNumber}章已定稿。`,
-        `Chapter ${params.chapterNumber} finalized.`,
-      ),
-    },
-  }
-}
-
-/**
- * 修复定稿后处理工作流 — 当定稿后的三路推演失败时可重跑
- * 从 manuscript/ 读取已定稿内容，重新执行 FinalizeChapterCommand 的后处理部分
- */
-export function createRepairFinalizeWorkflow(
-  chapterNumber: number,
-  projectPath: string,
-  sourceProjectSession: ProjectSessionContext,
-  stepKey?: string,
-): WorkflowDefinition {
-  const uiLocale = chapterWorkflowLocale()
-  const text = (zhCNText: string, enUSText: string) => localize(uiLocale, zhCNText, enUSText)
-  return {
-    type: 'chapter_finalize',
-    projectPath,
-    projectSession: workflowProjectSession(projectPath, sourceProjectSession, uiLocale),
-    uiLocale,
-    resourceKeys: finalizeWriteResourceKeys(chapterNumber),
-    readResourceKeys: CHAPTER_CONTEXT_READ_RESOURCE_KEYS,
-    title: text(
-      `修复后处理 — 第${chapterNumber}章`,
-      `Repair post-processing — Chapter ${chapterNumber}`,
-    ),
-    steps: [
-      {
-        name: text('重建后处理', 'Rebuild post-processing'),
-        description: text(
-          '从定稿正文重新生成章节要点、连续性事实和角色状态',
-          'Regenerate chapter notes, continuity facts, and character state from the finalized manuscript',
-        ),
-        executor: async (_step, context, callbacks) => {
-          const { useProjectStore } = await import('../../stores/project-store')
-          const { projectSessionContextFromProject, sameProjectSessionContext } = await import('../../shared/project-session-context')
-          const { requireWorkflowProjectSession } = await import('../../services/workflows/workflow-project-session')
-          const projectSession = requireWorkflowProjectSession(context)
-          const project = useProjectStore.getState().currentProject
-          if (!project || !sameProjectSessionContext(projectSession, projectSessionContextFromProject(project))) {
-            throw new Error(text(
-              '当前项目已切换，修复已停止',
-              'The project changed, so repair was stopped.',
-            ))
-          }
-
-          const draftMeta = await dbDraftGetFinalizedWithSession(projectSession, chapterNumber, projectPath)
-          if (!draftMeta) throw new Error(text(
-            `第 ${chapterNumber} 章的定稿记录未获取到`,
-            `The finalized record for Chapter ${chapterNumber} could not be found.`,
-          ))
-          const full = await dbDraftGetFullWithSession(projectSession, draftMeta.id, projectPath)
-          if (!full) throw new Error(text(
-            `正文提取失败: ID=${draftMeta.id}`,
-            `Could not read finalized manuscript content: ID=${draftMeta.id}`,
-          ))
-          const finalizedSource = await dbContinuityReadSourceWithSession(projectSession, draftMeta.id, projectPath)
-          if (
-            finalizedSource.status !== 'valid'
-            || finalizedSource.snapshot.content !== full.content
-          ) throw new Error(text(
-            '定稿正文来源收据已失效',
-            'The finalized manuscript source receipt is stale.',
-          ))
-
-          let chapterTitle = text(`第${chapterNumber}章`, `Chapter ${chapterNumber}`)
-          let chapterEntities: string[] = []
-          try {
-            const bp = await dbBlueprintGetWithSession(projectSession, chapterNumber, projectPath)
-            if (bp?.title) chapterTitle = bp.title
-            if (Array.isArray(bp?.characters)) chapterEntities = bp.characters
-          } catch { /* 蓝图读取失败时使用默认标题 */ }
-
-          const { RunFinalizePostProcessCommand } = await import('./commands/finalize-chapter.command')
-          await new RunFinalizePostProcessCommand({
-            project,
-            chapterNumber,
-            chapterTitle,
-            draftContent: full.content,
-            draftId: draftMeta.id,
-            finalizedSource: finalizedSource.snapshot.source,
-            sourceLabel: text(
-              `第${chapterNumber}章定稿`,
-              `Chapter ${chapterNumber} finalized manuscript`,
-            ),
-            onlyFailed: true,
-            stepKey,
-            chapterEntities,
-          }).execute({ step: {}, context, callbacks })
-
-          const { globalEventBus } = await import('../../shared/event-bus')
-          globalEventBus.emit('REFRESH_RESOURCE', {
-            resources: ['fileTree', 'characterCards', 'drafts'],
-            projectPath,
-            projectSession,
-          })
-        },
-      },
-    ],
-    onComplete: {
-      mode: 'open',
       message: text(
-        `第${chapterNumber}章后处理修复完成`,
-        `Chapter ${chapterNumber} post-processing repair completed`,
+        `第${commitParams.chapterNumber}章已定稿。`,
+        `Chapter ${commitParams.chapterNumber} finalized.`,
       ),
     },
   }

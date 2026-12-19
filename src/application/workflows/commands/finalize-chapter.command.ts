@@ -227,7 +227,7 @@ export function buildFinalizedContinuityFacts(
  *
  * 每个步骤都是独立的 PostProcessStep，由 runPostProcessPipeline
  * 统一调度执行、持久化状态、支持单步重试。
- * 导出供 createRepairFinalizeWorkflow 复用。
+ * 导出供 createFinalizeWorkflow 的继续定稿分支复用。
  *
  * @param project       当前项目信息
  * @param chapterNumber 章节号

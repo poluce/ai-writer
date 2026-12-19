@@ -13,10 +13,10 @@ export interface DraftEditorReadonlyControlsProps {
   hasProcessFailure: boolean
   meta: DraftEditorMeta | null
   onRetryManuscript: () => void
-  onRepairFinalize: () => void
+  onContinueFinalize: () => void
 }
 
-/** 工具栏右区（已定稿/归档只读）：字数、只读提示、实体稿重试与失败后处理修复。 */
+/** 工具栏右区（已定稿/归档只读）：字数、只读提示、实体稿重试与继续未完成的定稿。 */
 export function DraftEditorReadonlyControls({
   status,
   charCount,
@@ -25,7 +25,7 @@ export function DraftEditorReadonlyControls({
   hasProcessFailure,
   meta,
   onRetryManuscript,
-  onRepairFinalize,
+  onContinueFinalize,
 }: DraftEditorReadonlyControlsProps) {
   const { text, locale } = useI18n()
 
@@ -52,17 +52,17 @@ export function DraftEditorReadonlyControls({
           {text('重试实体稿', 'Retry manuscript')}
         </Button>
       )}
-      {/* 已定稿 → 有失败项时显示修复定稿按钮 */}
+      {/* 已定稿 → 有失败项时从同一个定稿入口继续 */}
       {status === 'finalized' && meta && hasProcessFailure && (
         <Button
           variant="outline"
           size="sm"
-          onClick={onRepairFinalize}
+          onClick={onContinueFinalize}
           disabled={isChapterBusy}
-          title={text('重新执行失败的后处理步骤（角色卡、知识库等）', 'Retry failed post-processing steps such as character cards and knowledge indexing')}
+          title={text('继续执行定稿中失败的后处理步骤（角色卡、知识库等）', 'Continue the failed post-processing steps of finalization, such as character cards and knowledge indexing')}
         >
           <Wrench size={11} />
-          {text('修复定稿', 'Repair finalization')}
+          {text('继续定稿', 'Continue finalization')}
         </Button>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Sparkles, CheckCircle2, Circle, RefreshCw, FileText, BookOpen, AlertTriangle, FolderTree } from 'lucide-react'
+import { Sparkles, CheckCircle2, Circle, RefreshCw, FileText, BookOpen, FolderTree } from 'lucide-react'
 import { useProjectStore } from '../../stores/project-store'
 import { useI18n } from '../i18n/use-i18n'
 
@@ -14,11 +14,7 @@ import {
   shouldSyncProjectArchTab,
 } from './arch-file-refresh-policy'
 import { LatestRequestGate } from './latest-request-gate'
-import {
-  canExplicitlyRepairCharacterRoster,
-  getCharacterRosterRepairPresentation,
-} from './character-roster-repair-state'
-import { useCharacterRosterRepair } from './use-character-roster-repair'
+import { useCharacterRosterSnapshot } from './use-character-roster-snapshot'
 import {
   captureProjectSession,
   isProjectSessionCurrent,
@@ -65,11 +61,8 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
   const saveTimerRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   const {
     snapshot: rosterSnapshot,
-    repairError: rosterRepairError,
-    isRepairing: extracting,
     refresh: loadCharacterRosterStatus,
-    migrate: handleRepairCharacterRoster,
-  } = useCharacterRosterRepair({ projectKey, enabled: projectMatches })
+  } = useCharacterRosterSnapshot({ projectKey, enabled: projectMatches })
 
   /** 加载各架构文件状态（通过 Service 层获取，不直接调 IPC） */
   const loadStatus = useCallback(async () => {
@@ -248,13 +241,6 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
   }
 
   const generatedCount = ARCH_FILES.filter(f => archStatus[f.key]).length
-  const rosterPresentation = getCharacterRosterRepairPresentation(
-    rosterSnapshot,
-    text,
-    rosterRepairError,
-  )
-  const canRepairRoster = canExplicitlyRepairCharacterRoster(rosterPresentation)
-
   const sectionProps = (key: 'premise' | 'characters' | 'worldbuilding') => ({
     collapseKey: key,
     title: text(
@@ -315,9 +301,6 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
           <SettingDocument>
             {GENERATABLE_STEPS.map(key => {
               const s = sectionProps(key)
-              const rosterNeedsAttention = key === 'characters' && rosterPresentation !== null
-                && rosterPresentation.kind !== 'ready'
-                && rosterPresentation.kind !== 'empty'
               return (
                 <SettingSection
                   key={key}
@@ -336,18 +319,6 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
                       <span className="text-xs truncate" style={{ color: 'var(--color-text-muted)' }}>{s.desc}</span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      {key === 'characters' && rosterNeedsAttention && rosterPresentation && (
-                        <span
-                          role="status"
-                          className="text-[0.7rem] px-1.5 py-0.5 rounded font-medium"
-                          style={{
-                            backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                            color: 'var(--color-warning-text)',
-                          }}
-                        >
-                          {rosterPresentation.label}
-                        </span>
-                      )}
                       {s.wordCount > 0 && (
                         <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                           {s.wordCount.toLocaleString()} {text('字符', 'characters')}
@@ -384,22 +355,6 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
                       ? () => {}
                       : (value) => handleArchTextChange(key, value)}
                   />
-                  {key === 'characters' && !loading && canRepairRoster && rosterPresentation?.actionLabel && (
-                    <div className="pt-1.5">
-                      <Button
-                        size="sm"
-                        disabled={extracting}
-                        className="gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm hover:from-amber-600 hover:to-orange-600 border-none hover:shadow hover:-translate-y-[0.5px] transition-all"
-                        onClick={() => void handleRepairCharacterRoster()}
-                        title={rosterPresentation.actionTitle}
-                      >
-                        {extracting
-                          ? <RefreshCw size={12} className="animate-spin opacity-90" />
-                          : <AlertTriangle size={12} className="opacity-90" />}
-                        {extracting ? text('处理中...', 'Working...') : rosterPresentation.actionLabel}
-                      </Button>
-                    </div>
-                  )}
                 </SettingSection>
               )
             })}

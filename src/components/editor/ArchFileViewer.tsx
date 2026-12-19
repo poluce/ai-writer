@@ -31,10 +31,7 @@ import {
   isArchProjectCurrent,
   reassertBlockedArchEdit,
   writeArchEditState} from './arch-file-refresh-policy'
-import {
-  canExplicitlyRepairCharacterRoster,
-  getCharacterRosterRepairPresentation} from './character-roster-repair-state'
-import { useCharacterRosterRepair } from './use-character-roster-repair'
+import { useCharacterRosterSnapshot } from './use-character-roster-snapshot'
 import { openBuiltinEditor } from '../../application/editor/editor-file-openers'
 import {
   captureProjectSession,
@@ -142,10 +139,7 @@ function ArchFileViewerSession({
 
   const {
     snapshot: rosterSnapshot,
-    repairError: rosterRepairError,
-    isRepairing: extracting,
-    refresh: loadCharacterRosterStatus,
-    migrate: handleRepairCharacterRoster} = useCharacterRosterRepair({ projectKey, enabled: isCharacterProjection })
+    refresh: loadCharacterRosterStatus} = useCharacterRosterSnapshot({ projectKey, enabled: isCharacterProjection })
 
   // 中文字数（由 CodeMirrorEditor 回调更新）
   const [charCount, setCharCount] = useState(0)
@@ -414,10 +408,6 @@ function ArchFileViewerSession({
     })
   }
 
-  const rosterPresentation = stepKey === 'characters'
-    ? getCharacterRosterRepairPresentation(rosterSnapshot, text, rosterRepairError)
-    : null
-  const canRepairRoster = canExplicitlyRepairCharacterRoster(rosterPresentation)
   const discardCharacterProjectionDraft = useCallback(() => {
     if (!isCharacterProjection) return
     // 旧版未保存 Markdown 草稿仍停留在只读编辑器中，作者可先复制。只有
@@ -673,23 +663,6 @@ function ArchFileViewerSession({
             </Button>
           )}
 
-          {/* 旧项目只可显式安全修复；不再从 Markdown 标题/排版提取角色卡。 */}
-          {stepKey === 'characters' && canRepairRoster && rosterPresentation?.actionLabel && (
-            <Button
-              size="sm"
-              disabled={extracting || !projectMatches}
-              onClick={() => { void handleRepairCharacterRoster() }}
-              className="gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm hover:from-amber-600 hover:to-orange-600 border-none hover:shadow hover:-translate-y-[0.5px] transition-all"
-              title={rosterPresentation.actionTitle}
-            >
-              {extracting
-                ? <RefreshCw size={12} className="animate-spin opacity-90" />
-                : <AlertTriangle size={12} className="opacity-90" />
-              }
-              {extracting ? text('处理中...', 'Working...') : rosterPresentation.actionLabel}
-            </Button>
-          )}
-
           {/* 助手带入按钮：架构三块切入右侧架构助手；情节大纲跳到独立的「情节」页面 */}
           {stepKey && meta && architectureStepKey && (
             <Button
@@ -723,23 +696,6 @@ function ArchFileViewerSession({
           )}
         </div>
       </div>
-
-      {stepKey === 'characters'
-        && rosterPresentation
-        && rosterPresentation.kind !== 'ready'
-        && rosterPresentation.kind !== 'empty' && (
-        <div
-          role="status"
-          className="flex items-start gap-2 px-3 py-2 text-xs"
-          style={{
-            color: 'var(--color-warning-text)',
-            backgroundColor: 'var(--color-editor-bg)',
-            borderBottom: '1px solid var(--color-border)'}}
-        >
-          <AlertTriangle size={13} className="flex-shrink-0 mt-0.5" />
-          <span><strong>{rosterPresentation.label}</strong> · {rosterPresentation.description}</span>
-        </div>
-      )}
 
       {isCharacterProjection && isDirty && (
         <div

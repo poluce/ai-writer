@@ -77,10 +77,7 @@ describe('structured character roster static contract', () => {
     const projectCore = source('electron/repositories/project-core-repository.ts')
     const projectClear = source('electron/repositories/project-clear-repository.ts')
     const roster = source('electron/repositories/character-roster-repository.ts')
-    const workflow = source('src/application/editor/character-roster-migration.ts')
     const projectTree = source('src/components/panels/sidebar/ProjectTree.tsx')
-    const worldBuilding = source('src/components/editor/WorldBuildingEditor.tsx')
-    const archFileViewer = source('src/components/editor/ArchFileViewer.tsx')
 
     for (const channel of [
       'db:character-upsert',
@@ -100,13 +97,7 @@ describe('structured character roster static contract', () => {
     expect(projectClear).toContain("DELETE FROM character_roster_meta")
     expect(projectClear).toContain('IdempotencyRepository.deleteScope(IDEMPOTENCY_SCOPES.characterRoster)')
     expect(roster.match(/SET characters_arch\s*=/g)).toHaveLength(1)
-    expect(workflow).not.toContain('runArchCharacterExtract')
-    expect(workflow).not.toContain('createCharacterExtractSteps')
-    expect(workflow).not.toContain('runPostProcessPipeline')
     expect(projectTree).toContain("const isCharacterProjection = f.key === 'characters'")
     expect(projectTree).toContain('...(isCharacterProjection ? [] : [')
-    expect(worldBuilding).toContain('useCharacterRosterRepair')
-    expect(archFileViewer).toContain('useCharacterRosterRepair')
-    expect(worldBuilding).toContain("characters: rosterSnapshot?.status === 'ready'")
   })
 })

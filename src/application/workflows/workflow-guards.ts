@@ -1,5 +1,5 @@
 /**
- * 工作流前置校验工具（保留定稿后处理修复校验）。
+ * 工作流前置校验工具（保留定稿后处理继续执行校验）。
  */
 
 import { useProjectStore } from '../../stores/project-store'
@@ -37,11 +37,11 @@ function captureGuardProject(
 }
 
 /**
- * 修复定稿后处理的前置校验：
+ * 继续未完成定稿后处理的前置校验：
  * 不变量：后处理只允许在最新定稿章节上执行，
  * 回溯重跑历史章节会覆盖后续章节的角色状态。
  */
-export async function guardRepairPostProcess(
+export async function guardFinalizePostProcessRetry(
   chapterNumber: number,
   expectedProjectPath?: string,
   expectedProjectSession?: ProjectSessionContext,
@@ -54,13 +54,13 @@ export async function guardRepairPostProcess(
   const maxFinalized = await dbDraftGetMaxFinalizedChapterWithSession(captured.projectSession, captured.projectPath)
 
   if (maxFinalized === 0) {
-    return { ok: false, message: '尚无已定稿章节，无法执行修复操作。' }
+    return { ok: false, message: '尚无已定稿章节，无法继续定稿。' }
   }
 
   if (chapterNumber !== maxFinalized) {
     return {
       ok: false,
-      message: `只允许修复最新定稿章节（第 ${maxFinalized} 章）的后处理。\n\n回溯修复第 ${chapterNumber} 章会破坏角色状态的线性演化链。`,
+      message: `只允许继续最新定稿章节（第 ${maxFinalized} 章）的未完成后处理。\n\n回溯重试第 ${chapterNumber} 章会破坏角色状态的线性演化链。`,
     }
   }
 

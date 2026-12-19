@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import type { StepCallbacks, WorkflowContext } from '../../../../../src/stores/workflow-store'
 import { useLocaleStore } from '../../../../../src/stores/locale-store'
 import { useProjectStore } from '../../../../../src/stores/project-store'
-import { createFinalizeWorkflow, createRepairFinalizeWorkflow } from '../../../../../src/application/workflows/chapter-workflow'
+import { createFinalizeWorkflow } from '../../../../../src/application/workflows/chapter-workflow'
 
 const postProcess = vi.hoisted(() => ({
   params: [] as Array<Record<string, unknown>>,
@@ -29,6 +29,18 @@ const PROJECT_SESSION = Object.freeze({
   projectPath: PROJECT_PATH,
 })
 const originalLocale = useLocaleStore.getState().locale
+
+function createRetryWorkflow(
+  stepKey?: string,
+  session: { projectId: string; projectPath: string } = PROJECT_SESSION,
+) {
+  return createFinalizeWorkflow({
+    projectPath: PROJECT_PATH,
+    chapterNumber: 3,
+    chapterTitle: 'Test Title',
+    retryPostProcess: { stepKey },
+  }, session)
+}
 
 function finalizedSource(content: string) {
   return {
@@ -71,8 +83,8 @@ afterEach(() => {
   useProjectStore.setState({ currentProject: null })
 })
 
-describe('createRepairFinalizeWorkflow', () => {
-  it('scopes finalization and repair to the target chapter', () => {
+describe('finalization post-processing retry', () => {
+  it('scopes finalization and its unfinished post-processing to the target chapter', () => {
     const finalize = createFinalizeWorkflow({
       projectPath: PROJECT_PATH,
       chapterNumber: 3,
@@ -80,7 +92,7 @@ describe('createRepairFinalizeWorkflow', () => {
       draftPath: 'vela://draft/17',
       draftContent: '已定稿正文',
     }, PROJECT_SESSION)
-    const repair = createRepairFinalizeWorkflow(3, PROJECT_PATH, PROJECT_SESSION)
+    const repair = createRetryWorkflow()
 
     expect(finalize).toMatchObject({
       resourceKeys: [
@@ -129,7 +141,7 @@ describe('createRepairFinalizeWorkflow', () => {
     })
     vi.stubGlobal('window', { velaAPI: { invoke } })
 
-    const workflow = createRepairFinalizeWorkflow(3, PROJECT_PATH, PROJECT_SESSION, stepKey)
+    const workflow = createRetryWorkflow(stepKey)
     const step = workflow.steps[0]!
     await step.executor({
       ...step,
@@ -147,7 +159,7 @@ describe('createRepairFinalizeWorkflow', () => {
     expect(postProcess.execute).toHaveBeenCalledOnce()
   })
 
-  it('freezes English repair copy, fallback metadata, and completion text at creation', async () => {
+  it('freezes English continuation copy, fallback metadata, and completion text at creation', async () => {
     useLocaleStore.setState({ locale: 'en-US' })
     useProjectStore.setState({
       currentProject: {
@@ -172,8 +184,8 @@ describe('createRepairFinalizeWorkflow', () => {
     })
     vi.stubGlobal('window', { velaAPI: { invoke } })
 
-    const workflow = createRepairFinalizeWorkflow(3, PROJECT_PATH, PROJECT_SESSION)
-    expect(() => createRepairFinalizeWorkflow(3, PROJECT_PATH, {
+    const workflow = createRetryWorkflow()
+    expect(() => createRetryWorkflow(undefined, {
       ...PROJECT_SESSION,
       projectPath: 'C:\\novels\\another-project',
     })).toThrow('Workflow project session does not match the target path')
@@ -181,12 +193,12 @@ describe('createRepairFinalizeWorkflow', () => {
 
     expect(workflow).toMatchObject({
       uiLocale: 'en-US',
-      title: 'Repair post-processing — Chapter 3',
+      title: 'Finalize — Chapter 3 Test Title',
       steps: [{
-        name: 'Rebuild post-processing',
-        description: 'Regenerate chapter notes, continuity facts, and character state from the finalized manuscript',
+        name: 'Finish post-processing',
+        description: 'Finish the remaining chapter notes, continuity facts, and character state work from the finalized manuscript',
       }],
-      onComplete: { mode: 'open', message: 'Chapter 3 post-processing repair completed' },
+      onComplete: { mode: 'open', message: 'Chapter 3 finalization completed' },
     })
     const step = workflow.steps[0]!
     await step.executor({
@@ -203,7 +215,7 @@ describe('createRepairFinalizeWorkflow', () => {
   })
 
   it.each([
-    ['project switch', 'project', 'The project changed, so repair was stopped.'],
+    ['project switch', 'project', 'The project changed, so the finalization could not continue.'],
     ['missing finalized record', 'draft', 'The finalized record for Chapter 3 could not be found.'],
     ['missing finalized content', 'content', 'Could not read finalized manuscript content: ID=17'],
   ] as const)('uses frozen English for the %s error', async (_label, failure, expected) => {
@@ -223,7 +235,7 @@ describe('createRepairFinalizeWorkflow', () => {
       throw new Error(`unexpected IPC: ${channel}`)
     })
     vi.stubGlobal('window', { velaAPI: { invoke } })
-    const workflow = createRepairFinalizeWorkflow(3, PROJECT_PATH, PROJECT_SESSION)
+    const workflow = createRetryWorkflow()
     useLocaleStore.setState({ locale: 'zh-CN' })
     const step = workflow.steps[0]!
 

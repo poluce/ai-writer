@@ -36,7 +36,7 @@ export interface DraftEditorToolbarProps {
   onToggleAnnotations: () => void
   onOpenReview: () => void
   onFinalize: () => void
-  onRepairFinalize: () => void
+  onContinueFinalize: () => void
 }
 
 /**
@@ -74,7 +74,7 @@ export function DraftEditorToolbar(props: DraftEditorToolbarProps) {
     onToggleAnnotations,
     onOpenReview,
     onFinalize,
-    onRepairFinalize,
+    onContinueFinalize,
   } = props
 
   return (
@@ -129,7 +129,7 @@ export function DraftEditorToolbar(props: DraftEditorToolbarProps) {
           hasProcessFailure={hasProcessFailure}
           meta={meta}
           onRetryManuscript={onRetryManuscript}
-          onRepairFinalize={onRepairFinalize}
+          onContinueFinalize={onContinueFinalize}
         />
       )}
     </div>

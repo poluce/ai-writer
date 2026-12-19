@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ProjectSessionContext } from '../../../../src/shared/ipc-channels'
-import { guardRepairPostProcess } from '../../../../src/application/workflows/workflow-guards'
+import { guardFinalizePostProcessRetry } from '../../../../src/application/workflows/workflow-guards'
 import { ipc } from '../../../../src/services/ipc-client'
 
 vi.mock('../../../../src/services/ipc-client', () => ({
@@ -37,10 +37,10 @@ afterEach(() => {
   currentProject = project
 })
 
-describe('guardRepairPostProcess', () => {
+describe('guardFinalizePostProcessRetry', () => {
   it('fails when no matching project session is open', async () => {
     currentProject = null
-    await expect(guardRepairPostProcess(1, projectPath, projectSession)).resolves.toMatchObject({
+    await expect(guardFinalizePostProcessRetry(1, projectPath, projectSession)).resolves.toMatchObject({
       ok: false,
       message: '请先打开或新建一个项目。',
     })
@@ -48,22 +48,22 @@ describe('guardRepairPostProcess', () => {
 
   it('fails when no chapters have been finalized yet', async () => {
     vi.mocked(ipc.invokeWithProjectSession).mockResolvedValueOnce(0 as never)
-    await expect(guardRepairPostProcess(1, projectPath, projectSession)).resolves.toMatchObject({
+    await expect(guardFinalizePostProcessRetry(1, projectPath, projectSession)).resolves.toMatchObject({
       ok: false,
-      message: '尚无已定稿章节，无法执行修复操作。',
+      message: '尚无已定稿章节，无法继续定稿。',
     })
   })
 
-  it('blocks repairing an earlier finalized chapter when a later finalized chapter exists', async () => {
+  it('blocks continuing an earlier finalized chapter when a later finalized chapter exists', async () => {
     vi.mocked(ipc.invokeWithProjectSession).mockResolvedValueOnce(5 as never)
-    await expect(guardRepairPostProcess(3, projectPath, projectSession)).resolves.toMatchObject({
+    await expect(guardFinalizePostProcessRetry(3, projectPath, projectSession)).resolves.toMatchObject({
       ok: false,
       message: expect.stringContaining('第 5 章'),
     })
   })
 
-  it('allows repairing only the latest finalized chapter', async () => {
+  it('allows continuing only the latest finalized chapter', async () => {
     vi.mocked(ipc.invokeWithProjectSession).mockResolvedValueOnce(5 as never)
-    await expect(guardRepairPostProcess(5, projectPath, projectSession)).resolves.toEqual({ ok: true })
+    await expect(guardFinalizePostProcessRetry(5, projectPath, projectSession)).resolves.toEqual({ ok: true })
   })
 })
