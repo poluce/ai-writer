@@ -42,7 +42,7 @@ describe('generated content deletion affordances', () => {
     expect(archFileViewer).toContain("text('从磁盘重新加载（AI 生成完成后可点击刷新）', 'Reload from disk (refresh after AI generation completes)')")
   })
 
-  it('supports deleting one blueprint and clearing all blueprints through persisted IPC', () => {
+  it('通过持久化的进程间通信支持删除单个蓝图和清空全部蓝图', () => {
     const chapterCards = [
       source('src/components/editor/ChapterCardEditor.tsx'),
       source('src/components/editor/ChapterCardForm.tsx'),
@@ -57,7 +57,7 @@ describe('generated content deletion affordances', () => {
     expect(ipcChannels).toContain("'db:blueprint-delete'")
   })
 
-  it('supports deleting generated drafts and finalized manuscript chapters through persisted IPC', () => {
+  it('通过持久化的进程间通信支持删除生成的草稿和已定稿章节', () => {
     const draftBox = source('src/components/panels/sidebar/DraftBoxGroup.tsx')
     const manuscript = source('src/components/panels/sidebar/ManuscriptGroup.tsx')
     const finalizedDeletion = source('src/components/panels/sidebar/finalized-chapter-deletion.ts')
@@ -117,7 +117,7 @@ describe('generated content deletion affordances', () => {
     expect(ipcChannels).toContain("'kb:clear-all'")
   })
 
-  it('supports deleting recent and current projects through persisted IPC', () => {
+  it('通过持久化的进程间通信支持删除最近项目和当前项目', () => {
     const projectTree = source('src/components/panels/sidebar/ProjectTree.tsx')
     const projectStore = source('src/stores/project-store.ts')
     const projectController = source('electron/controllers/project-controller.ts')

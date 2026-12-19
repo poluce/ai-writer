@@ -50,7 +50,7 @@ function handler(channel: string): IpcHandler {
   return registered
 }
 
-describe('fixed app-data IPC boundary', () => {
+describe('固定的应用数据进程间通信边界', () => {
   beforeEach(() => {
     mocks.handlers.clear()
     mocks.writeJsonFile.mockReset()
@@ -72,7 +72,7 @@ describe('fixed app-data IPC boundary', () => {
   })
 })
 
-describe('skill catalog IPC boundary', () => {
+describe('技能目录的进程间通信边界', () => {
   const projects: string[] = []
 
   function temporaryProject(): string {

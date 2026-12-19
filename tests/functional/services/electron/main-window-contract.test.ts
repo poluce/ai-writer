@@ -24,7 +24,7 @@ describe('Electron main window chrome contract', () => {
     expect(main).toContain('contextIsolation: true')
   })
 
-  it('registers window control IPC for frameless minimize maximize and close buttons', () => {
+  it('为无边框窗口的最小化、最大化和关闭按钮注册窗口控制进程间通信命令', () => {
     const ipcHandlers = source('electron/ipc-handlers.ts')
     const ipcChannels = source('src/shared/ipc/config.ts')
     const titleBar = source('src/components/layout/TitleBar.tsx')
@@ -68,7 +68,7 @@ describe('Electron main window chrome contract', () => {
     expect(main).toContain('Packaged vector smoke timed out after 90 seconds')
   })
 
-  it('runs the packaged official-homepage qualification through a hidden local preload window', () => {
+  it('通过隐藏的本地预加载窗口运行打包后的官网验证', () => {
     const main = source('electron/main.ts')
 
     expect(main).toContain("from './services/release-official-homepage-smoke'")

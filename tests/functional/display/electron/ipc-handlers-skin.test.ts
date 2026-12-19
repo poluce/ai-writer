@@ -41,7 +41,7 @@ vi.mock('../../../../electron/pi/agent-ipc', () => ({ registerAgentController: v
 
 import { registerIPCHandlers } from '../../../../electron/ipc-handlers'
 
-describe('skin IPC registration', () => {
+describe('皮肤设置的进程间通信命令注册', () => {
   beforeEach(() => {
     mocks.calls.splice(0)
     mocks.ensureVelaHome.mockReset()
@@ -60,7 +60,7 @@ describe('skin IPC registration', () => {
     expect(mocks.calls.indexOf('skin-service')).toBeLessThan(mocks.calls.indexOf('skin-controller'))
   })
 
-  it('keeps registering IPC when skin storage initialization fails', () => {
+  it('皮肤存储初始化失败时仍注册进程间通信命令', () => {
     mocks.initializeSkinService.mockImplementation(() => {
       throw new Error('skin storage is unavailable')
     })

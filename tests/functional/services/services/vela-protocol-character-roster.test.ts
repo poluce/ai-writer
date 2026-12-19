@@ -29,7 +29,7 @@ function sourceDir(dir: string): string {
     .join('\n')
 }
 
-describe('vela core character roster seam', () => {
+describe('vela 核心角色名册的数据边界', () => {
   beforeEach(() => {
     vi.mocked(ipc.invokeWithProjectSession).mockReset()
   })
@@ -63,7 +63,7 @@ describe('vela core character roster seam', () => {
       .toEqual(['db:character-roster-read'])
   })
 
-  it('rejects direct character-projection writes without reaching project-core IPC', async () => {
+  it('拒绝直接写入角色投影的请求，不进入项目核心数据的进程间通信处理', async () => {
     await expect(writeCoreContent('vela://core/characters', '不能直接覆盖', projectSession))
       .resolves.toBe(false)
     expect(ipc.invokeWithProjectSession).not.toHaveBeenCalled()
@@ -71,7 +71,7 @@ describe('vela core character roster seam', () => {
 })
 
 describe('structured character roster static contract', () => {
-  it('keeps retired mutation IPC, generic projection writes, and normal extraction paths closed', () => {
+  it('已废弃的写入进程间通信、通用投影写入和普通提取路径都保持关闭', () => {
     const protocol = `${sourceDir('src/shared/ipc')}\n${source('src/shared/ipc-channels.ts')}`
     const controller = `${sourceDir('electron/controllers/db')}\n${source('electron/controllers/db-controller.ts')}`
     const projectCore = source('electron/repositories/project-core-repository.ts')

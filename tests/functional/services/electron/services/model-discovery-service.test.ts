@@ -327,7 +327,7 @@ describe('ModelDiscoveryService', () => {
       provider: 'gemini' as const,
       payload: { models: Array.from({ length: 501 }, (_, index) => ({ name: `models/model-${index}` })) },
     },
-  ])('rejects a $protocol list beyond the 500-entry IPC bound', async ({ protocol, provider, payload }) => {
+  ])('拒绝超过进程间通信 500 条上限的模型协议列表', async ({ protocol, provider, payload }) => {
     const baseUrl = await listen(createServer((_request, response) => {
       response.writeHead(200, { 'content-type': 'application/json' })
       response.end(JSON.stringify(payload))

@@ -141,7 +141,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('legacy character roster repair public workflow seam', () => {
+describe('旧角色名册修复工作流的公开入口', () => {
   it('repairs a zero-card legacy graph through one structured roster commit without parsing Markdown headings', async () => {
     const modelResponse = JSON.stringify({ schemaVersion: 1, entries: repairedEntries })
     const generateStream = vi.fn((
@@ -197,7 +197,7 @@ describe('legacy character roster repair public workflow seam', () => {
     })
   })
 
-  it('allows exactly one JSON syntax repair without overriding the configured model sampling, then commits through the same roster seam', async () => {
+  it('只允许一次 JSON 语法修复且不覆盖已配置的模型采样参数，随后通过同一个角色名册入口提交', async () => {
     const malformed = '{"schemaVersion":1,"entries":['
     const repaired = JSON.stringify({ schemaVersion: 1, entries: repairedEntries })
     const generateStream = vi.fn((
@@ -351,7 +351,7 @@ describe('legacy character roster repair public workflow seam', () => {
     expect(invoke.mock.calls.map(([channel]) => channel).filter(channel => channel.startsWith('db:character-roster'))).toEqual(['db:character-roster-read'])
   })
 
-  it('leaves semantic validation to the atomic seam and never falls back to Markdown parsing', async () => {
+  it('把语义校验留给原子提交入口，并且从不退回到 Markdown 解析', async () => {
     const generateStream = vi.fn((
       _messages: Parameters<typeof originalGenerateStream>[0],
       callbacks: Parameters<typeof originalGenerateStream>[1],

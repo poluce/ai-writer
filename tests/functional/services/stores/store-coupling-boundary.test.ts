@@ -20,7 +20,7 @@ beforeEach(() => {
   useLocaleStore.setState({ locale: 'zh-CN', initialized: false })
 })
 
-describe('P5 store coupling boundaries', () => {
+describe('状态仓库之间的耦合边界与只允许减少的例外清单', () => {
   it('projects the locale store into the shared read-only snapshot used by stores', () => {
     expect(readActiveLocale()).toBe('zh-CN')
 

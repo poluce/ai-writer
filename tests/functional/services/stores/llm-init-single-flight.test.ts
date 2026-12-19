@@ -53,7 +53,7 @@ beforeEach(() => {
   })
 })
 
-describe('LLM store initialization seam', () => {
+describe('语言模型状态仓库的初始化入口', () => {
   it('shares one complete initialization flight across concurrent callers', async () => {
     const modelRead = deferred<unknown[]>()
     const defaultRead = deferred<string>()

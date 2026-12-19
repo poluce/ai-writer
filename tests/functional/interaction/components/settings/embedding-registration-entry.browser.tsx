@@ -87,7 +87,7 @@ describe('embedding registration entry', () => {
     await expect.element(page.getByRole('button', { name: '免费模型注册链接', exact: true })).toBeVisible()
   })
 
-  it('opens the fixed SiliconFlow registration resource through IPC', async () => {
+  it('通过进程间通信打开固定的 SiliconFlow 注册页面', async () => {
     invoke = vi.fn().mockResolvedValue({ success: true })
     ;(window as unknown as { velaAPI: TestVelaApi }).velaAPI = {
       invoke,

@@ -30,7 +30,7 @@ function draftTab(overrides: Partial<EditorTab> = {}): EditorTab {
   }
 }
 
-describe('finalization editor snapshot seam', () => {
+describe('定稿编辑快照的读取接口', () => {
   it('freezes the visible unsaved tab body instead of any persisted database body', () => {
     const snapshot = captureFinalizationSnapshot({
       tab: draftTab(),

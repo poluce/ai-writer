@@ -153,7 +153,7 @@ describe('chapter-card view model — filtering', () => {
       .map(item => item.chapterNumber)).toEqual([2])
   })
 
-  it('searches chapter number, title, purpose, key events, hook, and cast case-insensitively with trimming', () => {
+  it('按章节编号、标题、目的、关键事件、悬念钩子和登场角色搜索，忽略大小写并去除首尾空白', () => {
     expect(filterChapterBlueprints(blueprints, { roleFilter: FILTER_ALL, searchQuery: '  HEARTBEAT ' })
       .map(item => item.chapterNumber)).toEqual([1])
     expect(filterChapterBlueprints(blueprints, { roleFilter: FILTER_ALL, searchQuery: 'zhao mang' })

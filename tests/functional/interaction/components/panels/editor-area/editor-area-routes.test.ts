@@ -336,7 +336,7 @@ describe('resolveEditorTabContentRoute — other tab types', () => {
     )).toEqual({ kind: 'none' })
   })
 
-  it('routes arch files only with a filePath and projectKey, deriving content and saved baseline', () => {
+  it('只有同时提供文件路径和项目标识时才路由到架构文件，并给出当前内容和已保存内容', () => {
     const archPath = `${projectPath}\\.vela\\arch\\premise.md`
     expect(resolveEditorTabContentRoute(
       makeTab({ type: 'arch-file', id: 'arch:1', filePath: archPath, content: undefined, savedContent: undefined }),

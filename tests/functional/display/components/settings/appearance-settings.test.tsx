@@ -17,7 +17,7 @@ afterEach(() => {
   })
 })
 
-describe('appearance settings renderer seam', () => {
+describe('外观设置在界面层的对外接口', () => {
   it('renders theme controls separately from classic and custom skin cards', () => {
     const markup = renderToStaticMarkup(<AppearanceSettings />)
 

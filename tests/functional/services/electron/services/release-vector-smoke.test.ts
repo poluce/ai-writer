@@ -43,7 +43,7 @@ describe('packaged release vector smoke', () => {
     }))).toEqual({ token })
   })
 
-  it('uses deterministic local mock embeddings only under the dual gate and proves a same-fingerprint 768 to 1536 rebuild', async () => {
+  it('只在双重条件都允许时使用可重复的本地模拟向量，并验证同一内容指纹下从 768 维到 1536 维的重建', async () => {
     const token = 'a'.repeat(32)
     process.env.AI_NOVEL_RELEASE_SMOKE = '1'
     process.env.AI_NOVEL_RELEASE_SMOKE_TOKEN = token

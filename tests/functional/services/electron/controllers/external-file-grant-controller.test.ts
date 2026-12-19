@@ -43,7 +43,7 @@ function event(webContentsId = 17) {
   }
 }
 
-describe('external file grant IPC contract', () => {
+describe('外部文件访问授权的进程间通信约定', () => {
   beforeEach(() => {
     mocks.handlers.clear()
     mocks.showOpenDialog.mockReset()

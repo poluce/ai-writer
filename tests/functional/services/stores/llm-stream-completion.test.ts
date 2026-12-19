@@ -35,7 +35,7 @@ describe('LLM stream completion propagation', () => {
     useProjectStore.setState({ currentProject: null })
   })
 
-  it('forwards the IPC finish reason to stream consumers', async () => {
+  it('把进程间通信返回的结束原因转发给读取流式结果的一方', async () => {
     const onDone = vi.fn()
     const requestId = await useLLMStore.getState().generateStream(
       [{ role: 'user', content: '写正文' }],
@@ -49,7 +49,7 @@ describe('LLM stream completion propagation', () => {
     expect(onDone).toHaveBeenCalledWith('半截正文', undefined, 'length')
   })
 
-  it('fails an older IPC peer without a finish reason closed as unknown', async () => {
+  it('旧版进程间通信对端未提供结束原因时，按未知状态失败处理', async () => {
     const onDone = vi.fn()
     const requestId = await useLLMStore.getState().generateStream(
       [{ role: 'user', content: '写正文' }],
@@ -93,7 +93,7 @@ describe('LLM stream completion propagation', () => {
     expect(useLLMStore.getState().activeRequests.size).toBe(0)
   })
 
-  it('cleans listeners and active state when the IPC transport rejects', async () => {
+  it('进程间通信传输失败时清理监听器和进行中的状态', async () => {
     mocks.invoke.mockRejectedValueOnce(new Error('transport closed'))
     const onError = vi.fn()
 

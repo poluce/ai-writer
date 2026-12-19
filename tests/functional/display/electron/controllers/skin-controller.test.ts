@@ -50,7 +50,7 @@ function liveEvent() {
   }
 }
 
-describe('skin IPC boundary', () => {
+describe('皮肤设置的进程间通信边界', () => {
   beforeEach(() => {
     mocks.handlers.clear()
     mocks.showOpenDialog.mockReset()
@@ -157,7 +157,7 @@ describe('skin IPC boundary', () => {
     expect(service.activate).not.toHaveBeenCalled()
   })
 
-  it('returns a custom asset as MIME, revision, and Uint8Array without a path', async () => {
+  it('返回自定义皮肤资源时给出内容类型、修订号和原始字节数组，不暴露文件路径', async () => {
     const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
     const service = {
       getState: vi.fn(() => classicState),
@@ -251,7 +251,7 @@ describe('skin IPC boundary', () => {
     syncReadSpy.mockRestore()
   })
 
-  it('serializes concurrent mutating IPC commands so the later selection wins durably', async () => {
+  it('串行处理并发修改皮肤的进程间通信命令，保证后一次选择最终生效', async () => {
     const selectedPath = temporaryFile('chosen.png')
     fs.writeFileSync(selectedPath, Buffer.from([0x89, 0x50, 0x4e, 0x47]))
     let resolvePicker: ((selection: { canceled: boolean; filePaths: string[] }) => void) | undefined

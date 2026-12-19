@@ -15,7 +15,7 @@ function state(status: UpdateState['status'] = 'idle'): UpdateState {
   }
 }
 
-describe('update IPC controller', () => {
+describe('应用更新相关的进程间通信处理器', () => {
   it('exposes typed update actions and forwards only safe state snapshots to the renderer bridge', async () => {
     const handlers = new Map<string, (_event: unknown, ...args: unknown[]) => unknown>()
     const ipc: UpdateIpcRegistrar = {

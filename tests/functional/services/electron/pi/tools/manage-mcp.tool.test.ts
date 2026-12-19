@@ -75,7 +75,7 @@ describe('manage_mcp agent tool', () => {
     expect(textOf(result)).toContain('"command": "npx"')
   })
 
-  it('adds a server, saves through the shared seam, and attempts a connection', async () => {
+  it('新增服务器时通过共用的保存入口写入并尝试连接', async () => {
     saveServer.mockResolvedValue({ success: true })
     connect.mockResolvedValue(undefined)
     getServersStatus.mockReturnValue([
@@ -95,7 +95,7 @@ describe('manage_mcp agent tool', () => {
     expect(textOf(result)).toContain('已添加并连接成功')
   })
 
-  it('partially updates a server through the merge seam and reconnects it', async () => {
+  it('通过合并入口部分更新服务器并重新连接', async () => {
     updateServer.mockResolvedValue({ success: true })
     connect.mockResolvedValue(undefined)
     getServersStatus.mockReturnValue([{ id: 'web', name: 'web', status: 'connected', toolCount: 1 }])

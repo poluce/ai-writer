@@ -116,7 +116,7 @@ describe('interactive Electron startup', () => {
     vi.restoreAllMocks()
   })
 
-  it('registers service IPC before constructing the renderer window', async () => {
+  it('创建界面窗口前先注册服务使用的进程间通信命令', async () => {
     await import('../../../../electron/main')
     await vi.waitFor(() => expect(mocks.calls).toContain('update-runtime'))
 

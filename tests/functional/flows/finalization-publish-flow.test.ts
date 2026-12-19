@@ -128,7 +128,7 @@ afterEach(() => {
 })
 
 describe('跨层流程：定稿提交、实体稿发布与不可替换快照', () => {
-  it('渲染层定稿客户端经 IPC 到 controller/service/repository，最终在 SQLite 与磁盘同时可读回', async () => {
+  it('界面层定稿客户端经进程间通信调用主进程处理、服务与数据存储，最终可在项目数据库与磁盘同时读回', async () => {
     const chapterTitle = '夜雨'
     const content = '正文第一段。\n\n正文第二段。'
     const snapshot = snapshotFor({

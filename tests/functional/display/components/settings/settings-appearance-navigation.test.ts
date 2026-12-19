@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { SETTINGS_NAV_GROUPS, SETTINGS_SECTIONS } from '../../../../../src/components/settings/SettingsPage'
 
-describe('settings appearance navigation seam', () => {
+describe('外观设置页面导航的对外入口', () => {
   it('exposes Appearance alongside the existing settings areas', () => {
     const appearance = SETTINGS_SECTIONS.find((section) => section.id === 'appearance')
 

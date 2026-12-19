@@ -156,7 +156,7 @@ function rawRosterStorage() {
   }
 }
 
-describe('CharacterRosterRepository public read/commit seam', () => {
+describe('角色名册数据仓库的公开读取与提交入口', () => {
   it('keeps a pre-provenance ready roster ready after adding the empty provenance column', () => {
     const request = commitRequest({
       entries: commitRequest().entries.map((entry, index) => index === 0
@@ -640,7 +640,7 @@ describe('CharacterRosterRepository public read/commit seam', () => {
     expect(ProjectCoreRepository.get()?.charactersArch).toBe('')
   })
 
-  it('exposes existing cards as preserved legacy facts and refuses to overwrite them through the new seam', () => {
+  it('把现有角色卡作为保留的旧数据暴露，并拒绝通过新的写入入口覆盖它们', () => {
     db.exec('DELETE FROM character_roster_meta')
     CharacterRepository.upsert({
       name: '手工角色',

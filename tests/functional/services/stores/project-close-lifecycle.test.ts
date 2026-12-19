@@ -468,7 +468,7 @@ describe('project close lifecycle', () => {
     expect(useProjectStore.getState().currentProject?.path).toBe(project('B').path)
   })
 
-  it('detaches when an old open switched the main database but the newer open failed before IPC', async () => {
+  it('旧项目打开已经切换主数据库、但较新的打开在发出进程间通信请求前就失败时，仍能正确脱离旧请求状态', async () => {
     const oldOpenResult = deferred<{
       success: boolean
       project: ProjectData
@@ -839,7 +839,7 @@ describe('project close lifecycle', () => {
     }
   })
 
-  it('detaches when an old create cannot roll back and the newer open failed before IPC', async () => {
+  it('旧项目创建无法回滚、较新的打开又在发出进程间通信请求前失败时，仍能正确脱离旧请求状态', async () => {
     const createResult = deferred<{
       success: boolean
       projectId: string

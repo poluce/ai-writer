@@ -280,7 +280,7 @@ describe('chapter-card draft ledger', () => {
     expect(source).not.toContain("onUpdateField('chapterNumber'")
   })
 
-  it('binds chapter-card IPC reads and writes to the loaded project identity', () => {
+  it('把章节卡片的进程间通信读写绑定到当前加载的项目身份', () => {
     const componentSource = chapterCardSurface()
     const workflowSource = normalizeSourceEol(
       readFileSync('src/services/blueprint-domain.ts', 'utf8'),

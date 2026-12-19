@@ -310,7 +310,7 @@ describe('database controller project context guard', () => {
     expect(mocks.authoritativeSequence).toHaveBeenCalledOnce()
   })
 
-  it('passes a current-session roster commit through the typed IPC seam exactly once', async () => {
+  it('当前项目会话的角色名册提交只经过一次带类型的进程间通信入口', async () => {
     const request = {
       operationId: 'architecture-run-A',
       expectedRevision: 0,

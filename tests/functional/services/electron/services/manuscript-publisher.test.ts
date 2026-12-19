@@ -19,7 +19,7 @@ afterEach(() => {
   }
 })
 
-describe('manuscript publisher target seam', () => {
+describe('稿件发布器的目标目录处理入口', () => {
   it('turns dangerous Windows titles into a non-empty direct-child target inside the trusted manuscript boundary', () => {
     const projectRoot = makeRoot()
     const target = resolveManuscriptTarget({

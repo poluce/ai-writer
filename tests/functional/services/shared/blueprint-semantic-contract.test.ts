@@ -196,7 +196,7 @@ describe('blueprint semantic contract', () => {
     expect(contract).toContain('不得发明别名')
   })
 
-  it('requires generators to emit a concrete suspense hook even without a mystery', () => {
+  it('即使没有谜题成分，也要求生成器给出具体的悬念钩子', () => {
     expect(blueprintSemanticGenerationContract('en-US'))
       .toContain('suspenseHook is always required')
     expect(blueprintSemanticGenerationContract('zh-CN'))

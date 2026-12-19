@@ -56,8 +56,8 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-describe('renderer skin store public seam', () => {
-  it('loads a persisted custom skin through IPC and exposes a Blob URL to the renderer', async () => {
+describe('界面层皮肤状态仓库的公开接口', () => {
+  it('通过进程间通信加载已保存的自定义皮肤，并向界面层提供可显示的皮肤数据地址', async () => {
     const { store, invoke, createObjectURL } = createHarness()
 
     await store.getState().init()

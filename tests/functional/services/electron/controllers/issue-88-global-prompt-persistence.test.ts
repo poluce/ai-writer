@@ -45,7 +45,7 @@ describe('global prompt app-data persistence', () => {
     fs.rmSync(velaHome, { recursive: true, force: true })
   })
 
-  it('round-trips a globally saved template through the public IPC boundary', async () => {
+  it('全局保存的提示词模板经公开的进程间通信边界保存后能原样读回', async () => {
     const template = {
       key: 'generate_novel_config_field',
       content: 'persisted global prompt',

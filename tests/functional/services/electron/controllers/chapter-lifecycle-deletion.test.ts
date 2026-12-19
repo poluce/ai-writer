@@ -23,7 +23,7 @@ import { ChapterDeletionService } from '../../../../../electron/services/chapter
 import { publishManuscript, removePublishedManuscript } from '../../../../../electron/services/manuscript-publisher'
 import { registerChapterLifecycleController } from '../../../../../electron/controllers/chapter-lifecycle-controller'
 
-describe('chapter lifecycle deletion IPC', () => {
+describe('章节生命周期中的删除进程间通信命令', () => {
   let parentDirectory: string
   let projectRoot: string
   let projectSession: { projectId: string; projectPath: string }

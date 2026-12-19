@@ -508,7 +508,7 @@ describe('model discovery settings flow', () => {
     await expect.element(page.getByText(expected, { exact: true })).toBeVisible()
   })
 
-  it('reduces an IPC rejection to generic network guidance and re-enables refresh', async () => {
+  it('进程间通信失败时显示通用的网络提示，并重新启用刷新', async () => {
     const model = savedProfile()
     const sensitiveDetail = `ipc-${model.apiKey}-${model.baseUrl}`
     const discoverModels = vi.fn(async () => {

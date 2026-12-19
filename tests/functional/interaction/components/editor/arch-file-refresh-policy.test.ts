@@ -142,7 +142,7 @@ describe('architecture file external refresh protection', () => {
     )).toBe(true)
   })
 
-  it('marks the editor tab saved after content is fully reverted to the saved baseline', () => {
+  it('编辑器标签内容完全改回已保存内容后，被标记为已保存', () => {
     expect(archEditStoreAction({
       savedContent: '已保存的架构',
       currentContent: '已保存的架构',

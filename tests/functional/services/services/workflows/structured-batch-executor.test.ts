@@ -171,7 +171,7 @@ function blueprintJson(chapters: readonly number[]): string {
   })
 }
 
-describe('StructuredBatchExecutor seam', () => {
+describe('结构化批量执行器的对外接口', () => {
   it('propagates a typed prompt-budget preflight without manufacturing a batch receipt', async () => {
     const promptBudgetError = new PromptBudgetExceededError({
       totalUtf8Bytes: 17_000,
@@ -851,7 +851,7 @@ describe('StructuredBatchExecutor seam', () => {
     expect(complete).toHaveBeenCalledTimes(1)
   })
 
-  it('does not syntax-repair parseable JSON rejected while crossing the contract decode seam', async () => {
+  it('在按约定解码的入口拒绝可解析的 JSON 时不尝试语法修复', async () => {
     const complete = vi.fn<GenerationSession['complete']>(async () => ({
       status: 'completed',
       content: '{"blueprints":[]}',

@@ -16,7 +16,7 @@ function createPort(overrides: Partial<CharacterRosterJsonRepairPort> = {}): Cha
   }
 }
 
-describe('character roster JSON contract public seam', () => {
+describe('角色名册 JSON 约定的公开入口', () => {
   it('uses the single versioned schema contract and accepts a direct object without requesting repair', async () => {
     const port = createPort()
 

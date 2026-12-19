@@ -25,7 +25,7 @@ describe('truncateToolText', () => {
   })
 })
 
-describe('truncateToolResultContent (applied by the afterToolCall hook)', () => {
+describe('truncateToolResultContent 会在工具调用完成后的回调中截断过长工具结果', () => {
   it('caps text blocks and leaves other content untouched', () => {
     const lines = Array.from({ length: 3000 }, (_, i) => `Line ${i + 1}`)
     const capped = truncateToolResultContent([

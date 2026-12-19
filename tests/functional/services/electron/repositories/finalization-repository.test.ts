@@ -77,7 +77,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('FinalizationRepository transaction seam', () => {
+describe('定稿数据仓库的事务入口', () => {
   it('commits content, word count, finalized status, and pending publication outbox as one fact', () => {
     const committed = commitSnapshot()
 

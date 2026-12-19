@@ -41,7 +41,7 @@ function TestConsumer({
   return <div>{proposals.length}</div>
 }
 
-describe('useDraftDiffProposals hook', () => {
+describe('草稿差异提案状态逻辑（useDraftDiffProposals）', () => {
   it('extracts matching proposals waiting for confirmation and triggers callbacks', async () => {
     const resolveSpy = vi.fn()
     useAgentStore.setState({ resolveToolConfirmation: resolveSpy })

@@ -79,7 +79,7 @@ function createHarness(options: {
   }
 }
 
-describe('CharacterRosterRepairController public seam', () => {
+describe('角色名册修复控制器的公开接口', () => {
   it('keeps a late roster read from session A from overwriting the current session B state', async () => {
     const lateA = deferred<CharacterRosterSnapshot>()
     const read = vi.fn()

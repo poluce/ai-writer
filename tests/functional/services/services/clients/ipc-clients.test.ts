@@ -34,7 +34,7 @@ beforeEach(() => {
   mocks.on.mockReset()
 })
 
-describe('renderer domain IPC clients', () => {
+describe('界面层的各领域进程间通信客户端', () => {
   it('forwards non-session config reads and writes through the typed transport', async () => {
     mocks.invoke.mockResolvedValueOnce({ locale: 'zh-CN' })
     mocks.invoke.mockResolvedValueOnce({ success: true })

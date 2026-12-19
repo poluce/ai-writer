@@ -18,7 +18,7 @@ vi.mock('../../../../src/services/ipc-client', () => ({
 }))
 
 
-describe('Agent IPC bridge', () => {
+describe('助手功能的进程间通信桥接', () => {
   beforeEach(() => {
     useAgentStore.setState({
       conversations: [],

@@ -78,7 +78,7 @@ afterEach(() => {
   }
 })
 
-describe('ProjectAccessService project session seam', () => {
+describe('项目访问服务的项目会话边界', () => {
   it('rejects a Windows project whose derived native storage path is unsafe before creating the project root', () => {
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-storage-preflight-'))
     temporaryRoots.push(parent)

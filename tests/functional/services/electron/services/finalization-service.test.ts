@@ -68,7 +68,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('FinalizationService publication failure seam', () => {
+describe('定稿服务在发布失败时的处理入口', () => {
   it('keeps the committed finalization pending and makes it retriable when physical publication fails', async () => {
     const publish = vi.fn(async () => {
       throw new Error('disk unavailable')

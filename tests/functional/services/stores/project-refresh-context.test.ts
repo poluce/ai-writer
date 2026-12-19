@@ -74,7 +74,7 @@ beforeEach(() => {
 })
 
 describe('project refresh context', () => {
-  it('commits only the latest project-open request when IPC replies out of order', async () => {
+  it('进程间通信响应乱序返回时，只采用最新的项目打开请求结果', async () => {
     const openAResult = deferred<unknown>()
     const openBResult = deferred<unknown>()
     const requestTokens = new Map<string, string>()

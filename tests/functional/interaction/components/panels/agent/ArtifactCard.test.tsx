@@ -42,7 +42,7 @@ beforeEach(() => {
 })
 
 describe('ArtifactCard project identity', () => {
-  it('opens a project-scoped tab with the saved content baseline', async () => {
+  it('打开与项目绑定的标签，并以已保存内容为基准', async () => {
     vi.mocked(ipc.invokeWithProjectSession).mockResolvedValueOnce({
       success: true,
       content: 'saved content',

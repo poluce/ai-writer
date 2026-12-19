@@ -198,7 +198,7 @@ describe('saveRecoveryCandidateChapter', () => {
     })
   })
 
-  it('rejects with the IPC business error and leaves the tab dirty', async () => {
+  it('把进程间通信返回的业务错误作为失败抛出，并让标签页保持未保存状态', async () => {
     const opened = openRecoveryTab('candidate-1')
     useEditorStore.getState().updateTabContent(opened.id, '新内容')
     const tab = currentTab(opened.id)
@@ -214,7 +214,7 @@ describe('saveRecoveryCandidateChapter', () => {
     })
   })
 
-  it('uses the action fallback message when the IPC result omits an error', async () => {
+  it('进程间通信结果没有给出错误信息时，使用该操作的后备提示文案', async () => {
     const opened = openRecoveryTab('candidate-1')
     useEditorStore.getState().updateTabContent(opened.id, '新内容')
     const tab = currentTab(opened.id)

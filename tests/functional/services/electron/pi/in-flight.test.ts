@@ -59,7 +59,7 @@ describe('pi in-flight registry', () => {
     expect(piOneShotActiveCount()).toBe(PI_MAX_ONE_SHOT)
   })
 
-  it('runs the project-close hook', () => {
+  it('项目关闭时执行注册的回调', () => {
     const hook = vi.fn()
     setPiProjectCloseHook(hook)
     abortPiOnProjectClose()

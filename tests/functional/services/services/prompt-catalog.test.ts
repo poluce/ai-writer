@@ -87,7 +87,7 @@ describe('PromptCatalog lifecycle', () => {
     expect(adapter.loadGlobal).toHaveBeenCalledTimes(1)
   })
 
-  it('hydrates the active project override from resolve without a settings-page preload', async () => {
+  it('解析当前项目的提示词覆盖时直接加载项目内容，不需要先打开设置页', async () => {
     const adapter = persistence({
       loadGlobal: vi.fn(async () => ({ templates: [{ ...builtin, content: 'global prompt' }], diagnostics: [] })),
       loadProject: vi.fn(async () => ({ templates: [{ ...builtin, content: 'project prompt' }], diagnostics: [] })),

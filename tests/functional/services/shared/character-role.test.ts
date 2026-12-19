@@ -29,7 +29,7 @@ describe('character role domain', () => {
     expect(normalizeCharacterRole('次要角色')).toBe('minor')
   })
 
-  it('exposes canonical keys and locale-neutral labels from one shared seam', () => {
+  it('从同一个共享入口提供标准键名和与语言无关的标签', () => {
     expect(CHARACTER_ROLES).toEqual([
       'protagonist',
       'antagonist',

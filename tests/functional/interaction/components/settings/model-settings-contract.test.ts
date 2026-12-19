@@ -47,7 +47,7 @@ describe('model settings contract', () => {
     }
   })
 
-  it('creates new embedding profiles from the SiliconFlow preset and opens only fixed provider resources through IPC', () => {
+  it('从 SiliconFlow 预设创建新的嵌入模型配置，并只通过进程间通信打开固定的服务提供方页面', () => {
     const settingsModal = settingsSurface()
     const resourceController = source('electron/controllers/model-provider-resource-controller.ts')
 

@@ -34,7 +34,7 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, 'window')
 })
 
-describe('project-scoped IPC session transport', () => {
+describe('绑定项目会话的进程间通信传送方式', () => {
   it('appends the frozen active session to a project database request', async () => {
     invoke.mockResolvedValue([])
 

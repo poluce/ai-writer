@@ -512,7 +512,7 @@ describe('llm project statistics', () => {
     expect(mocks.logCall).not.toHaveBeenCalled()
   })
 
-  it('records a length-truncated pi-ai stream as incomplete before IPC and statistics', async () => {
+  it('把因长度被截断的模型流在发回界面层和记录统计前标记为不完整', async () => {
     const handler = mocks.handlers.get('llm:generate-stream')
     if (!handler) throw new Error('Missing llm:generate-stream handler')
     mocks.streamSingleShot.mockResolvedValue({

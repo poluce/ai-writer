@@ -110,7 +110,7 @@ describe('project database lifecycle adapter', () => {
     expect(() => runInProjectDatabaseTransaction(() => 'never')).toThrow('项目数据库未打开')
   })
 
-  it('keeps database.ts closing-hook registration working for repository-level callers', () => {
+  it('数据库连接模块的关闭回调注册仍可供数据仓库层调用方使用', () => {
     const calls: string[] = []
     setProjectDatabaseClosingHandler(() => {
       calls.push('direct')

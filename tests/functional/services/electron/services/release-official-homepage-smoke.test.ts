@@ -44,7 +44,7 @@ describe('packaged official homepage smoke', () => {
     }))).toEqual({ token })
   })
 
-  it('uses the packaged preload bridge to invoke only the fixed no-argument intent and records both shell outcomes', async () => {
+  it('通过打包后的页面预加载桥接只调用固定的无参数入口，并记录成功和失败两种结果', async () => {
     const token = 'a'.repeat(32)
     process.env.AI_NOVEL_RELEASE_HOMEPAGE_SMOKE = '1'
     process.env.AI_NOVEL_RELEASE_HOMEPAGE_SMOKE_TOKEN = token

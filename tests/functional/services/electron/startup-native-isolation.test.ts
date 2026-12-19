@@ -7,7 +7,7 @@ function source(file: string) {
 }
 
 describe('Electron startup native dependency isolation', () => {
-  it('does not statically load the knowledge-base module while registering IPC', () => {
+  it('注册进程间通信命令时不会静态加载知识库模块', () => {
     const controller = source('electron/controllers/kb-controller.ts')
 
     expect(controller).not.toMatch(/from\s+['"]\.\.\/knowledge-base['"]/)

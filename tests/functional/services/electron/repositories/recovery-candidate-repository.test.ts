@@ -40,7 +40,7 @@ afterEach(() => {
   fs.rmSync(projectRoot, { recursive: true, force: true })
 })
 
-describe('RecoveryCandidateRepository project-local seam', () => {
+describe('恢复候选数据仓库的项目内读写入口', () => {
   it('persists only visible prose, survives reopen, and stays outside formal facts and search', async () => {
     const recorded = RecoveryCandidateRepository.record({
       runId: 'run-interrupted',

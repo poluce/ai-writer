@@ -17,7 +17,7 @@ function imageSkinCss(source = css): string {
   return start >= 0 && end >= 0 ? normalizedSource.slice(start, end) : ''
 }
 
-describe('App image-skin background seam', () => {
+describe('应用图片皮肤背景的对外接口', () => {
   it('extracts identical image-skin CSS from LF and CRLF checkouts', () => {
     const lfSource = [
       '/* ===== 图片皮肤 ===== */',

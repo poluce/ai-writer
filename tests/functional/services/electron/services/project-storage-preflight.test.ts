@@ -6,7 +6,7 @@ import {
   ProjectStoragePreflightError,
 } from '../../../../../electron/services/project-storage-preflight'
 
-describe('project storage preflight failure seam', () => {
+describe('项目存储预检失败时的处理边界', () => {
   it('maps the typed preflight error to one sanitized AppFailure contract', () => {
     const error = new ProjectStoragePreflightError(250, 120, 'knowledge-base')
 

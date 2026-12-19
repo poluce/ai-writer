@@ -34,7 +34,7 @@ describe('update reminder refresh scheduling', () => {
     expect(refresh).toHaveBeenCalledOnce()
   })
 
-  it('cancels the old reminder when its version changes or the hook unmounts', async () => {
+  it('版本变更或组件卸载时取消旧提醒', async () => {
     const refresh = vi.fn()
     const cancel = scheduleReminderRefresh('2026-07-08T00:00:00.000Z', refresh)
 

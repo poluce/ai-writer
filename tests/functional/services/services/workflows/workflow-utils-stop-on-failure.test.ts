@@ -175,7 +175,7 @@ describe('runPostProcessPipeline stopOnFailure', () => {
     expect(logs).not.toMatch(/初始化后处理跑批|后处理汇总|成功|⚠️|✅|❌|⏭️|💡/u)
   })
 
-  it('fails closed before IPC when no frozen project session is supplied', async () => {
+  it('未提供冻结的项目会话时，在发出进程间通信请求前就按失败处理', async () => {
     const invoke = stubIpcInvoke()
 
     await expect(runPostProcessPipeline(
