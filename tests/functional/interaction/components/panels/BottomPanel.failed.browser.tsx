@@ -10,7 +10,6 @@ import { resetEditorSessionStores, useEditorStore } from '../../../../../src/sto
 import { onWorkflowRunStarted } from '../../../../../src/application/workflows/workflow-ui-bridge'
 import StatusBar from '../../../../../src/components/layout/StatusBar'
 import BottomPanel from '../../../../../src/components/panels/BottomPanel'
-import type { PromptBudgetReport } from '../../../../../src/services/generation/generation-harness'
 
 const originalLayoutState = useLayoutStore.getState()
 const originalWorkflowState = useWorkflowStore.getState()
@@ -53,59 +52,6 @@ function failedChapterDraft(): WorkflowRun {
   }
 }
 
-function promptBudgetReport(sectionName: string): PromptBudgetReport {
-  return {
-    totalUtf8Bytes: 13_000,
-    limitUtf8Bytes: 12_000,
-    reservedOutputTokens: 8_192,
-    sections: [
-      { sectionName, utf8Bytes: 12_000 },
-      { sectionName: 'prompt-overhead', utf8Bytes: 1_000 },
-    ],
-    modelId: 'model-a',
-    errorCode: 'PROMPT_BUDGET_EXHAUSTED',
-  }
-}
-
-function failedPromptBudget(
-  locale: 'zh-CN' | 'en-US',
-  sectionName = 'global-guidance',
-): WorkflowRun {
-  return {
-    id: `failed-prompt-budget-${locale}`,
-    projectPath: 'C:\\novels\\prompt-budget',
-    projectSession: {
-      projectId: 'prompt-budget',
-      projectPath: 'C:\\novels\\prompt-budget',
-    },
-    writingLanguage: locale,
-    uiLocale: locale,
-    type: 'post_process',
-    title: locale === 'zh-CN' ? '角色图谱生成' : 'Character graph generation',
-    status: 'failed',
-    currentStepIndex: 0,
-    createdAt: '2026-08-28T12:00:00.000Z',
-    completedAt: '2026-08-28T12:00:01.000Z',
-    error: locale === 'zh-CN'
-      ? '总占用 13000 UTF-8 字节，上限 12000 字节；主要占用：全局指导。'
-      : 'Total usage is 13000 UTF-8 bytes with a 12000-byte limit; top contributor: Global guidance.',
-    failureCode: 'prompt_budget_exhausted',
-    promptBudgetReport: promptBudgetReport(sectionName),
-    steps: [{
-      id: 'character-manifest',
-      name: locale === 'zh-CN' ? '角色图谱' : 'Character graph',
-      description: '',
-      status: 'failed',
-      error: locale === 'zh-CN'
-        ? '总占用 13000 UTF-8 字节，上限 12000 字节；主要占用：全局指导。'
-        : 'Total usage is 13000 UTF-8 bytes with a 12000-byte limit; top contributor: Global guidance.',
-      failureCode: 'prompt_budget_exhausted',
-      promptBudgetReport: promptBudgetReport(sectionName),
-      logs: [],
-    }],
-  }
-}
-
 function activeEnglishBlueprintRun(): WorkflowRun {
   return {
     id: 'active-english-blueprint',
@@ -116,8 +62,8 @@ function activeEnglishBlueprintRun(): WorkflowRun {
     },
     writingLanguage: 'en-US',
     uiLocale: 'en-US',
-    type: 'post_process',
-    title: 'Generate chapter blueprints (all)',
+    type: 'chapter_finalize',
+    title: 'Finalize — Chapter 1 First Day',
     status: 'running',
     currentStepIndex: 0,
     createdAt: '2026-09-04T00:00:00.000Z',
@@ -211,7 +157,7 @@ describe('BottomPanel unified task and output view', () => {
       root?.render(<BottomPanel />)
     })
 
-    expect(container?.textContent).toContain('Generate chapter blueprints (all)')
+    expect(container?.textContent).toContain('Finalize — Chapter 1 First Day')
     expect(container?.textContent).toContain('Waiting for the workflow step...')
     expect(container?.textContent).toContain('Stop generation')
     expect(container?.textContent).not.toMatch(/等待指令响应|中止生成/u)
@@ -299,86 +245,5 @@ describe('BottomPanel unified task and output view', () => {
     await act(async () => failedRun?.click())
 
     expect(container?.textContent).toContain('This attempt did not save a draft or manuscript chapter.')
-  })
-
-  it.each([
-    ['zh-CN', '提示词预算不足', '打开作品设定'],
-    ['en-US', 'Prompt budget is insufficient', 'Open novel configuration'],
-  ] as const)('shows a %s actionable adjustment entry for prompt budget failure', async (locale, heading, actionLabel) => {
-    useLocaleStore.setState({ locale })
-    useWorkflowStore.setState({ history: [failedPromptBudget(locale)] })
-    await act(async () => {
-      root?.render(<BottomPanel />)
-    })
-
-    const failedRun = Array.from(container?.querySelectorAll('button') ?? [])
-      .find(button => button.textContent?.includes(locale === 'zh-CN' ? '角色图谱生成' : 'graph generation'))
-    expect(failedRun).toBeDefined()
-    await act(async () => failedRun?.click())
-
-    expect(container?.textContent).toContain(heading)
-    const action = Array.from(container?.querySelectorAll('button') ?? [])
-      .find(button => button.textContent?.includes(actionLabel))
-    expect(action).toBeDefined()
-    await act(async () => action?.click())
-
-    expect(useEditorStore.getState().tabs).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: 'config', projectKey: 'C:\\novels\\prompt-budget' }),
-    ]))
-  })
-
-  it.each([
-    ['zh-CN', '请返回该生成步骤，缩短步骤指导后重试。', '本次被预算预检阻止的请求未发送，未产生额外模型尝试或消费。', '打开作品设定'],
-    ['en-US', 'Return to that generation step, shorten its step guidance, and try again.', 'The request blocked by this budget preflight was not sent and caused no additional model attempt or consumption.', 'Open novel configuration'],
-  ] as const)('shows accurate %s guidance without a configuration action for a non-configuration section', async (
-    locale,
-    guidance,
-    persistence,
-    actionLabel,
-  ) => {
-    useLocaleStore.setState({ locale })
-    useWorkflowStore.setState({ history: [failedPromptBudget(locale, 'step-guidance')] })
-    await act(async () => {
-      root?.render(<BottomPanel />)
-    })
-
-    const failedRun = Array.from(container?.querySelectorAll('button') ?? [])
-      .find(button => button.textContent?.includes(locale === 'zh-CN' ? '角色图谱生成' : 'graph generation'))
-    await act(async () => failedRun?.click())
-
-    expect(container?.textContent).toContain(guidance)
-    expect(container?.textContent).toContain(persistence)
-    expect(Array.from(container?.querySelectorAll('button') ?? [])
-      .some(button => button.textContent?.includes(actionLabel))).toBe(false)
-  })
-
-  it('freezes the run locale and disables its project action after the current project session changes', async () => {
-    useLocaleStore.setState({ locale: 'en-US' })
-    useWorkflowStore.setState({ history: [failedPromptBudget('zh-CN')] })
-    useProjectStore.setState({
-      currentProject: {
-        id: 'other-project',
-        name: 'Other project',
-        path: 'C:\\novels\\other-project',
-        novelConfig: {},
-      } as never,
-    })
-    await act(async () => {
-      root?.render(<BottomPanel />)
-    })
-
-    const failedRun = Array.from(container?.querySelectorAll('button') ?? [])
-      .find(button => button.textContent?.includes('角色图谱生成'))
-    await act(async () => failedRun?.click())
-
-    expect(container?.textContent).toContain('提示词预算不足')
-    expect(container?.textContent).not.toContain('Prompt budget is insufficient')
-    expect(container?.textContent).toContain('此结果属于另一项目会话。请切回该项目后再打开作品设定。')
-    const action = Array.from(container?.querySelectorAll('button') ?? [])
-      .find(button => button.textContent?.includes('打开作品设定'))
-    expect(action).toBeDisabled()
-
-    await act(async () => action?.click())
-    expect(useEditorStore.getState().tabs).toEqual([])
   })
 })

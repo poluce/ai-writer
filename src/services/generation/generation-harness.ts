@@ -20,8 +20,6 @@ export interface GenerationTask {
   reasoningStage?: GenerationReasoningStage
   output: GenerationOutput
   messages: readonly GenerationMessage[]
-  /** Optional byte-exact safety policy for protected structured prompts. */
-  promptBudget?: PromptBudgetPolicy
   /** One-shot submit_* contract; omitted means legacy visible-text completion. */
   submitTool?: SubmitToolName
   /** Physical request controls belong exclusively to this module's plan. */
@@ -30,46 +28,6 @@ export interface GenerationTask {
   responseFormat?: never
   thinking?: never
   plan?: never
-}
-
-export interface PromptBudgetSection {
-  /** Stable, non-sensitive section name used by receipts and localized diagnostics. */
-  sectionName: string
-  /** Index in the final message array where this exact assembled fragment occurs. */
-  messageIndex: number
-  /** Exact fragment from the final assembled request; never copied into reports or logs. */
-  finalText: string
-  /** Optional independent ceiling for one protected evidence section. */
-  limitUtf8Bytes?: number
-  /** Safe human-readable identity for diagnostics; prompt text is never copied here. */
-  displayName?: string
-}
-
-export interface PromptBudgetPolicy {
-  limitUtf8Bytes: number
-  sections: readonly PromptBudgetSection[]
-}
-
-export interface PromptBudgetSectionReport {
-  sectionName: string
-  utf8Bytes: number
-  displayName?: string
-}
-
-export type PromptBudgetResultCode = 'OK' | 'PROMPT_BUDGET_EXHAUSTED'
-
-/** Safe prompt diagnostics. Prompt text and provider endpoint details are deliberately absent. */
-export interface PromptBudgetReport {
-  totalUtf8Bytes: number
-  limitUtf8Bytes: number
-  /** Present on current reports; optional so persisted reports from older releases remain readable. */
-  contextWindowTokens?: number | null
-  /** Present on current reports; optional so persisted reports from older releases remain readable. */
-  estimatedInputTokens?: number
-  reservedOutputTokens: number
-  sections: readonly PromptBudgetSectionReport[]
-  modelId: string
-  errorCode: PromptBudgetResultCode
 }
 
 export interface DefaultModelSnapshot {
@@ -153,7 +111,6 @@ export interface GenerationAttemptReceipt {
   requestedOutputTokens: number
   finishReason: LLMFinishReason
   usage?: TokenUsage
-  promptBudget?: PromptBudgetReport
 }
 
 export type GenerationOutcome =
@@ -191,24 +148,12 @@ export class GenerationHarnessError extends Error {
       | 'INVALID_MODEL_REVISION'
       | 'UNTRUSTED_CAPABILITY_EVIDENCE'
       | 'INVALID_POLICY'
-      | 'PROMPT_BUDGET_EXHAUSTED'
       | 'CANCELLED'
       | 'PROVIDER_REQUEST_FAILED',
     message: string,
   ) {
     super(message)
     this.name = 'GenerationHarnessError'
-  }
-}
-
-/** Pre-request failure with a safe report and no physical-attempt receipt. */
-export class PromptBudgetExceededError extends GenerationHarnessError {
-  constructor(
-    readonly report: PromptBudgetReport,
-    message = '提示词预算不足，请缩短主要占用区段后重试。',
-  ) {
-    super('PROMPT_BUDGET_EXHAUSTED', message)
-    this.name = 'PromptBudgetExceededError'
   }
 }
 
@@ -232,121 +177,6 @@ function resolveHarnessReasoningStage(task: GenerationTask): GenerationReasoning
 
 export function safeReceiptPurpose(purpose: string): string {
   return /^[a-z0-9][a-z0-9:_-]{0,127}$/u.test(purpose) ? purpose : 'unknown'
-}
-
-const CONTEXT_SAFETY_RESERVE_TOKENS = 512
-
-function utf8Bytes(value: string): number {
-  return new TextEncoder().encode(value).byteLength
-}
-
-function safeDiagnosticDisplayName(value: string | undefined): string | undefined {
-  const printable = value && Array.from(value, character => {
-    const code = character.charCodeAt(0)
-    return code < 32 || code === 127 ? ' ' : character
-  }).join('')
-  const normalized = printable?.replace(/\s+/gu, ' ').trim()
-  return normalized ? normalized.slice(0, 128) : undefined
-}
-
-function createPromptBudgetReport(input: {
-  messages: readonly GenerationMessage[]
-  policy: PromptBudgetPolicy
-  contextWindowTokens: number | null
-  estimatedInputTokens: number
-  reservedOutputTokens: number
-  modelId: string
-}): PromptBudgetReport {
-  if (!Number.isSafeInteger(input.policy.limitUtf8Bytes) || input.policy.limitUtf8Bytes <= 0) {
-    throw new GenerationHarnessError('INVALID_POLICY', '提示词字节上限必须是正整数。')
-  }
-
-  const cursors = new Map<number, number>()
-  const sectionEvaluations = input.policy.sections.map((section) => {
-    if (
-      !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(section.sectionName)
-      || !Number.isSafeInteger(section.messageIndex)
-      || section.messageIndex < 0
-      || !section.finalText
-      || (section.limitUtf8Bytes !== undefined
-        && (!Number.isSafeInteger(section.limitUtf8Bytes) || section.limitUtf8Bytes <= 0))
-    ) {
-      throw new GenerationHarnessError('INVALID_POLICY', '提示词预算区段定义无效。')
-    }
-    const message = input.messages[section.messageIndex]
-    if (!message) {
-      throw new GenerationHarnessError('INVALID_POLICY', '提示词预算区段未绑定最终请求消息。')
-    }
-    const cursor = cursors.get(section.messageIndex) ?? 0
-    const start = message.content.indexOf(section.finalText, cursor)
-    if (start < 0) {
-      throw new GenerationHarnessError('INVALID_POLICY', '提示词预算区段与最终请求不一致。')
-    }
-    cursors.set(section.messageIndex, start + section.finalText.length)
-    const displayName = section.sectionName === 'writing-skill'
-      ? safeDiagnosticDisplayName(section.displayName)
-      : undefined
-    return {
-      report: Object.freeze({
-        sectionName: section.sectionName,
-        utf8Bytes: utf8Bytes(section.finalText),
-        ...(displayName ? { displayName } : {}),
-      }),
-      limitUtf8Bytes: section.limitUtf8Bytes,
-    }
-  })
-  const sections: PromptBudgetSectionReport[] = sectionEvaluations.map(section => section.report)
-
-  const totalUtf8Bytes = input.messages.reduce(
-    (total, message) => total + utf8Bytes(message.content),
-    0,
-  )
-  const attributedUtf8Bytes = sections.reduce((total, section) => total + section.utf8Bytes, 0)
-  const overheadUtf8Bytes = totalUtf8Bytes - attributedUtf8Bytes
-  if (overheadUtf8Bytes < 0) {
-    throw new GenerationHarnessError('INVALID_POLICY', '提示词预算区段发生重叠。')
-  }
-  if (overheadUtf8Bytes > 0) {
-    sections.push(Object.freeze({
-      sectionName: 'prompt-overhead',
-      utf8Bytes: overheadUtf8Bytes,
-    }))
-  }
-  const contextCapacityUtf8Bytes = input.contextWindowTokens && input.contextWindowTokens >= 32_768
-    ? Math.max(0, Math.floor((input.contextWindowTokens - input.reservedOutputTokens - CONTEXT_SAFETY_RESERVE_TOKENS) * 1.5))
-    : 0
-
-  const baseLimitUtf8Bytes = Math.max(input.policy.limitUtf8Bytes, contextCapacityUtf8Bytes)
-
-  const exceededSectionLimits = sectionEvaluations.filter(section => (
-    section.limitUtf8Bytes !== undefined
-    && section.report.utf8Bytes > section.limitUtf8Bytes
-  ))
-  const effectiveLimitUtf8Bytes = exceededSectionLimits.length > 0
-    ? Math.min(
-        baseLimitUtf8Bytes,
-        ...exceededSectionLimits.map(section => (
-          totalUtf8Bytes - section.report.utf8Bytes + section.limitUtf8Bytes!
-        )),
-      )
-    : baseLimitUtf8Bytes
-  const errorCode: PromptBudgetResultCode = totalUtf8Bytes > effectiveLimitUtf8Bytes
-    ? 'PROMPT_BUDGET_EXHAUSTED'
-    : 'OK'
-  return Object.freeze({
-    totalUtf8Bytes,
-    limitUtf8Bytes: effectiveLimitUtf8Bytes,
-    contextWindowTokens: input.contextWindowTokens,
-    estimatedInputTokens: input.estimatedInputTokens,
-    reservedOutputTokens: input.reservedOutputTokens,
-    sections: Object.freeze(sections),
-    modelId: input.modelId,
-    errorCode,
-  })
-}
-
-function logPromptBudgetReport(report: PromptBudgetReport): void {
-  console.info('[GenerationPromptBudget]', report)
 }
 
 function positiveInteger(value: unknown): number | null {
@@ -466,7 +296,6 @@ export function createGenerationHarness(dependencies: {
         requestedOutputTokens: number,
         finishReason: LLMFinishReason,
         usage?: TokenUsage,
-        promptBudget?: PromptBudgetReport,
       ): GenerationAttemptReceipt => ({
         purpose: safeReceiptPurpose(purpose),
         model: { ...frozenIdentity },
@@ -474,7 +303,6 @@ export function createGenerationHarness(dependencies: {
         requestedOutputTokens,
         finishReason,
         ...(usage ? { usage: { ...usage } } : {}),
-        ...(promptBudget ? { promptBudget } : {}),
       })
 
       return {
@@ -489,26 +317,6 @@ export function createGenerationHarness(dependencies: {
           // Single-turn requests are bounded by the model's own output capability,
           // never by a workflow-level token budget or by leftover context.
           const maxOutputTokens = capabilities.maxOutputTokens
-          const promptBudgetCandidate = task.promptBudget
-            ? createPromptBudgetReport({
-                messages: task.messages,
-                policy: task.promptBudget,
-                contextWindowTokens: capabilities.contextWindowTokens,
-                estimatedInputTokens,
-                reservedOutputTokens: maxOutputTokens,
-                modelId: frozenIdentity.id,
-              })
-            : undefined
-          if (promptBudgetCandidate?.errorCode === 'PROMPT_BUDGET_EXHAUSTED') {
-            logPromptBudgetReport(promptBudgetCandidate)
-            throw new PromptBudgetExceededError(promptBudgetCandidate)
-          }
-          const promptBudget = promptBudgetCandidate
-            ? Object.freeze({ ...promptBudgetCandidate, reservedOutputTokens: maxOutputTokens })
-            : undefined
-          if (promptBudget) {
-            logPromptBudgetReport(promptBudget)
-          }
           const attempt = attempts + 1
           const plan = Object.freeze({
             attempt,
@@ -558,7 +366,6 @@ export function createGenerationHarness(dependencies: {
                 maxOutputTokens,
                 cancelled ? 'cancelled' : 'error',
                 undefined,
-                promptBudget,
               ),
             )
           } finally {
@@ -574,7 +381,6 @@ export function createGenerationHarness(dependencies: {
             maxOutputTokens,
             finishReason,
             completion.usage,
-            promptBudget,
           )
 
           if (finishReason === 'stop') {

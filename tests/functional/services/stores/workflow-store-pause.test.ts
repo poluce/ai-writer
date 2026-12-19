@@ -4,8 +4,7 @@ import { useWorkflowStore, type WorkflowDefinition } from '../../../../src/store
 import { globalEventBus } from '../../../../src/shared/event-bus'
 import { useProjectStore } from '../../../../src/stores/project-store'
 import { useLocaleStore } from '../../../../src/stores/locale-store'
-import { createBoundedCompletionError } from '../../../../src/services/workflows/bounded-completion'
-import { PromptBudgetExceededError } from '../../../../src/services/generation/generation-harness'
+import { createIncompleteCompletionError } from '../../../../src/services/workflows/completion-failure'
 
 const projectPath = 'C:\\test-project'
 
@@ -45,7 +44,7 @@ describe('workflow pause at a safe step boundary', () => {
     const secondExecutor = vi.fn()
     const first = useWorkflowStore.getState().startWorkflow({
       runId: 'same-import-run',
-      type: 'post_process',
+      type: 'chapter_finalize',
       title: 'First import',
       projectPath,
       projectSession: frozenSession(),
@@ -55,7 +54,7 @@ describe('workflow pause at a safe step boundary', () => {
     await vi.waitFor(() => expect(firstExecutor).toHaveBeenCalledOnce())
     const duplicateId = await useWorkflowStore.getState().startWorkflow({
       runId: 'same-import-run',
-      type: 'post_process',
+      type: 'chapter_finalize',
       title: 'Duplicate import',
       projectPath,
       projectSession: frozenSession(),
@@ -79,7 +78,7 @@ describe('workflow pause at a safe step boundary', () => {
   it('replaces the failed history entry when the same durable import run continues', async () => {
     const definition = (title: string, executor: WorkflowDefinition['steps'][number]['executor']): WorkflowDefinition => ({
       runId: 'continued-import-run',
-      type: 'post_process',
+      type: 'chapter_finalize',
       title,
       projectPath,
       projectSession: frozenSession(),
@@ -132,7 +131,7 @@ describe('workflow pause at a safe step boundary', () => {
     const finalized = vi.fn(async () => undefined)
     const completion = useWorkflowStore.getState().startWorkflow({
       runId: 'durable-cancel-run',
-      type: 'post_process',
+      type: 'chapter_finalize',
       title: 'Durable cancel',
       projectPath,
       projectSession: frozenSession(),
@@ -263,7 +262,7 @@ describe('workflow pause at a safe step boundary', () => {
     let finishFirstStep: (() => void) | undefined
 
     const completion = useWorkflowStore.getState().startWorkflow({
-      type: 'post_process',
+      type: 'chapter_finalize',
       title: 'Frozen UI copy',
       projectPath,
       projectSession: frozenSession(),
@@ -355,8 +354,8 @@ describe('workflow pause at a safe step boundary', () => {
     expect(messages).not.toContain('[失败]')
   })
 
-  it('copies a bounded terminal failure code to the failed step and run without changing its message', async () => {
-    const failure = createBoundedCompletionError('content_filter')
+  it('copies an incomplete model completion code to the failed step and run without changing its message', async () => {
+    const failure = createIncompleteCompletionError('content_filter')
 
     await useWorkflowStore.getState().startWorkflow({
       type: 'chapter_finalize',
@@ -410,48 +409,6 @@ describe('workflow pause at a safe step boundary', () => {
         errorCode: 'SOURCE_DRAFT_CHANGED',
       })],
     })
-  })
-
-  it('preserves a typed prompt-budget failure and attributes deleted-KB overflow to remaining config', async () => {
-    const failure = new PromptBudgetExceededError({
-      totalUtf8Bytes: 13_000,
-      limitUtf8Bytes: 12_000,
-      reservedOutputTokens: 8_192,
-      sections: [
-        { sectionName: 'global-guidance', utf8Bytes: 12_020 },
-        { sectionName: 'reference-works', utf8Bytes: 400 },
-        { sectionName: 'prompt-overhead', utf8Bytes: 580 },
-      ],
-      modelId: 'model-a',
-      errorCode: 'PROMPT_BUDGET_EXHAUSTED',
-    })
-
-    await useWorkflowStore.getState().startWorkflow({
-      type: 'post_process',
-      title: '角色图谱生成',
-      projectPath,
-      projectSession: frozenSession(),
-      steps: [{
-        name: '角色图谱',
-        description: '生成角色身份清单',
-        executor: async () => { throw failure },
-      }],
-    })
-
-    const run = useWorkflowStore.getState().history[0]
-    expect(run).toMatchObject({
-      status: 'failed',
-      failureCode: 'prompt_budget_exhausted',
-      promptBudgetReport: failure.report,
-      steps: [expect.objectContaining({
-        failureCode: 'prompt_budget_exhausted',
-        promptBudgetReport: failure.report,
-      })],
-    })
-    expect(run?.error).toContain('提示词共 13,000 UTF-8 字节')
-    expect(run?.error).toContain('全局指导 12,020')
-    expect(run?.error).toContain('模型：model-a；结果码：PROMPT_BUDGET_EXHAUSTED')
-    expect(run?.error).not.toContain('知识库')
   })
 
   it('atomically replaces provisional output and reconciles it to the terminal step result', async () => {
@@ -537,7 +494,7 @@ describe('workflow pause at a safe step boundary', () => {
     let finishFirstStep: (() => void) | undefined
     const secondStep = vi.fn(async () => undefined)
     const workflow: WorkflowDefinition = {
-      type: 'post_process',
+      type: 'chapter_finalize',
       title: '批量创作测试',
       projectPath,
       projectSession: frozenSession(),
@@ -581,7 +538,7 @@ describe('workflow pause at a safe step boundary', () => {
     expect(useWorkflowStore.getState().history[0]).toMatchObject({ status: 'completed', title: '批量创作测试' })
     await vi.waitFor(() => {
       expect(completedPayloads).toContainEqual(expect.objectContaining({
-        type: 'post_process',
+        type: 'chapter_finalize',
         projectPath: 'C:\\test-project',
       }))
     })

@@ -8,20 +8,13 @@ import {
   type GenerationRuntime,
 } from '../../generation/generation-runtime'
 import {
-  GenerationAttemptError,
   type GenerationAttemptReceipt,
   type GenerationSession,
   type GenerationTask,
-  type PromptBudgetPolicy,
 } from '../../generation/generation-harness'
 import type { GenerationReasoningStage } from '../../../shared/reasoning-types'
-import {
-  completeBoundedCompletionResult,
-  createBoundedCompletionError,
-  redactVisibleCompletionText,
-  type BoundedCompletionMode,
-} from '../bounded-completion'
-import { workflowUiText, workflowWritingLanguage } from '../workflow-project-session'
+import { createIncompleteCompletionError } from '../completion-failure'
+import { workflowUiText } from '../workflow-project-session'
 import type { SubmitToolName } from '../../../shared/submit-contract'
 
 export interface CommandExecuteParams {
@@ -41,7 +34,6 @@ type WorkflowLLMOptions = {
   responseFormat?: { type: string }
   purpose?: string
   reasoningStage?: GenerationReasoningStage
-  promptBudget?: PromptBudgetPolicy
   /** One-shot submit_* contract; omitted means legacy visible-text completion. */
   submitTool?: SubmitToolName
 }
@@ -153,91 +145,7 @@ export abstract class BaseWorkflowCommand<TResult = string> {
     return completion.content
   }
 
-  /**
-   * Explicit continuation seam for commands whose product contract permits a
-   * bounded retry. Returns both content and any structured artifact.
-   */
-  protected async callLLMWithBoundedCompletionResult(
-    prompt: string,
-    systemPrompt: string,
-    callbacks: StepCallbacks,
-    continuation: { mode: BoundedCompletionMode; maxContinuations: number },
-    options: WorkflowLLMOptions | undefined,
-    context: WorkflowContext,
-  ): Promise<{ content: string; artifact?: Record<string, unknown> }> {
-    const text = (zhCNText: string, enUSText: string) => workflowUiText(context, zhCNText, enUSText)
-    const completion = await this.callLLMResult(prompt, systemPrompt, callbacks, options, context)
-    callbacks.log(text(
-      `  有界生成初始响应：finishReason=${completion.finishReason}`,
-      `  Initial bounded response: finishReason=${completion.finishReason}`,
-    ))
-    let continuationCount = 0
-    return completeBoundedCompletionResult({
-      initial: completion,
-      mode: continuation.mode,
-      maxContinuations: continuation.maxContinuations,
-      originalPrompt: prompt,
-      writingLanguage: workflowWritingLanguage(context),
-      uiLocale: context.uiLocale ?? 'zh-CN',
-      promptBudget: {
-        contextWindowTokens: completion.receipt.capabilities.contextWindowTokens,
-        maxOutputTokens: completion.receipt.requestedOutputTokens,
-        systemPromptChars: systemPrompt.length,
-      },
-      preserveCompleteStructuredPrompt: continuation.mode === 'replace-structured-output'
-        && options?.promptBudget !== undefined,
-      isCancelled: () => context.cancelled,
-      redactVisibleText: textToRedact => redactVisibleCompletionText(textToRedact),
-      requestContinuation: async continuationPrompt => {
-        continuationCount += 1
-        callbacks.log(text(
-          `  自动续写第 ${continuationCount} 轮请求已发起`,
-          `  Automatic continuation request ${continuationCount} started`,
-        ))
-        const next = await this.callLLMResult(
-          continuationPrompt,
-          systemPrompt,
-          callbacks,
-          options,
-          context,
-        )
-        callbacks.log(text(
-          `  自动续写第 ${continuationCount} 轮响应：finishReason=${next.finishReason}`,
-          `  Automatic continuation response ${continuationCount}: finishReason=${next.finishReason}`,
-        ))
-        return next
-      },
-    })
-  }
-
-  /**
-   * Explicit continuation seam for commands whose product contract permits a
-   * bounded retry. Ordinary callLLM callers remain single-shot and fail-closed.
-   */
-  protected async callLLMWithBoundedCompletion(
-    prompt: string,
-    systemPrompt: string,
-    callbacks: StepCallbacks,
-    continuation: { mode: BoundedCompletionMode; maxContinuations: number },
-    options: WorkflowLLMOptions | undefined,
-    context: WorkflowContext,
-  ): Promise<string> {
-    const result = await this.callLLMWithBoundedCompletionResult(
-      prompt,
-      systemPrompt,
-      callbacks,
-      continuation,
-      options,
-      context,
-    )
-    return result.content
-  }
-
-  /**
-   * Returns partial text together with the provider end state. Commands that
-   * have a bounded continuation policy may consume a `length` result; all other
-   * workflow commands should use callLLM instead.
-   */
+  /** Calls the model once and returns the content plus its terminal state. */
   protected async callLLMResult(
     prompt: string,
     systemPrompt: string,
@@ -260,11 +168,9 @@ export abstract class BaseWorkflowCommand<TResult = string> {
           { role: 'system', content: systemPrompt },
           { role: 'user', content: prompt },
         ],
-        ...(options?.promptBudget ? { promptBudget: options.promptBudget } : {}),
         ...(options?.submitTool ? { submitTool: options.submitTool } : {}),
       }
       const outcome = await execution.session.complete(task, { signal: execution.signal })
-      this.reportGenerationPromptBudget(callbacks, outcome.receipt)
       this.assertNotCancelled(context)
       const content = outcome.content
       callbacks.appendText(content)
@@ -276,9 +182,6 @@ export abstract class BaseWorkflowCommand<TResult = string> {
         receipt: outcome.receipt,
       }
     } catch (error) {
-      if (error instanceof GenerationAttemptError) {
-        this.reportGenerationPromptBudget(callbacks, error.receipt)
-      }
       if (context?.cancelled || (
         typeof error === 'object'
         && error !== null
@@ -293,15 +196,8 @@ export abstract class BaseWorkflowCommand<TResult = string> {
     }
   }
 
-  protected reportGenerationPromptBudget(
-    callbacks: StepCallbacks,
-    receipt: GenerationAttemptReceipt,
-  ): void {
-    if (receipt.promptBudget) callbacks.setPromptBudgetReport?.(receipt.promptBudget)
-  }
-
   protected createIncompleteCompletionError(finishReason: LLMFinishReason): Error {
-    return createBoundedCompletionError(
+    return createIncompleteCompletionError(
       finishReason,
       this.activeGenerationExecution?.context.uiLocale ?? 'zh-CN',
     )

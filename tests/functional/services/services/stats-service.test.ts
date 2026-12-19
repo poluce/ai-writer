@@ -18,14 +18,6 @@ const call: LLMCallRecord = {
 }
 
 function failedRun(id: string): WorkflowRun {
-  const promptBudgetReport = {
-    totalUtf8Bytes: 1024,
-    limitUtf8Bytes: 2048,
-    reservedOutputTokens: 512,
-    sections: [{ sectionName: 'continuity', utf8Bytes: 320 }],
-    modelId: '2f491640-c201-4c6e-922b-3103e8c2c5f7',
-    errorCode: 'PROMPT_BUDGET_EXHAUSTED' as const,
-  }
   return {
     id,
     projectPath: 'C:\\novels\\safe-project',
@@ -41,7 +33,6 @@ function failedRun(id: string): WorkflowRun {
       description: 'Generate',
       status: 'failed',
       failureCode: 'content_filter',
-      promptBudgetReport,
       startedAt: '2026-08-29T09:59:58.500Z',
       completedAt: '2026-08-29T10:00:00.500Z',
       logs: [],
@@ -50,7 +41,6 @@ function failedRun(id: string): WorkflowRun {
     createdAt: '2026-08-29T09:59:58.000Z',
     completedAt: '2026-08-29T10:00:00.500Z',
     failureCode: 'content_filter',
-    promptBudgetReport,
   }
 }
 
@@ -64,7 +54,6 @@ describe('safe diagnostic workflow association', () => {
         stepStatus: 'failed',
         stepFailureCode: 'content_filter',
         finishReason: 'content_filter',
-        promptBudgetReport: expect.objectContaining({ totalUtf8Bytes: 1024 }),
       }))
   })
 

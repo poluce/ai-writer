@@ -43,12 +43,6 @@ describe('safe diagnostic copy action', () => {
       stepStatus: 'failed',
       stepFailureCode: 'content_filter',
       finishReason: 'content_filter',
-      promptBudgetReport: {
-        totalUtf8Bytes: 1024,
-        limitUtf8Bytes: 2048,
-        reservedOutputTokens: 512,
-        sections: [{ sectionName: 'continuity', utf8Bytes: 320 }],
-      },
     }} />))
 
     await page.getByRole('button', { name: 'Copy safe diagnostics' }).click()
@@ -61,7 +55,6 @@ describe('safe diagnostic copy action', () => {
     expect(copied).toContain('- Workflow failure code: content_filter')
     expect(copied).toContain('- Step: Generate draft')
     expect(copied).toContain('- Finish reason: content_filter')
-    expect(copied).toContain('| continuity | 320 |')
     expect(copied).not.toMatch(/sk-do-not-copy|Authorization|request body/)
   })
 })

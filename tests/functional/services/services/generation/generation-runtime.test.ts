@@ -6,7 +6,6 @@ import {
   GenerationRuntimeError,
   type GenerationRuntimeEnvironment,
 } from '../../../../../src/services/generation/generation-runtime'
-import { PromptBudgetExceededError } from '../../../../../src/services/generation/generation-harness'
 
 function testModel(id = 'model-a'): ModelProfile {
   return {
@@ -51,28 +50,6 @@ describe('GenerationRuntime', () => {
     expect(snapshotDefaultModelId).not.toHaveBeenCalled()
     expect(complete).toHaveBeenCalledOnce()
     expect(complete.mock.calls[0]?.[0].modelId).toBe('model-b')
-  })
-
-  it('rejects an oversized protected request before the provider is called', async () => {
-    const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
-    const environment: GenerationRuntimeEnvironment = {
-      snapshotDefaultModelId: () => 'model-a',
-      snapshotModel: (modelId) => testModel(modelId),
-      complete,
-    }
-    const runtime = await createGenerationRuntime({}, environment)
-    const log = vi.spyOn(console, 'info').mockImplementation(() => undefined)
-
-    await expect(runtime.execute(async ({ session }) => (
-      session.complete({
-        purpose: 'protected',
-        output: 'structured-data',
-        messages: [{ role: 'user', content: 'x'.repeat(200_000) }],
-        promptBudget: { limitUtf8Bytes: 16, sections: [] },
-      })
-    ))).rejects.toBeInstanceOf(PromptBudgetExceededError)
-    expect(complete).not.toHaveBeenCalled()
-    log.mockRestore()
   })
 
   it('looks up the current default model when none is specified', async () => {

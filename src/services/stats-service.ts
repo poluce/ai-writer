@@ -95,7 +95,6 @@ export function diagnosticWorkflowForCall(
     stepName: step.name,
     stepStatus: step.status,
     stepFailureCode: step.failureCode,
-    promptBudgetReport: step.promptBudgetReport ?? run.promptBudgetReport,
   }
 }
 

@@ -3,9 +3,7 @@ import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import type { WritingLanguage } from '../../shared/writing-language'
 import type { WorkflowResourceKind } from '../../shared/workflow-resource-claims'
 import type { WorkflowStatus } from '../../shared/workflow-status'
-import type { BoundedCompletionFailureCode } from './bounded-completion'
-import type { PromptBudgetReport } from '../generation/generation-harness'
-import type { PromptBudgetFailureCode } from '../generation/prompt-budget-failure'
+import type { IncompleteCompletionFailureCode } from './completion-failure'
 
 // ===== 工作流领域契约（store-free，供应用层、命令、store 与测试共享） =====
 
@@ -14,8 +12,8 @@ export type StepStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipp
 
 export type { WorkflowStatus } from '../../shared/workflow-status'
 
-/** Stable non-success terminal state supplied by a bounded model completion. */
-export type WorkflowFailureCode = BoundedCompletionFailureCode | PromptBudgetFailureCode
+/** Stable non-success terminal state supplied by an incomplete model completion. */
+export type WorkflowFailureCode = IncompleteCompletionFailureCode
 
 /** 工作流步骤 */
 export interface WorkflowStep {
@@ -28,10 +26,8 @@ export interface WorkflowStep {
   error?: string
   /** Non-empty machine-readable code supplied by the thrown error. */
   errorCode?: string
-  /** Structured failure cause when a bounded model completion stopped early. */
+  /** Structured failure cause when model generation stopped before completion. */
   failureCode?: WorkflowFailureCode
-  /** Safe structured byte attribution for a prompt-budget preflight failure. */
-  promptBudgetReport?: PromptBudgetReport
   startedAt?: string
   completedAt?: string
   logs: string[]
@@ -66,16 +62,12 @@ export interface WorkflowRun {
   errorCode?: string
   /** Structured terminal cause mirrored from the failed current step. */
   failureCode?: WorkflowFailureCode
-  /** Safe structured byte attribution mirrored from the failed current step. */
-  promptBudgetReport?: PromptBudgetReport
   /** 已请求在当前步骤完成后的安全边界暂停 */
   pauseRequested?: boolean
 }
 
-/** 工作流类型（仅保留章节定稿与后处理） */
-export type WorkflowType =
-  | 'chapter_finalize'        // 章节定稿与后处理修复
-  | 'post_process'            // 后处理任务（资料导入、角色名录修复等）
+/** 工作流类型（仅保留章节定稿） */
+export type WorkflowType = 'chapter_finalize'
 
 /** 工作流步骤执行器 */
 export type StepExecutor = (
@@ -112,8 +104,6 @@ export interface StepCallbacks {
   log: (message: string) => void
   /** 更新进度 (0-100) */
   setProgress: (progress: number) => void
-  /** 保存本步骤最近一次模型调用的安全提示词预算摘要。 */
-  setPromptBudgetReport?: (report: PromptBudgetReport) => void
   /** 流式文本追加 */
   appendText: (text: string) => void
   /** 用一份安全的临时或终态文本替换当前步骤输出。 */

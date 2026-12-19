@@ -4,8 +4,7 @@ import { globalEventBus } from '../shared/event-bus'
 import type { ProjectSessionContext } from '../shared/ipc-channels'
 import { resolveWritingLanguage } from '../shared/writing-language'
 import type { Locale } from '../i18n/types'
-import { getBoundedCompletionFailureCode } from '../services/workflows/bounded-completion'
-import { promptBudgetFailureFromError } from '../services/generation/prompt-budget-failure'
+import { getIncompleteCompletionFailureCode } from '../services/workflows/completion-failure'
 import {
   isProjectSessionContext,
   sameProjectPathKey,
@@ -442,7 +441,6 @@ export const useWorkflowStore = create<WorkflowState>()((set, get) => ({
       ), context.uiLocale)
 
       // 创建步骤回调
-      let promptBudgetAttemptCount = 0
       const callbacks: StepCallbacks = {
         log: (message) => {
           appendStepLogById(set, run.id, i, message)
@@ -450,12 +448,6 @@ export const useWorkflowStore = create<WorkflowState>()((set, get) => ({
         },
         setProgress: (progress) => {
           updateStepById(set, run.id, i, { progress })
-        },
-        setPromptBudgetReport: (report) => {
-          promptBudgetAttemptCount += 1
-          const attributableReport = promptBudgetAttemptCount === 1 ? report : undefined
-          updateStepById(set, run.id, i, { promptBudgetReport: attributableReport })
-          updateRunById(set, run.id, { promptBudgetReport: attributableReport })
         },
         appendText: (text) => {
           const activeRun = get().activeRuns.find(r => r.id === run.id)
@@ -524,21 +516,14 @@ export const useWorkflowStore = create<WorkflowState>()((set, get) => ({
           updateRunById(set, run.id, { status: 'running' })
         }
       } catch (error) {
-        const promptBudgetFailure = promptBudgetFailureFromError(error, context.uiLocale)
-        let errorMsg = promptBudgetFailure?.message
-        if (errorMsg == null) {
-          if (error instanceof Error) errorMsg = error.message
-          else errorMsg = String(error)
-        }
-        const failureCode = getBoundedCompletionFailureCode(error)
-          ?? promptBudgetFailure?.failureCode
+        const errorMsg = error instanceof Error ? error.message : String(error)
+        const failureCode = getIncompleteCompletionFailureCode(error)
         const errorCode = errorCodeFromUnknown(error)
         updateStepById(set, run.id, i, {
           status: 'failed',
           error: errorMsg,
           ...(errorCode ? { errorCode } : {}),
           ...(failureCode ? { failureCode } : {}),
-          ...(promptBudgetFailure ? { promptBudgetReport: promptBudgetFailure.report } : {}),
           completedAt: new Date().toISOString(),
         })
         updateRunById(set, run.id, {
@@ -546,7 +531,6 @@ export const useWorkflowStore = create<WorkflowState>()((set, get) => ({
           error: errorMsg,
           ...(errorCode ? { errorCode } : {}),
           ...(failureCode ? { failureCode } : {}),
-          ...(promptBudgetFailure ? { promptBudgetReport: promptBudgetFailure.report } : {}),
         })
         get().addLog('error', uiText(
           context.uiLocale,

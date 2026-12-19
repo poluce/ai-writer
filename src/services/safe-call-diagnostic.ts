@@ -2,8 +2,6 @@ import type { Locale } from '../i18n/types'
 import { safeReceiptPurpose } from './generation/generation-harness'
 import type { LLMCallRecord } from './stats-service'
 
-type PromptBudgetSection = { sectionName?: unknown; utf8Bytes?: unknown }
-
 export interface SafeDiagnosticWorkflow {
   status?: unknown
   failureCode?: unknown
@@ -11,12 +9,6 @@ export interface SafeDiagnosticWorkflow {
   stepStatus?: unknown
   stepFailureCode?: unknown
   finishReason?: unknown
-  promptBudgetReport?: {
-    totalUtf8Bytes?: unknown
-    limitUtf8Bytes?: unknown
-    reservedOutputTokens?: unknown
-    sections?: readonly PromptBudgetSection[]
-  }
   [key: string]: unknown
 }
 
@@ -32,7 +24,7 @@ const CODE = /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 const WORKFLOW_STATUS = new Set(['pending', 'running', 'waiting', 'paused', 'cancelling', 'completed', 'failed', 'cancelled'])
-const FAILURE_CODE = new Set(['length', 'content_filter', 'cancelled', 'error', 'unknown', 'prompt_budget_exhausted'])
+const FAILURE_CODE = new Set(['length', 'content_filter', 'cancelled', 'error', 'unknown'])
 const FINISH_REASON = new Set(['stop', 'length', 'content_filter', 'cancelled', 'error', 'unknown'])
 const PLATFORM = new Set(['windows', 'macos', 'linux'])
 const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._():+/-]{0,79}$/
@@ -86,27 +78,17 @@ export function formatSafeCallDiagnostic(input: SafeCallDiagnosticInput): string
   const unknown = zh ? '未知' : 'unknown'
   const value = (candidate: unknown) => candidate ?? unknown
   const workflow = input.workflow
-  const budget = workflow?.promptBudgetReport
-  const sections = Array.isArray(budget?.sections)
-    ? budget.sections.flatMap((section) => {
-        const name = safeCode(section.sectionName)
-        const bytes = safeNumber(section.utf8Bytes)
-        return name && bytes !== undefined ? [{ name, bytes }] : []
-      })
-    : []
 
   const labels = zh ? {
-    title: 'AI Writer安全诊断', environment: '环境', call: '模型调用', workflow: '工作流', budget: '提示词预算',
+    title: 'AI Writer安全诊断', environment: '环境', call: '模型调用', workflow: '工作流',
     version: '应用版本', platform: '平台', actualModel: '实际模型', model: '模型 ID', purpose: '用途', requested: '请求时间', duration: '耗时（毫秒）',
     prompt: '输入 Tokens', completion: '输出 Tokens', total: '总 Tokens', result: '调用结果', success: '成功', failure: '失败',
     status: '工作流状态', failureCode: '工作流失败码', step: '步骤', stepStatus: '步骤状态', stepFailure: '步骤失败码', finish: '结束原因',
-    actual: '实际字节', limit: '限制字节', reserved: '预留输出 Tokens', section: '区段', bytes: '字节',
   } : {
-    title: 'AI Writer safe diagnostics', environment: 'Environment', call: 'Model call', workflow: 'Workflow', budget: 'Prompt budget',
+    title: 'AI Writer safe diagnostics', environment: 'Environment', call: 'Model call', workflow: 'Workflow',
     version: 'App version', platform: 'Platform', actualModel: 'Actual model', model: 'Model ID', purpose: 'Purpose', requested: 'Request time', duration: 'Duration (ms)',
     prompt: 'Prompt tokens', completion: 'Completion tokens', total: 'Total tokens', result: 'Call result', success: 'success', failure: 'failure',
     status: 'Workflow status', failureCode: 'Workflow failure code', step: 'Step', stepStatus: 'Step status', stepFailure: 'Step failure code', finish: 'Finish reason',
-    actual: 'Actual bytes', limit: 'Limit bytes', reserved: 'Reserved output tokens', section: 'Section', bytes: 'Bytes',
   }
 
   const lines = [
@@ -131,12 +113,6 @@ export function formatSafeCallDiagnostic(input: SafeCallDiagnosticInput): string
     `- ${labels.stepStatus}: ${value(safeCode(workflow?.stepStatus, WORKFLOW_STATUS))}`,
     `- ${labels.stepFailure}: ${value(safeCode(workflow?.stepFailureCode, FAILURE_CODE))}`,
     `- ${labels.finish}: ${value(safeCode(workflow?.finishReason, FINISH_REASON))}`,
-    '', `## ${labels.budget}`,
-    `- ${labels.actual}: ${value(safeNumber(budget?.totalUtf8Bytes))}`,
-    `- ${labels.limit}: ${value(safeNumber(budget?.limitUtf8Bytes))}`,
-    `- ${labels.reserved}: ${value(safeNumber(budget?.reservedOutputTokens))}`,
-    '', `| ${labels.section} | ${labels.bytes} |`, '| --- | ---: |',
-    ...(sections.length > 0 ? sections.map(section => `| ${section.name} | ${section.bytes} |`) : [`| ${unknown} | ${unknown} |`]),
   ]
   return lines.join('\n')
 }

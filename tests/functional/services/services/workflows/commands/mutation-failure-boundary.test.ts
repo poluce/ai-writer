@@ -11,7 +11,7 @@ import {
   type FinalizePostProcessGeneration,
 } from '../../../../../../src/application/workflows/commands/finalize-chapter.command.ts'
 import { runPostProcessPipeline } from '../../../../../../src/services/workflows/workflow-utils'
-import { createBoundedCompletionError } from '../../../../../../src/services/workflows/bounded-completion'
+import { createIncompleteCompletionError } from '../../../../../../src/services/workflows/completion-failure'
 import type { CharacterRosterEntry } from '../../../../../../src/shared/character-roster'
 import type { FinalizedSourceIdentity } from '../../../../../../src/shared/finalized-continuity'
 
@@ -45,7 +45,7 @@ function testPostProcessGeneration(): FinalizePostProcessGeneration {
             onDone: (content, _usage, finishReason) => {
               const terminalReason = finishReason ?? 'unknown'
               if (terminalReason !== 'stop') {
-                reject(createBoundedCompletionError(terminalReason))
+                reject(createIncompleteCompletionError(terminalReason))
                 return
               }
               resolve(content)

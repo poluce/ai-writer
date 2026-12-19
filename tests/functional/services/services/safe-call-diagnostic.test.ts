@@ -45,12 +45,6 @@ describe('formatSafeCallDiagnostic', () => {
         stepStatus: 'failed',
         stepFailureCode: 'content_filter',
         finishReason: 'content_filter',
-        promptBudgetReport: {
-          totalUtf8Bytes: 1024,
-          limitUtf8Bytes: 2048,
-          reservedOutputTokens: 512,
-          sections: [{ sectionName: 'continuity', utf8Bytes: 320 }],
-        },
         // Lures prove the formatter never serializes arbitrary input fields.
         requestBody: { apiKey: 'sk-secret', prompt: 'complete prompt' },
         referenceText: 'private reference prose',
@@ -64,7 +58,6 @@ describe('formatSafeCallDiagnostic', () => {
     expect(diagnostic).toContain('- Workflow failure code: content_filter')
     expect(diagnostic).toContain('- Step: Generate draft')
     expect(diagnostic).toContain('- Finish reason: content_filter')
-    expect(diagnostic).toContain('| continuity | 320 |')
     expect(diagnostic).not.toMatch(/API_KEY_LURE|Authorization|Users\\TestUser|SYSTEM PROMPT|complete prompt|private reference prose/)
   })
 

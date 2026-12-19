@@ -49,6 +49,5 @@ describe('BaseWorkflowCommand writing skill injection', () => {
     })
 
     expect(complete.mock.calls[0]?.[0].messages[1].content).toBe('ANALYZE STYLE')
-    expect(complete.mock.calls[0]?.[0].promptBudget).toBeUndefined()
   })
 })

@@ -19,7 +19,7 @@ import {
 import type { NovelConfig } from '../../../shared/ipc-channels'
 import type { WritingLanguage } from '../../../shared/writing-language'
 import { GenerationAttemptError } from '../../../services/generation/generation-harness'
-import { BoundedCompletionFailure } from '../../../services/workflows/bounded-completion'
+import { IncompleteModelCompletionError } from '../../../services/workflows/completion-failure'
 
 /**
  * 世界地图生成命令。
@@ -81,7 +81,7 @@ export class GenerateWorldMapCommand extends BaseWorkflowCommand<WorldMapData> {
         )
       } catch (error) {
         if (context.cancelled) this.assertNotCancelled(context)
-        if (error instanceof BoundedCompletionFailure) throw error
+        if (error instanceof IncompleteModelCompletionError) throw error
         if (error instanceof GenerationAttemptError) {
           throw new GenerationAttemptError(
             error.code === 'CANCELLED' ? error.code : 'PROVIDER_REQUEST_FAILED',

@@ -19,8 +19,8 @@ import {
 } from '../../../shared/novel-config-generation'
 import { internalPrompt } from '../../../prompts/internal/load'
 import type { WritingLanguage } from '../../../shared/writing-language'
-import { GenerationAttemptError, PromptBudgetExceededError } from '../../../services/generation/generation-harness'
-import { BoundedCompletionFailure } from '../../../services/workflows/bounded-completion'
+import { GenerationAttemptError } from '../../../services/generation/generation-harness'
+import { IncompleteModelCompletionError } from '../../../services/workflows/completion-failure'
 import {
   GENERATED_GLOBAL_GUIDANCE_MAX_CHARS,
   GENERATED_GLOBAL_GUIDANCE_MAX_RULES,
@@ -113,7 +113,7 @@ export class GenerateFieldCommand extends BaseWorkflowCommand<string> {
         )
       } catch (error) {
         if (context.cancelled) this.assertNotCancelled(context)
-        if (error instanceof BoundedCompletionFailure || error instanceof PromptBudgetExceededError) {
+        if (error instanceof IncompleteModelCompletionError) {
           throw error
         }
         const safeMessage = workflowUiText(
