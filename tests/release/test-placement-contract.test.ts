@@ -149,6 +149,25 @@ describe('centralized test placement contract', () => {
     expect(testFiles.filter(file => /^tests\/scripts\//.test(file))).toEqual([])
   })
 
+  it('keeps functional tests in the four dedicated functional modules', () => {
+    const modules = ['interaction', 'display', 'services', 'flows']
+    for (const name of modules) {
+      const moduleDirectory = path.join(repositoryRoot, 'tests/functional', name)
+      expect(existsSync(moduleDirectory), `missing functional module: ${name}`).toBe(true)
+      expect(existsSync(path.join(moduleDirectory, 'README.md')), `missing module README: ${name}`).toBe(true)
+      expect(
+        testFiles.filter(file => file.startsWith(`tests/functional/${name}/`)).length,
+        `functional module has no tests: ${name}`,
+      ).toBeGreaterThan(0)
+    }
+    const functionalTests = testFiles.filter(file => file.startsWith('tests/functional/'))
+    expect(functionalTests.every(file => (
+      modules.some(name => file.startsWith(`tests/functional/${name}/`))
+      && /\.(?:test\.tsx?|browser\.tsx)$/.test(file)
+    ))).toBe(true)
+    expect(existsSync(path.join(repositoryRoot, 'tests/functional/README.md'))).toBe(true)
+  })
+
   it('uses the centralized naming boundaries for node, browser, and node:test suites', () => {
     const browserTests = testFiles.filter(file => file.endsWith('.browser.tsx'))
     const nodeTests = testFiles.filter(file => file.endsWith('.node-test.mjs'))
