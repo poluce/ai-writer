@@ -56,8 +56,9 @@ export default defineConfig({
     strictPort: true,
     watch: {
       // 编辑工具与冒烟脚本的临时目录在 Windows 上会被短暂锁定；watcher 一旦
-      // 扫到会以 EBUSY 直接终止 dev server，因此整目录忽略。
-      ignored: ['**/docs/**', '**/.runtime/**', '**/*.tmpdir/**']
+      // 扫到会以 EBUSY 直接终止 dev server，因此整目录忽略。本地 worktree
+      // 不是当前项目源码，其构建产物被其他进程占用时同样会触发该问题。
+      ignored: ['**/docs/**', '**/.runtime/**', '**/*.tmpdir/**', '**/.agents/**', '**/.worktrees/**']
     }
   },
   define: {
