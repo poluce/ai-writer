@@ -131,6 +131,18 @@ describe('centralized test placement contract', () => {
     expect(architectureTests.every(file => file.endsWith('.test.ts'))).toBe(true)
   })
 
+  it('keeps release contract tests in the dedicated release suite', () => {
+    const releaseTests = testFiles.filter(file => file.startsWith('tests/release/'))
+    expect(releaseTests.length).toBeGreaterThan(0)
+    expect(releaseTests.every(file => file.endsWith('.test.ts') || file.endsWith('.node-test.mjs'))).toBe(true)
+
+    const misplacedReleaseTests = testFiles.filter(file => (
+      /^tests\/scripts\/(?:release-|windows-cloud-build-workflow|windows-in-app-update-e2e|verify-github-update-release|verify-win-package|verify-win-update-artifacts|smoke-win-installer|cross-platform-runtime-artifact-promotion-workflow|renderer-browser-qualification-contract|generate-cloud-build-manifest)/.test(file)
+      || file === 'tests/electron/package-contract.test.ts'
+    ))
+    expect(misplacedReleaseTests).toEqual([])
+  })
+
   it('uses the centralized naming boundaries for node, browser, and node:test suites', () => {
     const browserTests = testFiles.filter(file => file.endsWith('.browser.tsx'))
     const nodeTests = testFiles.filter(file => file.endsWith('.node-test.mjs'))

@@ -45,6 +45,7 @@
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:node": "node scripts/run-node-test-suite.mjs",
+    "test:release": "node scripts/run-release-test-suite.mjs",
     "test:renderer-surface:e2e": "node scripts/renderer-surface-e2e.mjs",
     "typecheck": "tsc --noEmit",
     "verify:github-update-release": "node scripts/verify-github-update-release.mjs",

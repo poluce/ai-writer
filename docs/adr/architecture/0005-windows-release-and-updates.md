@@ -26,3 +26,4 @@ ai-writer 面向本地优先的创作者发布。发行线最初计划 Windows x
 
 * **收益**：Windows 发布产物具备 100% 可复现性与同源一致性；软件更新永远把创作者的正文安全置于最高优先级；
 * **代价**：发行覆盖范围收敛为 Windows x64；恢复 macOS 发行需要重新建立云端构建、签名与公证链路。
+* **验证**：`tests/release/**` 是独立的发布测试套件，用 fixture 与假命令守护发布 profile、云构建/晋级 workflow 合同、证据与资格收据（含旧资格收据最终打包）、产物/更新校验及发布闸门脚本；通过 `pnpm run test:release` 运行。真实安装包构建、安装 smoke、签名观测和更新端到端验收仍由 Windows qualification workflow 在 Windows runner 执行，不以本地发布测试替代。

@@ -156,11 +156,11 @@ afterEach(() => {
 describe('Windows heavy integration timeout contract', () => {
   it('bounds every real PowerShell child and the real Vite server hook without changing ordinary test timeouts', () => {
     const smokeInstallerTests = readFileSync(
-      resolve(process.cwd(), 'tests/scripts/smoke-win-installer.test.ts'),
+      resolve(process.cwd(), 'tests/release/smoke-win-installer.test.ts'),
       'utf8',
     )
     const updateE2eTests = readFileSync(
-      resolve(process.cwd(), 'tests/scripts/windows-in-app-update-e2e.test.ts'),
+      resolve(process.cwd(), 'tests/release/windows-in-app-update-e2e.test.ts'),
       'utf8',
     )
     const updateInteractionTests = readFileSync(

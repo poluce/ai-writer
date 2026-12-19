@@ -30,7 +30,7 @@ describe('desktop release profile contract', () => {
       '.release/scripts/validate-release-profile.mjs',
       '.release/scripts/github-desktop-promotion.mjs',
       '.github/workflows/cross-platform-runtime-artifact-promotion.yml',
-      'tests/scripts/release-qualification-adapter.test.ts',
+      'tests/release/release-qualification-adapter.test.ts',
     ], { cwd: repositoryRoot, encoding: 'utf8' })
 
     expect(attributes.status, attributes.stderr).toBe(0)
@@ -38,7 +38,7 @@ describe('desktop release profile contract', () => {
       '.release/scripts/validate-release-profile.mjs: eol: lf',
       '.release/scripts/github-desktop-promotion.mjs: eol: lf',
       '.github/workflows/cross-platform-runtime-artifact-promotion.yml: eol: lf',
-      'tests/scripts/release-qualification-adapter.test.ts: eol: lf',
+      'tests/release/release-qualification-adapter.test.ts: eol: lf',
     ])
   })
 
