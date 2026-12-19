@@ -17,9 +17,9 @@ export default defineConfig({
   },
   test: {
     include: [
-      'tests/src/components/settings/embedding-registration-entry.browser.tsx',
-      'tests/src/components/settings/prompt-global-persistence.browser.tsx',
-      'tests/src/components/settings/prompt-load-errors.browser.tsx',
+      'tests/functional/interaction/components/settings/embedding-registration-entry.browser.tsx',
+      'tests/functional/interaction/components/settings/prompt-global-persistence.browser.tsx',
+      'tests/functional/interaction/components/settings/prompt-load-errors.browser.tsx',
     ],
     browser: {
       enabled: true,

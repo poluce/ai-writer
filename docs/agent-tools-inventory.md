@@ -46,7 +46,7 @@
 5. **结构化提案只有一份校验实现**：`src/shared/domain-proposals.ts`。
    主进程用它校验并落库，确认卡片用同一份函数计算差异；不要再写第二套字段白名单。
 6. **确认语义按工具划分**：只读工具自动执行；写入与外部副作用工具必须列入
-   `confirmationToolNames()`（`tests/electron/pi/tool-builder.test.ts` 会锁住这份名单）。
+   `confirmationToolNames()`（`tests/functional/services/electron/pi/tool-builder.test.ts` 会锁住这份名单）。
 7. **写入只有一套语义**（架构 ADR 0009）：`write_file` 与 harness 的 `write` / `edit` 都走安全文件系统的
    原子写；提交态未知时都终止本轮，避免模型自动重写。`bash` 只能靠确认卡把关。
 8. **配置与采样参数只有一个策略源**：`resolveGenerationParameters()` + `resolveReasoningPolicy()`。
@@ -76,6 +76,6 @@ Skill 不作为工具暴露给模型，也**不注册进 harness 的资源表**�
 
 ## 相关测试
 
-- `tests/electron/pi/tool-builder.test.ts` — 工具清单、英文描述、确认名单。
-- `tests/electron/pi/tools/*` — 每个工具的输入输出契约。
-- `tests/src/shared/domain-proposals.test.ts` — 提案校验与差异计算。
+- `tests/functional/services/electron/pi/tool-builder.test.ts` — 工具清单、英文描述、确认名单。
+- `tests/functional/services/electron/pi/tools/*` — 每个工具的输入输出契约。
+- `tests/functional/services/shared/domain-proposals.test.ts` — 提案校验与差异计算。

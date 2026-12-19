@@ -11,15 +11,16 @@
 
 - 点击、输入、键盘、拖拽、保存、取消等**交互逻辑**（属于 `tests/functional/interaction/`）；
 - 状态管理、IPC、数据库、生成运行时等**后台实现**；
-- 依赖源码文本、正则匹配实现或内部类名的“契约”检查（架构边界由 `tests/architecture/` 守护，
-  存量源码字符串断言留在原有回归中，不在此复制）；
+- 依赖源码文本、正则匹配实现或内部类名的“契约”检查（架构边界由 `tests/architecture/` 守护；
+  历史迁入的源码字符串断言不得继续新增，并按产品变更逐步转为行为断言）；
 - 像素级截图快照。视觉结果以可解释的几何/样式/可访问性断言表达，避免字体或平台差异造成抖动。
 
-与 `tests/src/**` 存量回归的关系：`tests/src/components/**`、`tests/src/styles/**` 等已有测试
-原样保留作为回归基线，不搬迁、不修改、不删除；本模块按“界面显示功能”重新组织新增验收点，
-优先挑选存量浏览器测试尚未覆盖的显示行为（例如响应式切换器、状态栏截断、宽表格/长代码溢出、
-阻塞错误弹窗的主题与紧凑视口布局、工作流步骤状态显示）。若某个显示承诺已由存量测试稳定覆盖，
-不在本模块重复堆叠同一断言；发现存量断言与当前产品需求冲突时，由维护者单独处理，不在本模块修改。
+与旧测试的关系：原 `tests/src/**`、`tests/electron/**` 中按显示目的归类的测试已迁入本模块的
+`components/**`、`styles/**`、`i18n/**`、`stores/**`、`services/**`、`electron/**` 等子目录，
+旧 `tests/src`、`tests/electron` 已删除；它们和根目录新增用例一起由 `test:functional:display` 运行。
+本模块按“界面显示功能”统一承载显示验收：根目录新增用例优先补旧测试尚未覆盖的显示行为
+（响应式切换器、状态栏截断、宽表格/长代码溢出、阻塞错误弹窗主题与紧凑视口、工作流步骤状态）。
+迁入旧测试继续作为回归资产；发现其断言与当前产品需求冲突时，由维护者在同一模块内更新或删除。
 
 ## 文件
 
@@ -29,8 +30,8 @@
 | `theme-and-dialog.browser.tsx` | 主题/对比度与阻塞式错误提示（`alertError` 公共 API）的可访问信息和紧凑视口布局。 |
 | `layout-and-states.browser.tsx` | 响应式切换器、状态栏长项目名截断、Markdown 宽表格/长代码包容、流式光标、工作流运行/失败/跳过状态、空态居中与换行。 |
 
-当前只有真实浏览器测试（`*.browser.tsx`），没有 Node 测试。运行器需要真实的布局与
-`ResizeObserver`，jsdom 不适用。
+根目录新增用例均为真实浏览器测试（`*.browser.tsx`）；迁入的旧测试还包含 Node 级的样式 token、
+主题/语言 store 等用例（位于子目录）。新增浏览器显示验收需要真实布局与 `ResizeObserver`，jsdom 不适用。
 
 ## 如何运行
 
@@ -127,5 +128,5 @@ node node_modules/vitest/vitest.mjs run --config vitest.browser.config.ts tests/
    “思考过程”/“正在思考…”。这是可见的双语文案缺口；本模块未为它写失败断言，也未改生产源码。
 2. 主题 muted 文本的潜在可读性：`--color-text-muted` 在 `galaxy` 主题的 `--color-bg` / `--color-raised`
    上对比度约为 4.02 / 3.82，在 `dark` 主题的 `--color-raised` 上约为 4.32，低于 WCAG AA 4.5:1；
-   现有 `tests/src/theme-text-contrast.test.ts` 只对 `light`/`paper` 的 muted 文本断言该项。
+   迁入的 `theme-text-contrast.test.ts` 只对 `light`/`paper` 的 muted 文本断言该项。
    本模块未把 muted 正文纳入全主题断言，需产品/设计确认这是否属于有意弱化还是待修缺陷。

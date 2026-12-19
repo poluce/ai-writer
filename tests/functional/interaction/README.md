@@ -10,28 +10,28 @@
 - 操作后的可观察结果：元素的出现/移除、`role` 与可访问名称、可见反馈文本、焦点落点、`aria-checked` / `checked` / `disabled` 等可访问状态、受控组件回调，以及 pending → success / error 的异步状态流转；
 - 以 `window.velaAPI` 假实现承接 IPC 边界，只断言交互对外发出的调用参数、调用次数与调用时机等可观察效果，不进入 controller/service/repository 内部。
 
-### 本模块不验证什么（归属其他模块或存量回归）
+### 本模块不验证什么（归属其他模块）
 
 - 纯显示结果：布局、像素、主题/对比度、字体排版、静态双语文案 → 界面显示功能模块；
 - 后台内部实现：领域/应用服务、工作流运行时、SQLite 仓库、Pi 会话与工具、取消与错误处理 → 后台服务功能模块；
 - UI → IPC → controller → service/repository → UI 的完整跨层链路 → 跨层流程功能模块；
 - 模块边界、依赖方向、发布工程契约 → `tests/architecture/**`、`tests/release/**`；
-- 现有 `tests/src/**`、`tests/electron/**` 中已有交互用例继续作为回归保留，本模块不重复其已经覆盖的行为。
+- 已迁入本模块的旧测试继续作为回归覆盖，新增用例优先补其未覆盖的交互面。
 
-### 与 `tests/src/**` 存量回归测试的关系
+### 与迁入旧测试的关系
 
-- 存量测试（含 `tests/src/components/**/*.browser.tsx`）保留在原位置、由原套件继续执行，**不搬迁、不修改、不删除**；
-- 本目录只新增尚未被存量回归覆盖、且以用户交互为中心的行为用例；同一组件若已有存量用例，只补其未覆盖的交互面（例如禁用门控、异步锁定、错误恢复），不复制既有断言；
-- 本模块不替代全量回归；存量测试针对同一行为若发现真实回归，应由对应测试暴露回归，而不是在本模块用更弱的断言维持绿色。
+- 原 `tests/src/**`、`tests/electron/**` 的交互/组件相关测试已迁入本模块子目录（主要是 `components/**`、`i18n/**` 等），旧 `tests/src`、`tests/electron` 已删除；它们与本模块根目录的新增用例一起由 `test:functional:interaction` 运行。
+- 本模块根目录的新增行为用例优先补旧测试未覆盖的交互面（例如禁用门控、异步锁定、错误恢复），不复制既有断言；迁入旧测试中的源码字符串断言应按功能变更逐步迁移，不得新增。
+- 本模块就是当前交互功能回归的归属地；不再保留另一套并行的旧测试目录。
 
 ## 当前覆盖
 
-| 文件 | 用例数 | 覆盖的交互行为 |
+| 文件（根目录新增） | 用例数 | 覆盖的交互行为 |
 | :--- | :---: | :--- |
 | `feedback-overlays.browser.tsx` | 9 | `confirm()`：初始焦点、确认返回 `true` 并移除对话框、取消按钮/Escape 返回 `false`；`alertError()`：`alertdialog` 可访问语义、确认按钮焦点、确认/Escape 关闭；`ContextMenu`：禁用项不响应、启用项只执行一次并请求关闭、Escape 与外部按下关闭；`Switch`：鼠标与空格切换受控状态、禁用态不触发回调 |
 | `project-dialogs.browser.tsx` | 8 | `ClearProjectDataDialog`：勾选数量门控清除按钮、只提交选中的数据范围、清除中锁定复选框/按钮并忽略 Escape 与遮罩点击、后续刷新完成后才关闭、失败时弹出告警并恢复控件、取消/Escape/遮罩关闭且不触发清除；`ExportDialog`：切换导出格式与大纲复选框、导出中禁用并显示进度、成功后显示目标位置、失败内联反馈并支持重试、取消选择目录保持空闲；`NewProjectDialog`：必填字段门控、Enter 提交、创建中禁用、失败后恢复输入与按钮 |
 
-当前模块全部为真实 Chromium 浏览器用例，共 17 个用例；纯 Node 的交互控制逻辑用例（`*.test.ts`）目前为 0 个。
+根目录新增用例全部为真实 Chromium 浏览器用例，共 17 个；此外本模块子目录承载迁入的旧交互/组件测试（Node 与真实浏览器均有，见 `components/**` 等），共同构成当前全部界面交互回归。
 
 ### 未覆盖项与后续可补方向
 
@@ -89,5 +89,5 @@ pnpm run test:functional:interaction
 - **禁止源码字符串断言**：不读取 `src/**` 源码文本做 `toContain` / 正则匹配，不断言 JSX 写法、私有函数名、内部样式类名或源码注释；只断言用户可感知的 DOM/可访问状态/文案/焦点与真实外部边界（如 `window.velaAPI` 调用）的可观察效果。
 - **禁止 `it.skip` / `describe.skip` / `it.todo`（`todo`）与已知失败基线**、条件跳过或永久 no-op 兼容 shim；所有用例必须稳定通过。
 - **禁止为了让测试通过修改生产源码**。发现真实 bug 时在交付/评审中记录复现步骤与影响范围，由产品修复单独处理。
-- **共享配置改动跟随测试基础设施流程**：根 `package.json`、`AGENTS.md`、`tests/release/test-placement-contract.test.ts`、`tests/functional/README.md`、总 runner 不由单个功能测试改动私自变更；现有 `tests/src/**`、`tests/electron/**` 回归测试不搬迁、不修改、不删除。
+- 共享测试基础设施（根 `package.json`、`AGENTS.md`、placement contract、总 runner、功能模块总 README）走单独的测试治理变更；迁入旧测试与本模块新增用例都留在本模块内维护，不再新建 `tests/src`/`tests/electron`。
 - 不新增对偶然内部实现的断言；如确需验证视觉结果，用角色、可访问属性、computed style 等可观察结果，纯像素级视觉回归归显示模块。

@@ -15,7 +15,7 @@ P0–P4 完成应用层、IPC 客户端、数据库边界和 UI 公共入口的�
 ## 决策
 
 1. **组件按职责拆成薄 coordinator + 子文件夹**：每个大组件保留原路径、默认导出和 props，只负责组合、路由与清晰的公共门面；纯转换/校验/选择器、`use-*` hooks 与展示子组件放到同名子目录（`novel-config/`、`chapter-card/`、`draft-editor/`、`narrative-thread-editor/`、`panels/editor-area/`、`settings/generation-model-form/`）。不改变用户可见行为、DOM/样式、i18n 和持久化语义。
-2. **新测试镜像新模块**：拆分出的纯模型/hook 配套测试放在 `tests/src/components/.../<子目录>/`。测试应断言可观察行为；旧源码文本契约不再新增，并随重构迁移为行为测试或删除过时检查。
+2. **功能测试归入四模块**：拆分出的纯模型/hook 配套测试放在 `tests/functional/interaction/components/...` 或对应功能模块子目录（显示归 `display`、后台归 `services`）。测试应断言可观察行为；旧源码文本契约不再新增，并随重构迁移为行为测试或删除过时检查。
 3. **主进程热点保留公共门面**：`character-roster-repository.ts` 保留 `read`/`commit` 事务、revision、幂等与权威投影边界，纯归一化/投影/合并/提交计划/SQL 原语拆到 `character-roster/*`；`agent-conversation-store.ts` 保留公共 API 与生命周期/并发编排，折叠、索引 schema、配置、legacy 扫描迁移、记录水合、存储拆到 `agent-conversation/*`；`manage-characters.tool.ts` 保留 schema/注册/分发，输入、计划、格式化与各 action handler 拆到 `manage-characters/*`。不改变存储格式、SQLite 事务、JSONL/索引格式、migration 幂等、权限/确认或错误文案。
 4. **纯账本/快照逻辑下沉 shared，store 只留协调**：`chapter-card-draft-ledger`、`character-rename-ledger`、`project-editor-draft-ledger`、`editor-unsaved`、`editor-tab-snapshot` 的纯函数移到 `src/shared/**`；迁移完成后删除旧 store 路径下的纯 re-export shim，生产代码与测试均直接从 `src/shared/**` 导入。`editor-store` 集中 `composeEditorDraftTabWriter`/`readEditorDraftLedger` 门面，character/project/editor-discard 不再直接依赖多个 ledger store。
 5. **语言读取用只读投影**：`src/shared/active-locale.ts` 保存当前 locale 的只读快照，由唯一状态源 `locale-store` 在创建和每次 locale 变化时投影；只需要非响应式文案的 agent/project/workflow store 读取 `readActiveLocale()`，不把 locale-store 重新变成跨 store 依赖；UI 仍用 `useI18n`/`useLocaleStore`。

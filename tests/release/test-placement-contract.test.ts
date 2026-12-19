@@ -7,8 +7,9 @@ import { describe, expect, it } from 'vitest'
 /**
  * 测试集中放置契约：所有测试只存在于仓库根 tests/ 下。
  *
- * 模块测试镜像生产目录结构（tests/src、tests/electron），
- * 不再使用 __tests__ 目录；浏览器测试、Node 测试与显式 node:test 各有固定命名。
+ * 只允许三套测试目录：tests/architecture/、tests/release/、tests/functional/{interaction,display,services,flows}/。
+ * 不再使用 tests/src、tests/electron、tests/scripts 等旧测试树或 __tests__ 目录；
+ * 浏览器测试、Node 测试与显式 node:test 各有固定命名。
  * 发布/工程/CI 与测试基础设施测试集中在 tests/release/；
  * 测试专用夹具同样归 tests/ 管理，不留在 scripts/ 等生产目录。
  */
@@ -110,15 +111,12 @@ describe('centralized test placement contract', () => {
     expect(harness).toContain("from '../../../src/components/updates/UpdateSection'")
   })
 
-  it('mirrors production module directories under tests/', () => {
-    const orphaned = testFiles
-      .filter(file => /^tests\/(?:src|electron)\//.test(file))
-      .filter((file) => {
-        const mirroredModuleDir = path.posix.dirname(file.slice('tests/'.length))
-        return !existsSync(path.join(repositoryRoot, mirroredModuleDir))
-      })
-
-    expect(orphaned).toEqual([])
+  it('keeps only the architecture, release, and four functional test suites', () => {
+    const allowed = /^tests\/(?:architecture|release|functional)\//
+    expect(testFiles.filter(file => !allowed.test(file))).toEqual([])
+    for (const legacyDirectory of ['tests/src', 'tests/electron', 'tests/scripts']) {
+      expect(existsSync(path.join(repositoryRoot, legacyDirectory)), legacyDirectory).toBe(false)
+    }
     expect(existsSync(path.join(repositoryRoot, 'tests/release/release-artifact-retention.node-test.mjs'))).toBe(true)
     expect(existsSync(path.join(repositoryRoot, '.release/scripts/release-artifact-retention.mjs'))).toBe(true)
   })
@@ -173,9 +171,7 @@ describe('centralized test placement contract', () => {
     const nodeTests = testFiles.filter(file => file.endsWith('.node-test.mjs'))
 
     expect(browserTests.length).toBeGreaterThan(0)
-    expect(browserTests.every(file => (
-      file.startsWith('tests/src/') || file.startsWith('tests/functional/')
-    ))).toBe(true)
+    expect(browserTests.every(file => file.startsWith('tests/functional/'))).toBe(true)
     expect(nodeTests.sort()).toEqual([
       'tests/release/continuity-calibration-runner.node-test.mjs',
       'tests/release/continuity-calibration.node-test.mjs',
@@ -183,7 +179,7 @@ describe('centralized test placement contract', () => {
     ])
     const unexpected = testFiles.filter(file => ![
       /^tests\/.+\.test\.tsx?$/,
-      /^tests\/(?:src|functional)\/.+\.browser\.tsx$/,
+      /^tests\/functional\/.+\.browser\.tsx$/,
       /^tests\/release\/.+\.node-test\.mjs$/,
     ].some(pattern => pattern.test(file)))
     expect(unexpected).toEqual([])
@@ -218,7 +214,7 @@ describe('centralized test placement contract', () => {
       'prompt-load-errors',
     ]) {
       expect(settingsBrowserConfig).toContain(
-        `'tests/src/components/settings/${name}.browser.tsx'`,
+        `'tests/functional/interaction/components/settings/${name}.browser.tsx'`,
       )
     }
     expect(tsconfig).toContain('"include": ["src", "electron", "tests"]')

@@ -9,9 +9,11 @@
 | 后台服务功能 | `tests/functional/services/` | 领域/应用服务、工作流、生成运行时、Pi 业务逻辑、SQLite 仓库/迁移、取消、错误、并发与恢复。 |
 | 跨层流程功能 | `tests/functional/flows/` | 关键用户/业务全链路跨越 UI/store/client、IPC、controller/handler、service/repository 并返回结果或反映到状态。 |
 
-## 与存量测试的关系
+## 与旧测试体系的关系（已迁移）
 
-- `tests/src/**` 与 `tests/electron/**` 中已有大量按生产目录镜像的功能回归测试，继续保留并作为回归资产；它们不搬迁、不重写。新增功能测试优先放进上面四个独立模块，用可观察行为验收。
+- 原 `tests/src/**` 与 `tests/electron/**` 下的全部功能测试、helper、fixture 与截图快照已迁移到上面四个模块；旧 `tests/src`、`tests/electron` 目录已删除，不再作为测试位置存在。
+- 迁入的测试保留原 `src/` 或 `electron/` 的相对子目录结构（例如 `services/services/**`、`services/electron/**`、`interaction/components/**`、`display/components/**`），import 路径已按新位置修正；新增行为用例放在模块根目录。四个模块现在承载全部产品功能测试，不再有并行的旧测试树。
+- 迁入测试是当前需求的回归资产；未来修改或删除必须按“需求是否仍成立”判断，并逐步把迁入的源码字符串/实现细节断言改为可观察行为断言。禁止为过时旧测试保留生产兼容层。
 - 架构测试在 `tests/architecture/**`：边界/依赖/耦合 ratchet，不验证业务行为。功能开发不修改架构测试。
 - 发布、工程/CI、仓库卫生与测试基础设施合同在 `tests/release/**`：不承载产品功能验收。
 - 模块 `README.md` 说明各自边界、已有测试、运行方式与已知限制；跨模块/跨关注点的测试按主要验收目的归类，不重复堆三份。

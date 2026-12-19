@@ -42,5 +42,5 @@ pnpm run test:release
   release profile / ADR，并说明新旧发布合同的差异。
 - 不得为了让测试变绿放宽或删除签名披露、证据绑定、固定 SHA、artifact 保留、更新完整性等发布闸门。
 - 本目录只放发布工程、工程/CI、仓库卫生与测试基础设施合同，不放产品功能验收。产品界面/服务/工作流
-  的功能测试放在 `tests/src/**`、`tests/electron/**` 与新的 `tests/functional/**`；架构边界测试放在
+  的功能测试全部放在 `tests/functional/{interaction,display,services,flows}/`；架构边界测试放在
   `tests/architecture/**`。构建/CI 工具的合同测试也归本目录，不再散落到 `tests/scripts/**` 或 `tests/` 根。

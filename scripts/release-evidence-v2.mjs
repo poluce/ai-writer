@@ -512,7 +512,7 @@ function validateWindowsReceipt(receipt, name, bundleRoot, version) {
   } else if (name === 'uninstall') {
     assert(direct.installedExecutableExists === false && ['absent', 'empty', 'system-residue-only'].includes(direct.installDirectoryState) && Array.isArray(direct.allowedSystemResiduals), 'Windows uninstall receipt facts are invalid')
   } else if (name === 'native-abi') {
-    assert(direct.restoreMode === 'monitored' && /^\d+$/.test(direct.nodeModuleAbi ?? '') && direct.verificationTest === 'tests/electron/repositories/character-repository.test.ts', 'Windows native-ABI receipt facts are invalid')
+    assert(direct.restoreMode === 'monitored' && /^\d+$/.test(direct.nodeModuleAbi ?? '') && direct.verificationTest === 'tests/functional/services/electron/repositories/character-repository.test.ts', 'Windows native-ABI receipt facts are invalid')
   } else if (name === 'packaged-smoke') {
     const expected = [
       { kind: 'packaged-vector-smoke', path: 'qualification/packaged-vector-smoke.json' },

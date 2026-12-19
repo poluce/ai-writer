@@ -1,0 +1,48 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { captureAgentEditorSnapshot, resetAgentSnapshotSurfaceForTests } from '../../../../../src/application/agent/editor-snapshot'
+import { useLayoutStore } from '../../../../../src/stores/layout-store'
+import { useProjectStore } from '../../../../../src/stores/project-store'
+
+describe('captureAgentEditorSnapshot', () => {
+  beforeEach(() => {
+    resetAgentSnapshotSurfaceForTests()
+    useProjectStore.setState({ currentProject: null, recentProjects: [] })
+    useLayoutStore.setState({
+      sidebarView: 'project',
+      rightView: 'agent',
+      bottomPanelOpen: false,
+      bottomTab: 'tasks',
+      settingsOpen: false,
+      newProjectOpen: false,
+    })
+  })
+
+  it('always reports whether a novel is open', () => {
+    const snapshot = captureAgentEditorSnapshot()
+    expect(snapshot.project).toEqual({ open: false })
+    expect(snapshot.layout?.sidebarView).toBe('project')
+  })
+
+  it('records a project switch on the next capture', () => {
+    captureAgentEditorSnapshot()
+    useProjectStore.setState({
+      currentProject: {
+        id: 'p1',
+        name: '潮门',
+        path: 'D:\\books\\tide',
+        novelConfig: {} as never,
+        characterStates: '',
+        createdAt: '',
+        updatedAt: '',
+      },
+    })
+    const snapshot = captureAgentEditorSnapshot()
+    expect(snapshot.project).toMatchObject({ open: true, name: '潮门' })
+    expect(snapshot.changes).toContainEqual({
+      kind: 'project',
+      from: 'closed',
+      to: 'open:D:\\books\\tide',
+    })
+  })
+})

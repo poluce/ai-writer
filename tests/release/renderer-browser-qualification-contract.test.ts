@@ -8,7 +8,8 @@ const browserConfigPath = path.join(repositoryRoot, 'vitest.browser.config.ts')
 const browserTestPath = path.join(
   repositoryRoot,
   'tests',
-  'src',
+  'functional',
+  'interaction',
   'components',
   'panels',
   'sidebar',
