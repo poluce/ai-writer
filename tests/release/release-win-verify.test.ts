@@ -18,6 +18,9 @@ function sameWindowsPath(left: unknown, right: string): boolean {
     && left.replaceAll('/', '\\').toLowerCase() === right.replaceAll('/', '\\').toLowerCase()
 }
 
+// 仅测试夹具使用：请求 Windows 生成 8.3 短名，用来模拟 QueryFullProcessImageName
+// 把 NSIS 临时 helper 的镜像路径报告为短路径的输入。这不是产品功能，也不要求用户
+// 开启 8.3；生产监视器负责用 GetLongPathName 把短路径还原后再做严格身份/目录校验。
 const windowsShortPathFixtureSource = String.raw`
 using System;
 using System.Runtime.InteropServices;
@@ -1491,7 +1494,12 @@ internal static class ExactNsisProbeParent {
     }
   }, 60_000)
 
-  windowsIt('accepts the real 8.3-path NSIS uninstaller helper process-check chain only after its identity-bound TEMP host is observed', async (context) => {
+  // 测试对象：发布监视器对 NSIS 临时 helper 的路径规范化与身份校验能力，而不是 8.3 功能本身。
+  // 当 Windows 以 8.3 短路径报告 helper 的镜像路径时，监视器必须先把别名还原为长路径，确认
+  // helper 确实是受信 TEMP 根的直接子目录，并且只在身份绑定的 TEMP 宿主被观察到后才接受这条
+  // NSIS 卸载器进程链。合法的长/短路径写法不同不能误拒，伪造的短路径别名也不能绕过校验。
+  // 如果当前机器的 TEMP 根没有生成独立短路径别名，就无法构造这种输入，用例会明确跳过。
+  windowsIt('Windows 以 8.3 短路径报告 NSIS 临时 helper 时，只在身份绑定的 TEMP 宿主被确认后才放行', async (context) => {
     const root = mkdtempSync(join(tmpdir(), 'ai-novel-release-gate-nsis-uninstaller-'))
     const controlPath = join(root, 'control.jsonl')
     const statusPath = join(root, 'status.json')
@@ -1663,7 +1671,7 @@ internal static class ExactNsisUninstallerHelper {
     ) {
       rmSync(helperDirectory, { recursive: true, force: true })
       rmSync(root, { recursive: true, force: true })
-      context.skip('This TEMP root does not expose a distinct 8.3 ancestor path; the 8.3-specific chain test is not applicable.')
+      context.skip('当前 TEMP 根没有生成独立的 8.3 短路径别名，无法构造“Windows 返回短路径镜像名”的输入；本次跳过的是发布监视器的短路径规范化/身份校验用例，不是产品失败，也不代表用户需要开启 8.3。')
       return
     }
     const helperLaunchPath = join(shortTempRoot, helperDirectoryName, 'Un_A9.exe')

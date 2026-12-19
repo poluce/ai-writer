@@ -21,7 +21,7 @@
 | 打包与包验证 | `package-contract.test.ts`、`release-native-restore.test.ts`、`verify-win-package.test.ts`、`smoke-win-installer.test.ts` | 依赖/打包配置、原生模块恢复回退、包内容校验、安装/卸载 smoke 脚本合同。 |
 | 更新交付 | `verify-github-update-release.test.ts`、`verify-win-update-artifacts.test.ts`、`windows-in-app-update-e2e.test.ts` | Release 更新资产、完整性校验与 Windows 应用内更新脚本/证据合同。 |
 | 更新交互安全 | `update-section.interaction.test.ts`、`browser-fixtures/update-section-harness.*` | 真实浏览器验证：有未保存修改或运行中工作流时阻止更新重启，必须明确保存/放弃后继续。 |
-| 最终发布闸门 | `release-win-verify.test.ts` | 发布验证编排、monitor 启动/清理、结果证据与超时/失败闭环。 |
+| 最终发布闸门 | `release-win-verify.test.ts` | 发布验证编排、monitor 启动/清理、结果证据与超时/失败闭环；其中一项专门验证 Windows 以 8.3 短路径报告 NSIS 临时 helper 时，monitor 能把短路径还原成长路径、确认 helper 属于受信 TEMP 根的直接子目录，并只在身份绑定的 TEMP 宿主被观察到后才放行该进程链（防误拒与防路径别名绕过，不是要求用户开启 8.3）。 |
 | 工程/CI 工具 | `check-i18n-coverage.test.ts`、`native-abi.test.ts`、`prepare-native-for-electron.test.ts`、`renderer-public-asset-paths.test.ts`、`renderer-surface-e2e.test.ts` | i18n 覆盖检查、原生模块 ABI 准备与校验、公共资源路径、渲染层 E2E runner 的外围合同。 |
 | 校准工具 | `continuity-calibration.node-test.mjs`、`continuity-calibration-runner.node-test.mjs` | 连续性校准消息构造、结果解析/汇总，以及 runner 拒绝非法 gold 输入且不写 output；旧的 b96e102 一次性源码基线冻结不再作为可重复测试。 |
 | 仓库与文档卫生 | `gitignore-worktree-hygiene.test.ts`、`public-repository-hygiene.test.ts`、`readme-localization.test.ts`、`source-contract.test.ts` | gitignore/worktree 卫生、公开仓库卫生、README 双语一致性、源文件换行归一化 helper。 |
