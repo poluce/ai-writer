@@ -3,10 +3,12 @@
  * run-release-test-suite — 运行发布测试。
  *
  * 发布测试覆盖发布策略/配置、GitHub Actions 合同、发布证据与资格收据、
- * Windows 打包/更新验证脚本；不负责在本机实际构建安装包或发布 GitHub Release。
+ * Windows 打包/更新验证脚本，以及并入的工程/CI、仓库卫生和测试基础设施合同；
+ * 不负责在本机实际构建安装包或发布 GitHub Release。
  * 真实的 Windows 构建、安装包 smoke 与更新验收在云端 qualification workflow 执行。
  */
 import { spawnSync } from 'node:child_process'
+import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -37,11 +39,12 @@ const vitest = run(
 if (vitest.error) console.error('[test:release] 启动 Vitest 失败:', vitest.error.message)
 if (vitest.status !== 0) process.exit(vitest.status ?? 1)
 
-const artifactRetention = run(process.execPath, [
-  '--test',
-  'tests/release/release-artifact-retention.node-test.mjs',
-])
-if (artifactRetention.error) {
-  console.error('[test:release] 启动 artifact retention node:test 失败:', artifactRetention.error.message)
+const nodeTestFiles = readdirSync(path.join(repositoryRoot, 'tests', 'release'))
+  .filter(name => name.endsWith('.node-test.mjs'))
+  .sort()
+  .map(name => path.join('tests', 'release', name))
+const nodeTests = run(process.execPath, ['--test', ...nodeTestFiles])
+if (nodeTests.error) {
+  console.error('[test:release] 启动 node:test 失败:', nodeTests.error.message)
 }
-process.exit(artifactRetention.status ?? 1)
+process.exit(nodeTests.status ?? 1)

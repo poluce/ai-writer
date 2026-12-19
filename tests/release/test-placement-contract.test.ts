@@ -7,11 +7,12 @@ import { describe, expect, it } from 'vitest'
 /**
  * 测试集中放置契约：所有测试只存在于仓库根 tests/ 下。
  *
- * 模块测试镜像生产目录结构（tests/src、tests/electron、tests/scripts），
+ * 模块测试镜像生产目录结构（tests/src、tests/electron），
  * 不再使用 __tests__ 目录；浏览器测试、Node 测试与显式 node:test 各有固定命名。
- * 测试专用夹具（如浏览器交互 harness）同样归 tests/ 管理，不留在 scripts/ 等生产目录。
+ * 发布/工程/CI 与测试基础设施测试集中在 tests/release/；
+ * 测试专用夹具同样归 tests/ 管理，不留在 scripts/ 等生产目录。
  */
-const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 const ALWAYS_SKIPPED_DIRS = new Set([
   'node_modules',
@@ -98,20 +99,20 @@ describe('centralized test placement contract', () => {
     expect(existsSync(path.join(repositoryRoot, 'test'))).toBe(false)
   })
 
-  it('keeps the update-section browser interaction fixtures under tests/', () => {
-    expect(existsSync(path.join(repositoryRoot, 'tests/scripts/browser-fixtures/update-section-harness.html'))).toBe(true)
-    expect(existsSync(path.join(repositoryRoot, 'tests/scripts/browser-fixtures/update-section-harness.tsx'))).toBe(true)
+  it('keeps the update-section browser interaction fixtures under tests/release/', () => {
+    expect(existsSync(path.join(repositoryRoot, 'tests/release/browser-fixtures/update-section-harness.html'))).toBe(true)
+    expect(existsSync(path.join(repositoryRoot, 'tests/release/browser-fixtures/update-section-harness.tsx'))).toBe(true)
     expect(existsSync(path.join(repositoryRoot, 'scripts/browser-fixtures'))).toBe(false)
-    const interactionTest = readRepoFile('tests/scripts/update-section.interaction.test.ts')
-    expect(interactionTest).toContain('/tests/scripts/browser-fixtures/update-section-harness.html')
+    const interactionTest = readRepoFile('tests/release/update-section.interaction.test.ts')
+    expect(interactionTest).toContain('/tests/release/browser-fixtures/update-section-harness.html')
     expect(interactionTest).not.toContain('${address.port}/scripts/browser-fixtures/')
-    const harness = readRepoFile('tests/scripts/browser-fixtures/update-section-harness.tsx')
+    const harness = readRepoFile('tests/release/browser-fixtures/update-section-harness.tsx')
     expect(harness).toContain("from '../../../src/components/updates/UpdateSection'")
   })
 
   it('mirrors production module directories under tests/', () => {
     const orphaned = testFiles
-      .filter(file => /^tests\/(?:src|electron|scripts)\//.test(file))
+      .filter(file => /^tests\/(?:src|electron)\//.test(file))
       .filter((file) => {
         const mirroredModuleDir = path.posix.dirname(file.slice('tests/'.length))
         return !existsSync(path.join(repositoryRoot, mirroredModuleDir))
@@ -136,11 +137,16 @@ describe('centralized test placement contract', () => {
     expect(releaseTests.length).toBeGreaterThan(0)
     expect(releaseTests.every(file => file.endsWith('.test.ts') || file.endsWith('.node-test.mjs'))).toBe(true)
 
-    const misplacedReleaseTests = testFiles.filter(file => (
-      /^tests\/scripts\/(?:release-|windows-cloud-build-workflow|windows-in-app-update-e2e|verify-github-update-release|verify-win-package|verify-win-update-artifacts|smoke-win-installer|cross-platform-runtime-artifact-promotion-workflow|renderer-browser-qualification-contract|generate-cloud-build-manifest)/.test(file)
-      || file === 'tests/electron/package-contract.test.ts'
-    ))
-    expect(misplacedReleaseTests).toEqual([])
+    expect(existsSync(path.join(repositoryRoot, 'tests/scripts'))).toBe(false)
+    for (const legacyPath of [
+      'tests/electron/package-contract.test.ts',
+      'tests/source-contract.test.ts',
+      'tests/test-placement-contract.test.ts',
+      'tests/setup-locale.test.ts',
+    ]) {
+      expect(existsSync(path.join(repositoryRoot, legacyPath))).toBe(false)
+    }
+    expect(testFiles.filter(file => /^tests\/scripts\//.test(file))).toEqual([])
   })
 
   it('uses the centralized naming boundaries for node, browser, and node:test suites', () => {
@@ -148,16 +154,18 @@ describe('centralized test placement contract', () => {
     const nodeTests = testFiles.filter(file => file.endsWith('.node-test.mjs'))
 
     expect(browserTests.length).toBeGreaterThan(0)
-    expect(browserTests.every(file => file.startsWith('tests/src/'))).toBe(true)
+    expect(browserTests.every(file => (
+      file.startsWith('tests/src/') || file.startsWith('tests/functional/')
+    ))).toBe(true)
     expect(nodeTests.sort()).toEqual([
+      'tests/release/continuity-calibration-runner.node-test.mjs',
+      'tests/release/continuity-calibration.node-test.mjs',
       'tests/release/release-artifact-retention.node-test.mjs',
-      'tests/scripts/lib/continuity-calibration-runner.node-test.mjs',
-      'tests/scripts/lib/continuity-calibration.node-test.mjs',
     ])
     const unexpected = testFiles.filter(file => ![
       /^tests\/.+\.test\.tsx?$/,
-      /^tests\/src\/.+\.browser\.tsx$/,
-      /^tests\/(?:scripts\/lib|release)\/.+\.node-test\.mjs$/,
+      /^tests\/(?:src|functional)\/.+\.browser\.tsx$/,
+      /^tests\/release\/.+\.node-test\.mjs$/,
     ].some(pattern => pattern.test(file)))
     expect(unexpected).toEqual([])
   })

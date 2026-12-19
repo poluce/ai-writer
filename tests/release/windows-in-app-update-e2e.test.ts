@@ -164,7 +164,7 @@ describe('Windows heavy integration timeout contract', () => {
       'utf8',
     )
     const updateInteractionTests = readFileSync(
-      resolve(process.cwd(), 'tests/scripts/update-section.interaction.test.ts'),
+      resolve(process.cwd(), 'tests/release/update-section.interaction.test.ts'),
       'utf8',
     )
 

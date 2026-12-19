@@ -28,7 +28,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
     await server.listen()
     const address = server.httpServer?.address()
     if (!address || typeof address === 'string') throw new Error('Unable to determine browser harness address')
-    pageUrl = `http://127.0.0.1:${address.port}/tests/scripts/browser-fixtures/update-section-harness.html`
+    pageUrl = `http://127.0.0.1:${address.port}/tests/release/browser-fixtures/update-section-harness.html`
     browser = await chromium.launch({ executablePath: chromeExecutable, headless: true })
   }, VITE_SERVER_HOOK_TIMEOUT_MS)
 

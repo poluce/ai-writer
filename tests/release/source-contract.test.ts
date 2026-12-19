@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { normalizeSourceEol, readNormalizedSource } from './source-contract'
+import { normalizeSourceEol, readNormalizedSource } from '../source-contract'
 
 describe('source contract normalization', () => {
   it('treats LF, CRLF, and CR source text as the same source contract', () => {

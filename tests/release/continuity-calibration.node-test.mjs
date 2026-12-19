@@ -6,7 +6,7 @@ import {
   buildFocusedReviewMessages,
   parseFocusedReviewOutput,
   summarizeCalibrationResults,
-} from "../../../scripts/lib/continuity-calibration.mjs"
+} from "../../scripts/lib/continuity-calibration.mjs"
 
 const packet = {
   authorRequirements: "本章让林岚确认钥匙已交给周宁；若证据不足可以保持未知。",

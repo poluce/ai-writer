@@ -2,7 +2,7 @@
 
 > 本文是 AI Agent 与维护者进入仓库的上下文入口。修改代码前先读本文件与对应 ADR；
 > 若文档与可执行契约冲突，以 `tests/architecture/system/`、`tests/architecture/modules/`、
-> `tests/test-placement-contract.test.ts` 和源码为准，并在同一次改动中修正文档，避免规则继续腐化。
+> `tests/release/test-placement-contract.test.ts` 和源码为准，并在同一次改动中修正文档，避免规则继续腐化。
 
 ---
 
@@ -29,17 +29,18 @@
 
 * 全部测试和测试辅助文件统一放在仓库根 `tests/`；`src/`、`electron/`、`scripts/`、`.release/` 下不得新增 `__tests__`、共置测试文件或测试夹具；旧根 `test/` 不再使用。
 * `tests/architecture/` 专门放架构测试（系统整体与模块边界），不再散落在 `tests/src/` 或根目录。其 `system/` 守护全局分层/耦合，`modules/` 守护各模块依赖方向，`helpers/` 只放依赖图等架构测试支持代码。
-* `tests/` 根只保留基础设施和跨模块契约：`setup-*.ts`（含 `setup-renderer-services.ts`）、`source-contract.ts`、`helpers/`、`source-contract.test.ts`、`test-placement-contract.test.ts`、`setup-locale.ts`。
-* **新增/迁移测试**按生产模块路径镜像放置：`tests/src/<生产模块目录>/<文件名>.test.ts(x)`、`tests/electron/...`、`tests/scripts/...`；脚本浏览器交互夹具放 `tests/scripts/browser-fixtures/`，发布脚本测试放 `tests/release/`。
-* 当前仍有集中搬迁和 P1 分层迁移留下的存量测试留在原领域目录（例如测试 `src/application/**` 的用例暂在 `tests/src/services/**`、`tests/src/stores/**`）。不要复制这种错位继续新增；修改这些测试时可就地更新 import，但新文件必须放镜像目录。`tests/test-placement-contract.test.ts` 只保证镜像目录存在与命名边界，不逐个强制存量测试重命名。
+* `tests/release/` 集中放发布测试与工程/CI 合同：发布策略/证据/资格/打包/更新 workflow、构建与原生 ABI 工具、校准工具、仓库/README 卫生、更新交互安全，以及测试基础设施合同（locale setup、测试放置契约、source 换行 helper 测试）。`tests/scripts/` 不再保留测试；对应浏览器夹具与 node:test 同在本目录（`browser-fixtures/`、`*.node-test.mjs`）。
+* `tests/` 根只保留共享基础设施：`setup-*.ts`（含 `setup-renderer-services.ts`）、`setup-locale.ts`、`source-contract.ts`、`helpers/` 等被其他测试引用的支持代码，不放测试文件。
+* **新增/迁移测试**：产品功能测试按类别放 `tests/functional/<interaction|display|services|flows>/`，或按生产模块路径镜像放 `tests/src/<生产模块目录>/<文件名>.test.ts(x)`、`tests/electron/...`；工程/CI、发布、仓库卫生和测试基础设施合同放 `tests/release/`。
+* 当前仍有集中搬迁和 P1 分层迁移留下的存量功能测试留在原领域目录（例如测试 `src/application/**` 的用例暂在 `tests/src/services/**`、`tests/src/stores/**`）。不要复制这种错位继续新增；修改这些测试时可就地更新 import，但新功能测试优先放 `tests/functional/` 对应模块，既有镜像测试保持回归。`tests/release/test-placement-contract.test.ts` 守护集中放置、命名与目录归属边界，不逐个强制存量测试重命名。
 * 命名与运行器边界：`*.test.ts` / `*.test.tsx` 由 Node 套件运行，`*.browser.tsx` 由真实浏览器套件运行，`*.node-test.mjs` 由显式 Node 测试入口运行。Node 与浏览器测试共用 `tests/setup-locale.ts`（locale 通过异步 `beforeEach` 重置，避免 setup 抢先加载被测试 mock 的模块）。
 
 ### 5. 测试分类与变更原则（架构测试优先）
 
 * **测试分三类用途，不能混用**：
   1. **架构测试**（`tests/architecture/**`）：只检查模块边界、依赖方向、进程隔离、数据所有权、运行时无环与耦合 ratchet。用 AST/依赖图检查，不检查业务行为、界面文案、函数命名、调用字符串或 JSX 写法。**架构测试通过代表当前架构不变量成立**。
-  2. **功能测试**（镜像在 `tests/src/**`、`tests/electron/**`）：按目的分为 **界面交互功能**（点击/输入/键盘/拖拽/状态变化）、**界面显示功能**（布局、响应式、主题/对比度、图标、双语文案、关键视觉回归）、**后台服务功能**（领域/应用服务、工作流、生成运行时、Pi 会话/工具、SQLite 仓库、取消与错误处理）、**跨层流程功能**（关键 UI→IPC→controller→service/repository→UI 链路）。这些测试应断言可观察的外部结果，避免依赖内部实现。
-  3. **发布测试**（`tests/release/**`）：独立于产品功能与架构测试的发布工程验证，覆盖发布 profile/版本/清理路径、云构建与晋级 workflow 合同、发布证据与资格收据（含旧资格收据最终打包）、Windows 打包/安装 smoke/更新产物校验与发布闸门脚本。真实的 Windows 安装包构建、签名观测和更新端到端验收由 GitHub Actions qualification workflow 执行；本套件以 fixture/假命令验证这些流程的确定性合同，不替代真实云端验收。发布行为是有意改变时，同一变更同步更新对应发布测试、release profile/ADR，并说明合同差异；不得为过测试削弱签名披露、证据绑定、固定 SHA、artifact 保留或更新完整性检查。
+  2. **功能测试**（独立模块在 `tests/functional/<interaction|display|services|flows>/`；既有存量镜像回归在 `tests/src/**`、`tests/electron/**`）：按目的分为 **界面交互功能**（点击/输入/键盘/拖拽/确认/取消/保存/加载/禁用/错误等交互与状态变化）、**界面显示功能**（布局、响应式、溢出/截断、主题/对比度、图标、双语字体排版、空/加载/错误态显示等可观察渲染结果）、**后台服务功能**（领域/应用服务、工作流、生成运行时、Pi 业务、SQLite 仓库/迁移、取消/错误/并发/恢复）、**跨层流程功能**（关键 UI/store/client→IPC→controller/handler→service/repository→结果/状态的全链路）。这些测试应断言可观察的外部结果，避免依赖内部实现。各模块的 `README.md` 说明边界、运行方式和已知限制；不设覆盖率硬门槛。
+  3. **发布与工程/CI 测试**（`tests/release/**`）：独立于产品功能与架构测试的发布工程验证，覆盖发布 profile/版本/清理路径、云构建与晋级 workflow 合同、发布证据与资格收据（含旧资格收据最终打包）、Windows 打包/安装 smoke/更新产物校验与发布闸门脚本；并承接原先散落的工程/CI 测试：i18n 覆盖检查、README/仓库卫生、原生 ABI 准备、校准工具、渲染层 E2E runner 合同、更新交互安全，以及 locale setup/测试放置/source helper 等测试基础设施契约。真实的 Windows 安装包构建、签名观测和更新端到端验收由 GitHub Actions qualification workflow 执行；本套件以 fixture/假命令/受控浏览器验证这些流程的确定性合同，不替代真实云端验收。发布或工程契约有意改变时，同一变更同步更新对应测试、release profile/ADR 或工程规范，并说明差异；不得为过测试削弱签名披露、证据绑定、固定 SHA、artifact 保留或更新完整性检查。
 * **开发方向**：功能开发默认在现有架构边界内增加/修改功能，只新增或更新对应功能测试，**不修改架构测试**。架构测试失败先判断是否越过了既定边界：越界应调整功能实现；确属产品需要改变架构时，先更新 ADR 与本文件，再显式修改架构规则/登记项，禁止为了单个功能偷偷放宽规则或向 ratchet 基线添加条目。
 * **功能测试跟随产品需求，不反过来决定产品**：需求未变且测试抓到真回归 → 修产品；需求已变 → 同一改动内更新验收条件与测试，并写清原因；流程/功能已删除 → 删除对应测试，只把仍有效的承诺迁到新链路。禁止用 `it.skip`、已知失败基线、永久 no-op 兼容 shim 或固定旧数值预算维持过时测试。不要新增依赖源码字符串的测试；存量源码字符串契约应随重构逐步迁为行为测试或架构依赖规则。
 * **不设覆盖率硬门槛**：覆盖率只作参考。测试重点由风险决定：数据丢失、权限绕过、不可恢复写入、项目/会话串数据、错误恢复和关键用户流程；不得以覆盖率为由限制产品重构或新增功能。
@@ -247,7 +248,12 @@ flowchart LR
 ```powershell
 pnpm run typecheck                         # tsc --noEmit，必须 exit 0
 pnpm test -- tests/architecture             # 架构基线（全局 + 分模块），功能改动前先确认仍全绿
-pnpm run test:release                       # 发布测试：策略/证据/workflow/打包/更新 + artifact retention node:test
+pnpm run test:release                       # 发布/工程/CI 测试：全部 release Vitest + 全部 release node:test
+pnpm run test:functional                    # 功能测试：依次运行四个独立功能模块（Node + 真实浏览器）
+pnpm run test:functional:interaction        # 仅界面交互功能
+pnpm run test:functional:display            # 仅界面显示功能
+pnpm run test:functional:services           # 仅后台服务功能
+pnpm run test:functional:flows              # 仅跨层流程功能
 pnpm test -- tests/<path>/<file>.test.ts   # Node/Vitest 定向套件
 pnpm test                                  # 全量 Node 套件
 pnpm test:browser -- tests/src/<...>.browser.tsx
@@ -262,7 +268,7 @@ pnpm dev                                   # 开发服务器；vite-plugin-elect
 
 * 直接运行单个 node:test 文件：
   ```powershell
-  node --test tests/scripts/lib/continuity-calibration.node-test.mjs
+  node --test tests/release/continuity-calibration.node-test.mjs
   ```
 * `pnpm dev` 的端口/资源约束与主进程热重载由 `scripts/dev.mjs` 和 Vite 配置决定；不要另起未托管的开发服务器。
 * 全量 Node、显式 node:test 与浏览器套件必须全部通过，没有允许保留的已知失败项；不得用跳过测试、删除断言或把失败归为环境问题来掩盖回归。
@@ -272,15 +278,15 @@ pnpm dev                                   # 开发服务器；vite-plugin-elect
 ## 六、编码清单（提交前逐项自检）
 
 1. [ ] 无 Emoji；新文案符合精炼与现有双语 `text(zh, en)` 风格；不为非自动保存表单虚构自动保存，也不为自动保存项增加多余保存按钮。
-2. [ ] `pnpm run typecheck` exit 0；相关定向 Node/browser 测试通过；新增功能测试位于 `tests/` 的镜像目录，未新增 `__tests__`/共置测试；架构测试只放 `tests/architecture/`。
+2. [ ] `pnpm run typecheck` exit 0；相关定向 Node/browser 测试通过；新增功能测试放 `tests/functional/` 对应模块（或按生产模块镜像的 `tests/src`/`tests/electron` 回归目录），未新增 `__tests__`/共置测试；架构测试只放 `tests/architecture/`，发布/工程/CI 测试只放 `tests/release/`。
 3. [ ] 未把通道层字段塞进模型层，未把业务预设塞进模型基础设施；模型/环节路由优先复用现有 store 解析与 Provider preset。
 4. [ ] 分层未反向：application 不依赖 components；services 不依赖 stores/application；stores 不依赖 application/components；shared 不依赖业务层；主进程闭包不进入渲染层。
 5. [ ] 渲染层 IPC 只用 `src/services/clients/**` 领域客户端：不新增原始 `ipc.invoke*`/`ipc.on`/`velaAPI`；异步工作流传冻结 `ProjectSessionContext`，不读当前项目绕过冻结会话。
 6. [ ] 主进程数据访问走 repository 或 `database-lifecycle.ts`/`ProjectAccess`；不 import `database.ts`，不直接 `getProjectDb()`/`getCurrentProjectPath()`；新 `db:*` handler 接入 `electron/controllers/db/**` 共享注册与 guard。
 7. [ ] 组件不直接 import `locale-store` 或 `globalEventBus`；`components/ui/**` 保持纯展示（只通过 props/hooks 适配层），事件刷新走 `src/application/ui/events.ts`；界面语言用 `useI18n`/`getI18nState`。
 8. [ ] store/service 需要应用能力时只读取 `RendererServices` 容器（`getRendererServices()`），不新增单端口 `register*` 全局变量；新端口要加入 `RendererServices` 接口、启动校验、`createRendererServices()` 与组合根自检测试，生产入口在挂载 React 前安装，缺失即抛错。
-9. [ ] `pnpm test -- tests/architecture tests/test-placement-contract.test.ts` 全绿；R6–R10 基线保持为空，R11 的 `LEGACY_STORE_STORE_EDGES` 只允许同步收缩（消除边后更新），绝不新增/扩大条目。
+9. [ ] `pnpm test -- tests/architecture tests/release/test-placement-contract.test.ts` 全绿；R6–R10 基线保持为空，R11 的 `LEGACY_STORE_STORE_EDGES` 只允许同步收缩（消除边后更新），绝不新增/扩大条目。
 10. [ ] 优先复用 Pi Durable/pi-ai/现有领域 Seam；不编写自研多轮循环、不裸写数据库事实、不用正则猜历史数据；改动涉及架构规则时同步更新 ADR/本文件及相应契约测试。
 11. [ ] 改动大型编辑器/设置组件或主进程热点时，按 ADR 0015 的薄 coordinator + 子模块模式维护职责边界；提取出新的可见文案目录时同步更新 `scripts/check-i18n-coverage.mjs` 的 `rendererRoots`，不要依赖旧主文件扫描覆盖。
-12. [ ] 产品功能变更只改对应功能测试并断言可观察行为；不因功能需要改架构测试。确需改变架构时先更新 ADR/AGENTS 并显式修订边界规则，不能用跳过测试、旧数值预算或源码字符串断言维持过时设计。
+12. [ ] 产品功能变更只改对应功能测试并断言可观察行为（界面交互/显示/后台服务/跨层流程按主要目的归类）；不因功能需要改架构测试。确需改变架构时先更新 ADR/AGENTS 并显式修订边界规则，不能用跳过测试、旧数值预算或源码字符串断言维持过时设计。
 13. [ ] 发布流程、发布合同、证据/资格 schema、打包或更新校验脚本有变更时，同步更新 `tests/release/` 对应测试与相关配置/ADR，并运行 `pnpm run test:release`；不得削弱发布闸门的校验。

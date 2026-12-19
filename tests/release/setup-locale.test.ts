@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { useLocaleStore } from '../src/stores/locale-store'
-import { resetTestLocale } from './setup-locale'
+import { useLocaleStore } from '../../src/stores/locale-store'
+import { resetTestLocale } from '../setup-locale'
 
 describe('test locale setup', () => {
   afterEach(() => {
