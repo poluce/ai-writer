@@ -5,7 +5,7 @@ import {
   loadSources,
   reachableTargets,
   tarjanSccs,
-} from './helpers/dependency-graph'
+} from '../helpers/dependency-graph'
 
 /**
  * 分层契约测试 — 模块间低耦合的可执行守护（fitness function）。
@@ -18,7 +18,7 @@ import {
  *  R5 运行时（值）依赖图约束：
  *     R5a shared 与 electron 子图必须是无环 DAG
  *     R5b 全图（src + electron）无环——新增任何静态值边或动态 import() 环都会红灯
- * 进一步的双向依赖/基础设施泄漏由 tests/coupling-contract.test.ts 的 R6–R10 守护。
+ * 进一步的双向依赖/基础设施泄漏由同目录 coupling.test.ts 的 R6–R11 守护。
  */
 
 const VALUE_EDGE_ROOTS = ['src/shared', 'electron']
@@ -32,7 +32,7 @@ const FORBIDDEN_VIEW_LAYERS: Record<string, string[]> = {
 const SHARED_FORBIDDEN_PREFIXES = ['src/stores/', 'src/services/', 'src/application/', 'src/components/']
 const HELPERS_FORBIDDEN_PREFIXES = ['src/application/', 'src/components/', 'src/stores/', 'src/services/']
 
-describe('layering contract', () => {
+describe('architecture / system / layering', () => {
   const sources = loadSources()
 
   it('R1: 状态层/服务层/共享层不得依赖视图层 components', () => {

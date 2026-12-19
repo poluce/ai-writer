@@ -13,7 +13,7 @@
 - 组件直接调用 workflow/agent 编排器及原始数据库通道，视图层承担了应用用例与持久化细节；
 - 所有组件直接订阅 `locale-store` 等全局单例，公共读取入口形成很高的修改扇入。
 
-`tests/layering-contract.test.ts` 的“无值依赖环、不得反向依赖 components”是必要的底线，但它不包含上述双向业务依赖与基础设施直连。
+`tests/architecture/system/layering.test.ts` 的“无值依赖环、不得反向依赖 components”是必要的底线，但它不包含上述双向业务依赖与基础设施直连。
 
 ## 决策
 
@@ -23,10 +23,10 @@
 4. **领域 IPC 客户端是渲染层唯一传输出口**：通用 `src/services/ipc-client.ts` 只由 `src/services/clients/**`（及自身诊断 sink）使用；领域客户端封装 channel、参数/返回类型、项目会话冻结与传递、结果解包、错误归一化和订阅清理。components 与 stores 不得直接导入 `ipc-client.ts`，不得写入原始 `ipc.invoke*`/`ipc.on` channel 调用或访问 `window.velaAPI`。components 通过 store action、application 用例或领域客户端函数工作。
 5. **IPC 契约按领域拆分**：channel 类型定义迁至 `src/shared/ipc/<domain>.ts`，`src/shared/ipc-channels.ts` 只负责组合与重导出 `AllInvokeChannels`/`AllEventChannels`；channel 名、参数、返回值保持不变。
 6. **视图公共读取入口独立**：纯展示基础组件不读取 store；i18n 等高频读取通过 view 层的适配 hook（如 `useI18n`）统一暴露，保持 `locale-store` 为唯一状态源。事件总线的领域刷新事件由 application 拥有，组件不直接导入或发射全局事件总线。
-7. **逐步收紧、只减不增**：`tests/coupling-contract.test.ts` 的 R6–R8、R10 与 `tests/helpers/coupling-baseline.ts` 记录迁移前的历史边；每个迁移切片删除对应基线条目，禁止新增条目。
+7. **逐步收紧、只减不增**：`tests/architecture/system/coupling.test.ts` 的 R6–R8、R10 与 `tests/architecture/helpers/coupling-baseline.ts` 记录迁移前的历史边；每个迁移切片删除对应基线条目，禁止新增条目。
 
 ## 后果与权衡
 
 - 收益：服务逻辑可独立单测、store 不再隐式启动跨模块业务、组件不再知道 channel 与数据库细节；项目会话、取消和错误处理集中到领域客户端；后续拆分大组件有明确的用例下沉位置。
 - 权衡：多一层 `application` 与 `clients` 转发，需要维护少量委托代码；跨 store 流程的调用点和测试 mock 需要从 store/service 改到显式用例或客户端。迁移期间基线清单会出现“旧代码暂时允许”，但不得扩大。
-- 守护：`tests/layering-contract.test.ts`（R1–R5）与 `tests/coupling-contract.test.ts`（R6–R11）配合 AST 依赖图助手 `tests/helpers/dependency-graph.ts` 执行约束；R11 的 store→store 预算及剩余边原因见 ADR 0015。
+- 守护：`tests/architecture/system/layering.test.ts`（R1–R5）与 `tests/architecture/system/coupling.test.ts`（R6–R11）配合 AST 依赖图助手 `tests/architecture/helpers/dependency-graph.ts` 执行约束；分模块边界（渲染层、UI、主进程）见 `tests/architecture/modules/`；R11 的 store→store 预算及剩余边原因见 ADR 0015。

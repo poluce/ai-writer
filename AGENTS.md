@@ -1,7 +1,7 @@
 # AGENTS.md — ai-writer (Vela) 架构与工程规范指南
 
 > 本文是 AI Agent 与维护者进入仓库的上下文入口。修改代码前先读本文件与对应 ADR；
-> 若文档与可执行契约冲突，以 `tests/layering-contract.test.ts`、`tests/coupling-contract.test.ts`、
+> 若文档与可执行契约冲突，以 `tests/architecture/system/`、`tests/architecture/modules/`、
 > `tests/test-placement-contract.test.ts` 和源码为准，并在同一次改动中修正文档，避免规则继续腐化。
 
 ---
@@ -28,10 +28,20 @@
 ### 4. 测试集中与镜像约定
 
 * 全部测试和测试辅助文件统一放在仓库根 `tests/`；`src/`、`electron/`、`scripts/`、`.release/` 下不得新增 `__tests__`、共置测试文件或测试夹具；旧根 `test/` 不再使用。
-* `tests/` 根只保留基础设施和跨模块契约：`setup-*.ts`（含 `setup-renderer-services.ts`）、`source-contract.ts`、`helpers/`、`layering-contract.test.ts`、`coupling-contract.test.ts`、`source-contract.test.ts`、`test-placement-contract.test.ts`、`setup-locale.test.ts`。
+* `tests/architecture/` 专门放架构测试（系统整体与模块边界），不再散落在 `tests/src/` 或根目录。其 `system/` 守护全局分层/耦合，`modules/` 守护各模块依赖方向，`helpers/` 只放依赖图等架构测试支持代码。
+* `tests/` 根只保留基础设施和跨模块契约：`setup-*.ts`（含 `setup-renderer-services.ts`）、`source-contract.ts`、`helpers/`、`source-contract.test.ts`、`test-placement-contract.test.ts`、`setup-locale.ts`。
 * **新增/迁移测试**按生产模块路径镜像放置：`tests/src/<生产模块目录>/<文件名>.test.ts(x)`、`tests/electron/...`、`tests/scripts/...`；脚本浏览器交互夹具放 `tests/scripts/browser-fixtures/`，发布脚本测试放 `tests/release/`。
 * 当前仍有集中搬迁和 P1 分层迁移留下的存量测试留在原领域目录（例如测试 `src/application/**` 的用例暂在 `tests/src/services/**`、`tests/src/stores/**`）。不要复制这种错位继续新增；修改这些测试时可就地更新 import，但新文件必须放镜像目录。`tests/test-placement-contract.test.ts` 只保证镜像目录存在与命名边界，不逐个强制存量测试重命名。
 * 命名与运行器边界：`*.test.ts` / `*.test.tsx` 由 Node 套件运行，`*.browser.tsx` 由真实浏览器套件运行，`*.node-test.mjs` 由显式 Node 测试入口运行。Node 与浏览器测试共用 `tests/setup-locale.ts`（locale 通过异步 `beforeEach` 重置，避免 setup 抢先加载被测试 mock 的模块）。
+
+### 5. 测试分类与变更原则（架构测试优先）
+
+* **测试分两大用途，不能混用**：
+  1. **架构测试**（`tests/architecture/**`）：只检查模块边界、依赖方向、进程隔离、数据所有权、运行时无环与耦合 ratchet。用 AST/依赖图检查，不检查业务行为、界面文案、函数命名、调用字符串或 JSX 写法。**架构测试通过代表当前架构不变量成立**。
+  2. **功能测试**（镜像在 `tests/src/**`、`tests/electron/**`、`tests/scripts/**`、`tests/release/**`）：按目的分为 **界面交互功能**（点击/输入/键盘/拖拽/状态变化）、**界面显示功能**（布局、响应式、主题/对比度、图标、双语文案、关键视觉回归）、**后台服务功能**（领域/应用服务、工作流、生成运行时、Pi 会话/工具、SQLite 仓库、取消与错误处理）、**跨层流程功能**（关键 UI→IPC→controller→service/repository→UI 链路）。这些测试应断言可观察的外部结果，避免依赖内部实现。
+* **开发方向**：功能开发默认在现有架构边界内增加/修改功能，只新增或更新对应功能测试，**不修改架构测试**。架构测试失败先判断是否越过了既定边界：越界应调整功能实现；确属产品需要改变架构时，先更新 ADR 与本文件，再显式修改架构规则/登记项，禁止为了单个功能偷偷放宽规则或向 ratchet 基线添加条目。
+* **功能测试跟随产品需求，不反过来决定产品**：需求未变且测试抓到真回归 → 修产品；需求已变 → 同一改动内更新验收条件与测试，并写清原因；流程/功能已删除 → 删除对应测试，只把仍有效的承诺迁到新链路。禁止用 `it.skip`、已知失败基线、永久 no-op 兼容 shim 或固定旧数值预算维持过时测试。不要新增依赖源码字符串的测试；存量源码字符串契约应随重构逐步迁为行为测试或架构依赖规则。
+* **不设覆盖率硬门槛**：覆盖率只作参考。测试重点由风险决定：数据丢失、权限绕过、不可恢复写入、项目/会话串数据、错误恢复和关键用户流程；不得以覆盖率为由限制产品重构或新增功能。
 
 ---
 
@@ -152,13 +162,13 @@ flowchart LR
 
 9. **P5 大型组件与热点拆分（ADR 0015）**
    * 大型编辑器/设置容器已拆为薄 coordinator + 同目录子文件夹（`novel-config/`、`chapter-card/`、`draft-editor/`、`narrative-thread-editor/`、`src/components/panels/editor-area/`、`src/components/settings/generation-model-form/`）：数据加载/保存/取消/生成等用例放在 `use-*` hooks，纯转换/校验/选择器放在可单测的模型文件，展示片段拆成小组件。不要重新把保存、IPC、form 状态和 JSX 大规模塞回主组件。
-   * 现有源码/UI 契约测试会直接检查主文件里的少量门面调用（如 `dbBlueprintDeleteWithSession`、`dbDraftUpdateContentWithSession`、`onRefreshResource`）；保留这些薄适配绑定，新增逻辑优先放子模块。拆分出的可见文案目录已加入 `scripts/check-i18n-coverage.mjs` 的 `rendererRoots`；再提取新目录时要同步加入，避免扫描覆盖后退。
+   * 极少数组件保留薄门面，是为了职责清晰和稳定导出位置，而不是为了迎合源码字符串测试。现有源码/UI 契约测试属于历史实现细节断言，不得再新增；拆分或重构触及相关断言时应改为行为断言或删除过时检查，不能为了保住字符串而扭曲产品实现。拆分出的可见文案目录已加入 `scripts/check-i18n-coverage.mjs` 的 `rendererRoots`；再提取新目录时要同步加入，避免扫描覆盖后退。
    * 主进程热点同样保留薄入口：`electron/pi/agent-conversation-store.ts` 的门面/生命周期与 `electron/pi/agent-conversation/*` 的折叠/索引/迁移/存储/水合模块分离；`electron/pi/tools/manage-characters.tool.ts` 只做 schema/注册/分发，动作计划、输入解析、格式化与各 action handler 位于 `electron/pi/tools/manage-characters/*`。保持既有导出路径与行为。
 
 10. **只减不增的耦合 ratchet（R6–R11）**
-   * `tests/coupling-contract.test.ts` 守护 service→store、store→application/components、components/store→ipc-client、原始 IPC/velaAPI 白名单、database.ts 导入者、components/ui→stores；R6–R10 的迁移基线已全部清零。
-   * R11 守护 store→store 运行时值边：P5 通过纯账本/快照逻辑下沉 `src/shared/**`、`editor-store` 账本门面对齐、`active-locale` 只读投影，将 23 条降至 9 条；剩余 9 条登记在 `tests/helpers/coupling-baseline.ts` 的 `LEGACY_STORE_STORE_EDGES` 并逐条注明原因。该集合只减不增；若你消除了其中一条边，必须同步收缩集合（契约有 stale 检查），不得为通过测试添加条目。
-   * 新增代码必须直接遵守最终规则；不得向 `coupling-baseline.ts` 的任何集合添加条目或扩大集合。若你确需临时基线，先确认目标规则需要调整并有 ADR 与评审，而不是偷偷减弱测试。
+   * `tests/architecture/system/coupling.test.ts` 守护 service→store、store→application/components、components/store→ipc-client、原始 IPC/velaAPI 白名单、database.ts 导入者、components/ui→stores；R6–R10 的迁移基线已全部清零。模块级依赖边界由 `tests/architecture/modules/**` 守护。
+   * R11 守护 store→store 运行时值边：P5 通过纯账本/快照逻辑下沉 `src/shared/**`、`editor-store` 账本门面对齐、`active-locale` 只读投影，将 23 条降至 9 条；剩余 9 条登记在 `tests/architecture/helpers/coupling-baseline.ts` 的 `LEGACY_STORE_STORE_EDGES` 并逐条注明原因。该集合只减不增；若你消除了其中一条边，必须同步收缩集合（契约有 stale 检查），不得为通过测试添加条目。
+   * 新增代码必须直接遵守最终规则；不得向 `coupling-baseline.ts` 的任何集合添加条目或扩大集合。确需临时基线时，先确认目标规则需要调整并有 ADR 与评审，而不是偷偷减弱测试。
 
 ### UI 反馈 Seam（dialog-port）
 
@@ -235,6 +245,7 @@ flowchart LR
 
 ```powershell
 pnpm run typecheck                         # tsc --noEmit，必须 exit 0
+pnpm test -- tests/architecture             # 架构基线（全局 + 分模块），功能改动前先确认仍全绿
 pnpm test -- tests/<path>/<file>.test.ts   # Node/Vitest 定向套件
 pnpm test                                  # 全量 Node 套件
 pnpm test:browser -- tests/src/<...>.browser.tsx
@@ -259,13 +270,14 @@ pnpm dev                                   # 开发服务器；vite-plugin-elect
 ## 六、编码清单（提交前逐项自检）
 
 1. [ ] 无 Emoji；新文案符合精炼与现有双语 `text(zh, en)` 风格；不为非自动保存表单虚构自动保存，也不为自动保存项增加多余保存按钮。
-2. [ ] `pnpm run typecheck` exit 0；相关定向 Node/browser 测试通过；新增测试位于 `tests/` 的镜像目录，未新增 `__tests__`/共置测试。
+2. [ ] `pnpm run typecheck` exit 0；相关定向 Node/browser 测试通过；新增功能测试位于 `tests/` 的镜像目录，未新增 `__tests__`/共置测试；架构测试只放 `tests/architecture/`。
 3. [ ] 未把通道层字段塞进模型层，未把业务预设塞进模型基础设施；模型/环节路由优先复用现有 store 解析与 Provider preset。
 4. [ ] 分层未反向：application 不依赖 components；services 不依赖 stores/application；stores 不依赖 application/components；shared 不依赖业务层；主进程闭包不进入渲染层。
 5. [ ] 渲染层 IPC 只用 `src/services/clients/**` 领域客户端：不新增原始 `ipc.invoke*`/`ipc.on`/`velaAPI`；异步工作流传冻结 `ProjectSessionContext`，不读当前项目绕过冻结会话。
 6. [ ] 主进程数据访问走 repository 或 `database-lifecycle.ts`/`ProjectAccess`；不 import `database.ts`，不直接 `getProjectDb()`/`getCurrentProjectPath()`；新 `db:*` handler 接入 `electron/controllers/db/**` 共享注册与 guard。
 7. [ ] 组件不直接 import `locale-store` 或 `globalEventBus`；`components/ui/**` 保持纯展示（只通过 props/hooks 适配层），事件刷新走 `src/application/ui/events.ts`；界面语言用 `useI18n`/`getI18nState`。
 8. [ ] store/service 需要应用能力时只读取 `RendererServices` 容器（`getRendererServices()`），不新增单端口 `register*` 全局变量；新端口要加入 `RendererServices` 接口、启动校验、`createRendererServices()` 与组合根自检测试，生产入口在挂载 React 前安装，缺失即抛错。
-9. [ ] `pnpm test -- tests/layering-contract.test.ts tests/coupling-contract.test.ts tests/test-placement-contract.test.ts` 全绿；R6–R10 基线保持为空，R11 的 `LEGACY_STORE_STORE_EDGES` 只允许同步收缩（消除边后更新），绝不新增/扩大条目。
+9. [ ] `pnpm test -- tests/architecture tests/test-placement-contract.test.ts` 全绿；R6–R10 基线保持为空，R11 的 `LEGACY_STORE_STORE_EDGES` 只允许同步收缩（消除边后更新），绝不新增/扩大条目。
 10. [ ] 优先复用 Pi Durable/pi-ai/现有领域 Seam；不编写自研多轮循环、不裸写数据库事实、不用正则猜历史数据；改动涉及架构规则时同步更新 ADR/本文件及相应契约测试。
 11. [ ] 改动大型编辑器/设置组件或主进程热点时，按 ADR 0015 的薄 coordinator + 子模块模式维护职责边界；提取出新的可见文案目录时同步更新 `scripts/check-i18n-coverage.mjs` 的 `rendererRoots`，不要依赖旧主文件扫描覆盖。
+12. [ ] 产品功能变更只改对应功能测试并断言可观察行为；不因功能需要改架构测试。确需改变架构时先更新 ADR/AGENTS 并显式修订边界规则，不能用跳过测试、旧数值预算或源码字符串断言维持过时设计。

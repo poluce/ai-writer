@@ -122,6 +122,15 @@ describe('centralized test placement contract', () => {
     expect(existsSync(path.join(repositoryRoot, '.release/scripts/release-artifact-retention.mjs'))).toBe(true)
   })
 
+  it('keeps architecture tests in the dedicated architecture suite', () => {
+    for (const directory of ['system', 'modules', 'helpers']) {
+      expect(existsSync(path.join(repositoryRoot, 'tests/architecture', directory))).toBe(true)
+    }
+    const architectureTests = testFiles.filter(file => file.startsWith('tests/architecture/'))
+    expect(architectureTests.length).toBeGreaterThan(0)
+    expect(architectureTests.every(file => file.endsWith('.test.ts'))).toBe(true)
+  })
+
   it('uses the centralized naming boundaries for node, browser, and node:test suites', () => {
     const browserTests = testFiles.filter(file => file.endsWith('.browser.tsx'))
     const nodeTests = testFiles.filter(file => file.endsWith('.node-test.mjs'))

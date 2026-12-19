@@ -13,7 +13,7 @@ import ts from 'typescript'
 
 export const dependencyRepositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../..',
+  '../../..',
 )
 
 export const SOURCE_ROOTS = ['src', 'electron'] as const

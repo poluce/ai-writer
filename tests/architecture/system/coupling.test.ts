@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { dependencyRepositoryRoot, layerOf, loadSources, type ImportEdge, type SourceFile } from './helpers/dependency-graph'
+import { dependencyRepositoryRoot, layerOf, loadSources, type ImportEdge, type SourceFile } from '../helpers/dependency-graph'
 import {
   LEGACY_DATABASE_IMPORTERS,
   LEGACY_IPC_CLIENT_IMPORTERS,
@@ -10,7 +10,7 @@ import {
   LEGACY_SERVICE_STORE_EDGES,
   LEGACY_STORE_STORE_EDGES,
   LEGACY_UI_STORE_EDGES,
-} from './helpers/coupling-baseline'
+} from '../helpers/coupling-baseline'
 
 /**
  * 耦合预算契约（ratchet）— 在 R1–R5“方向与无环”之外，收紧容易蔓延的跨层访问。
@@ -51,7 +51,7 @@ function unexpectedEdges(
   return violations.sort()
 }
 
-describe('coupling contract', () => {
+describe('architecture / system / coupling', () => {
   const sources = loadSources()
 
   it('R6: services 不得依赖 stores / application / components', () => {
