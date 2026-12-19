@@ -38,7 +38,7 @@
 - Toast 自动消失、退场计时与操作按钮（`ActionToast` 的调用契约已有存量测试覆盖，本模块未重复）；
 - 拖拽类交互（目录宽度、关系图/世界地图等，已有存量浏览器用例，新增用例应避免重复）；
 - 复杂编辑器（CodeMirror 选区、撤销/重做、草稿单元等，归存量编辑器回归）；
-- 多对话框叠加、退出动画期间的重复点击竞态（尚未确定产品预期，未写成断言）；
+- 多对话框叠加、退出动画期间的重复点击竞态尚未写成断言；已复现 `confirm()`/`alertError()` 在退场动画期间重复触发 cleanup 会抛出 `NotFoundError` 的缺陷，待产品修复后补回归断言并更新本说明；
 - 触屏/移动端手势：产品为 Windows 桌面端。
 
 ## 如何运行
@@ -56,7 +56,7 @@ pnpm exec vitest run --config vitest.browser.config.ts tests/functional/interact
 pnpm exec vitest run tests/functional/interaction
 ```
 
-仓库根若已提供聚合脚本，也可直接运行本模块入口（脚本由主代理/根 `package.json` 维护）：
+也可直接运行根脚本的本模块入口（由仓库共享配置维护）：
 
 ```powershell
 pnpm run test:functional:interaction
@@ -89,5 +89,5 @@ pnpm run test:functional:interaction
 - **禁止源码字符串断言**：不读取 `src/**` 源码文本做 `toContain` / 正则匹配，不断言 JSX 写法、私有函数名、内部样式类名或源码注释；只断言用户可感知的 DOM/可访问状态/文案/焦点与真实外部边界（如 `window.velaAPI` 调用）的可观察效果。
 - **禁止 `it.skip` / `describe.skip` / `it.todo`（`todo`）与已知失败基线**、条件跳过或永久 no-op 兼容 shim；所有用例必须稳定通过。
 - **禁止为了让测试通过修改生产源码**。发现真实 bug 时在交付/评审中记录复现步骤与影响范围，由产品修复单独处理。
-- **禁止修改共享文件**：根 `package.json`、`AGENTS.md`、`tests/release/test-placement-contract.test.ts`、`tests/functional/README.md`、总 runner 由主代理维护；现有 `tests/src/**`、`tests/electron/**` 回归测试不搬迁、不修改、不删除。
+- **共享配置改动跟随测试基础设施流程**：根 `package.json`、`AGENTS.md`、`tests/release/test-placement-contract.test.ts`、`tests/functional/README.md`、总 runner 不由单个功能测试改动私自变更；现有 `tests/src/**`、`tests/electron/**` 回归测试不搬迁、不修改、不删除。
 - 不新增对偶然内部实现的断言；如确需验证视觉结果，用角色、可访问属性、computed style 等可观察结果，纯像素级视觉回归归显示模块。

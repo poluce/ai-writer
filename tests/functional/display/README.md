@@ -52,7 +52,7 @@ pnpm --config.verify-deps-before-run=false exec vitest run --config vitest.brows
 node node_modules/vitest/vitest.mjs run --config vitest.browser.config.ts tests/functional/display
 ```
 
-集成到主分支后，也可使用根脚本 `pnpm run test:functional:display`（由主代理/共享配置维护）。
+也可直接使用根脚本 `pnpm run test:functional:display`（由仓库共享配置维护）。
 今后若新增纯显示模型 `.test.ts`，使用 `pnpm exec vitest run tests/functional/display` 运行 Node 部分；
 浏览器用例仍需上面的 browser config。
 

@@ -52,7 +52,7 @@ pnpm exec vitest run tests/functional/services
 
 - `prepare-native-for-node.mjs` 在需要时准备 Node 可用的 `better-sqlite3` sidecar，不会覆盖桌面端 Electron 使用的原生模块。
 - Vitest 配置中的全局 setup 会加载 `tests/setup-vela-home.ts`、`tests/setup-locale.ts`、`tests/setup-better-sqlite3.ts` 与 `tests/setup-renderer-services.ts`。本模块复用这些隔离能力：需要新建 Vela home 的用例在 `AI_NOVEL_VELA_HOME` 下创建临时目录并恢复原值；需要 SQLite 的用例用 `mkdtemp` 创建临时项目根，在 `afterEach` 中关闭数据库并删除临时目录。
-- 本模块只运行自己的目录；全量 Node/浏览器套件与总 runner 由共享配置和主代理负责，不要用本模块目录替代全量回归结论。
+- 本模块只运行自己的目录；全量 Node/浏览器套件与总 runner 由共享配置统一维护，不要用本模块目录替代全量回归结论。
 - 在通过 junction 共享 `node_modules` 的 git worktree 中，如果 `pnpm exec` 因 `ERR_PNPM_UNSAFE_MODULES_DIR` 触发依赖校验失败，可改用等价命令：
 
 ```powershell
@@ -73,7 +73,7 @@ node node_modules/vitest/vitest.mjs run tests/functional/services
 4. 断言应为可观察结果：持久化到 SQLite 的行与字段、返回值和错误、文件是否存在及其内容、幂等/回滚/取消后的状态。不要断言源码字符串、实现细节、私有方法调用次数或导出常量文本。
 5. **数据安全、权限边界、不可逆操作必须硬断言**：例如不覆盖已有文件、不跨作用域删除、事务失败后原始数据和文件必须完整保留、未授权/非法名称必须被拒绝且目标目录无变化。不能只断言「抛出了错误」而漏掉副作用检查。
 6. 禁止使用 `it.skip`、`test.skip`、`.todo`、`known-failure` 基线或将失败归因于环境的兜底逻辑。真实缺陷应作为回归失败暴露并修复产品，或单独记录；不要为通过测试修改生产源码或放宽断言。
-7. 新增/修改本目录用例不修改共享的 `package.json`、`AGENTS.md`、`tests/release/test-placement-contract.test.ts`、总 runner 或 `tests/functional/README.md`；这些由主代理统一维护。
+7. 新增/修改本目录用例不顺手修改共享的 `package.json`、`AGENTS.md`、`tests/release/test-placement-contract.test.ts`、总 runner 或 `tests/functional/README.md`；共享测试基础设施的调整走单独的测试治理变更。
 
 ## 当前未覆盖项与限制
 
