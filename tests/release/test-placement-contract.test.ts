@@ -100,7 +100,7 @@ describe('centralized test placement contract', () => {
     expect(existsSync(path.join(repositoryRoot, 'test'))).toBe(false)
   })
 
-  it('keeps the update-section browser interaction fixtures under tests/release/', () => {
+  it('把更新区域浏览器交互测试的页面和辅助文件放在 tests/release/ 下', () => {
     expect(existsSync(path.join(repositoryRoot, 'tests/release/browser-fixtures/update-section-harness.html'))).toBe(true)
     expect(existsSync(path.join(repositoryRoot, 'tests/release/browser-fixtures/update-section-harness.tsx'))).toBe(true)
     expect(existsSync(path.join(repositoryRoot, 'scripts/browser-fixtures'))).toBe(false)

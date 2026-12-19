@@ -27,18 +27,18 @@ function violationsFrom(
     .sort()
 }
 
-describe('architecture / modules / ui', () => {
-  it('keeps components free of direct locale-store imports', () => {
+describe('架构测试：界面组件边界', () => {
+  it('界面组件不得直接导入语言状态仓库', () => {
     const violations = violationsFrom(components, (_file, edge) => edge.target === LOCALE_STORE)
     expect(violations, `组件绕过 i18n 适配器直连 locale-store：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('keeps components free of direct event-bus imports', () => {
+  it('界面组件不得直接导入全局事件总线', () => {
     const violations = violationsFrom(components, (_file, edge) => edge.target === EVENT_BUS)
     expect(violations, `组件绕过应用层事件适配器直连事件总线：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('keeps the component i18n adapter away from stores, services and main-process code', () => {
+  it('界面组件的国际化适配层不得依赖状态仓库、服务层或主进程代码', () => {
     const adapters = sources.filter(file => file.rel.startsWith('src/components/i18n/'))
     const violations = violationsFrom(
       adapters,
@@ -50,7 +50,7 @@ describe('architecture / modules / ui', () => {
     expect(violations, `i18n 适配器出现业务/主进程依赖：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('keeps src/components/ui presentational: no state, orchestration, transport or event bus', () => {
+  it('基础展示组件不得包含状态、业务编排、通信传输或事件总线依赖', () => {
     const uiComponents = components.filter(file => file.rel.startsWith('src/components/ui/'))
     const violations = violationsFrom(uiComponents, (_file, edge) => {
       const forbiddenAnyKind = edge.target.startsWith('src/stores/')

@@ -71,7 +71,7 @@ afterEach(() => {
 })
 
 describe('Windows update release artifact verification', () => {
-  it('accepts a formal GitHub NSIS update package whose metadata resolves to the installer', () => {
+  it('接受 GitHub 正式 Windows 安装包的更新元数据，并确认元数据指向安装器文件', () => {
     const root = fixture()
     const { installerName } = createFormalWindowsRelease(root)
 
@@ -109,7 +109,7 @@ describe('Windows update release artifact verification', () => {
     expect(() => verifyWindowsUpdateArtifacts(root, undefined, '0.2.5')).toThrow('does not match expected release version')
   })
 
-  it('rejects a portable ZIP alongside the formal NSIS update assets', () => {
+  it('拒绝正式 Windows 安装包更新资产中混入便携 ZIP', () => {
     const root = fixture()
     createFormalWindowsRelease(root)
     write(root, 'AI-Novel-Writer-0.2.6-windows-x64.zip', 'legacy portable package')
@@ -117,7 +117,7 @@ describe('Windows update release artifact verification', () => {
     expect(() => verifyWindowsUpdateArtifacts(root)).toThrow('must not contain portable ZIP archives')
   })
 
-  it('resolves electron-builder to a Windows-only NSIS final-release update configuration', async () => {
+  it('确认打包工具生成的正式发布配置只面向 Windows 安装包更新', async () => {
     const config = await loadElectronBuilderConfig(path.resolve('.'))
     const windowsTargets = Array.isArray(config.win?.target) ? config.win.target : [config.win?.target]
     const windowsPublish = Array.isArray(config.win?.publish) ? config.win.publish[0] : config.win?.publish

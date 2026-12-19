@@ -154,7 +154,7 @@ afterEach(() => {
 })
 
 describe('Windows heavy integration timeout contract', () => {
-  it('bounds every real PowerShell child and the real Vite server hook without changing ordinary test timeouts', () => {
+  it('为真实 PowerShell 子进程和 Vite 开发服务器启动等待设置上限，同时不放大普通测试超时', () => {
     const smokeInstallerTests = readFileSync(
       resolve(process.cwd(), 'tests/release/smoke-win-installer.test.ts'),
       'utf8',
@@ -190,7 +190,7 @@ describe('Windows heavy integration timeout contract', () => {
   })
 })
 
-describe('Windows official in-app update E2E contract', () => {
+describe('Windows 正式应用内更新端到端验证的约定', () => {
   it('allocates monitor control sequences from the shared durable JSONL stream', () => {
     const root = temporaryRoot()
     const controlPath = join(root, 'control.jsonl')
@@ -559,7 +559,7 @@ $velaHome = 'C:\\polluted-by-dot-source'
     expect(WINDOWS_RELEASE_MONITOR_READY_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000)
   })
 
-  it('runs the E2E orchestration under the workflow PowerShell runtime', () => {
+  it('端到端验证流程在发布工作流使用的 PowerShell 运行时下执行', () => {
     expect(WINDOWS_UPDATE_RUNNER_COMMAND).toBe('pwsh.exe')
   })
 

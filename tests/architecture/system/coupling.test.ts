@@ -51,10 +51,10 @@ function unexpectedEdges(
   return violations.sort()
 }
 
-describe('architecture / system / coupling', () => {
+describe('架构测试：模块之间的耦合约束与只减不增的允许清单', () => {
   const sources = loadSources()
 
-  it('R6: services 不得依赖 stores / application / components', () => {
+  it('服务层代码不得依赖状态仓库、应用编排层或界面组件（规则 R6）', () => {
     const violations = unexpectedEdges(
       sources,
       (file, edge) => layerOf(file.rel) === 'services'
@@ -66,7 +66,7 @@ describe('architecture / system / coupling', () => {
     expect(violations, `services 出现新的反向依赖：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('R7: stores 不得依赖 application / components', () => {
+  it('状态仓库不得依赖应用编排层或界面组件（规则 R7）', () => {
     const violations = unexpectedEdges(
       sources,
       (file, edge) => layerOf(file.rel) === 'stores'
@@ -76,7 +76,7 @@ describe('architecture / system / coupling', () => {
     expect(violations, `stores 出现上层反向依赖：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('R8a: components/stores 不得直接导入通用 ipc-client（迁移基线只减不增）', () => {
+  it('界面组件和状态仓库不得直接使用通用前后台通信客户端（规则 R8a）', () => {
     const violations: string[] = []
     for (const file of sources) {
       if (file.rel.startsWith('src/components/') || file.rel.startsWith('src/stores/')) {
@@ -89,7 +89,7 @@ describe('architecture / system / coupling', () => {
     expect(violations, `出现新的 ipc-client 直连：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('R8b: 原始 IPC / velaAPI 调用只能位于领域客户端与传输层', () => {
+  it('只有专用数据访问客户端和传输层可以直接调用前后台通信通道或页面预加载接口（规则 R8b）', () => {
     const violations: string[] = []
     for (const file of sources) {
       if (!file.rel.startsWith('src/')) continue
@@ -103,7 +103,7 @@ describe('architecture / system / coupling', () => {
     expect(violations, `出现新的原始 IPC 访问：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('R9: electron/database.ts 只能由 repository 与 database-lifecycle 适配层导入', () => {
+  it('项目数据库连接模块只能由数据仓库和数据库生命周期适配层导入（规则 R9）', () => {
     const violations: string[] = []
     for (const file of sources) {
       if (layerOf(file.rel) !== 'electron') continue
@@ -119,7 +119,7 @@ describe('architecture / system / coupling', () => {
     expect(violations, `database.ts 出现新的非仓库导入者：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('R10: components/ui 纯展示组件不得读取 stores（迁移基线只减不增）', () => {
+  it('纯展示基础组件不得直接读取状态仓库（规则 R10）', () => {
     const violations = unexpectedEdges(
       sources,
       (file, edge) => file.rel.startsWith('src/components/ui/') && edge.target.startsWith('src/stores/'),
@@ -128,7 +128,7 @@ describe('architecture / system / coupling', () => {
     expect(violations, `UI 基础组件出现新的 store 依赖：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('R11: store→store 运行时值边不得超过 P5 基线（只减不增）', () => {
+  it('状态仓库之间直接互相读取的依赖不得超过已登记的允许清单，并且只能减少（规则 R11）', () => {
     const actual = sources
       .filter(file => layerOf(file.rel) === 'stores')
       .flatMap(file => file.imports

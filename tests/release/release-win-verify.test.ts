@@ -381,7 +381,7 @@ describe('Windows release verification orchestration', () => {
     expect(script.match(/'--pool=threads'/g) ?? []).toHaveLength(1)
   })
 
-  it('writes sanitized native ABI, quiet-window, and zero-error-dialog acceptance receipts before deleting monitor evidence', () => {
+  it('删除监控证据前，先写出已脱敏的验收记录，覆盖原生模块兼容性、安静窗口和零错误对话框', () => {
     const script = readFileSync(releaseScript, 'utf8')
     const receiptWrite = script.indexOf('writeFinalAcceptanceReceipts')
     const monitorRemoval = script.indexOf('rmSync(monitorRoot, { recursive: true, force: true })')
@@ -472,7 +472,7 @@ describe('Windows release verification orchestration', () => {
     }
   }, 7_000)
 
-  it('marks a control-only no-marker root unresolved and preserves its fixture', async () => {
+  it('只有控制文件、没有监控标记的根目录会保持未解决，并保留现场测试数据', async () => {
     const fixtureRoot = mkdtempSync(join(tmpdir(), 'ai-novel-release-monitor-unresolved-'))
     const releaseRoot = join(fixtureRoot, 'temp', 'ai-novel-release-gate-control-only')
     const controlPath = join(releaseRoot, 'control.jsonl')
@@ -776,7 +776,7 @@ describe('Windows release verification orchestration', () => {
     expect(script).toContain('rmSync(monitorRoot, { recursive: true, force: true })')
   })
 
-  it('sends exact launch identities and settles ordinary children before ABI restoration', () => {
+  it('恢复原生模块兼容状态前，发送精确的启动身份并等待普通子进程退出', () => {
     const script = readFileSync(releaseScript, 'utf8')
     const ordinaryLoop = script.indexOf('for (const step of releaseVerificationSteps)')
     const ordinaryCatch = script.indexOf('await waitForChildToSettle(child)', ordinaryLoop)

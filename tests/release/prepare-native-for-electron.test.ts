@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs'
 import { ensureElectronNativeBinding } from '../../scripts/prepare-native-for-electron.mjs'
 
 describe('prepare native dependencies for Electron development', () => {
-  it('runs the Electron ABI check before the development server', () => {
+  it('启动开发服务器前先检查原生模块是否与当前 Electron 版本兼容', () => {
     const packageJson = JSON.parse(readFileSync('package.json', 'utf8'))
 
     expect(packageJson.scripts.predev).toBe('node scripts/prepare-native-for-electron.mjs')
   })
 
-  it('uses the verified Electron ABI preparation for release rebuilds', () => {
+  it('正式发布重新构建时使用已经验证过的 Electron 原生模块准备流程', () => {
     const packageJson = JSON.parse(readFileSync('package.json', 'utf8'))
 
     expect(packageJson.scripts['rebuild:electron']).toBe('node scripts/prepare-native-for-electron.mjs')
@@ -27,7 +27,7 @@ describe('prepare native dependencies for Electron development', () => {
     expect(rebuild).not.toHaveBeenCalled()
   })
 
-  it('rebuilds only after an Electron ABI mismatch and verifies the repaired binding', async () => {
+  it('只有原生模块与当前 Electron 版本不匹配时才重新构建，并验证修复后的模块可以加载', async () => {
     const probe = vi.fn()
       .mockReturnValueOnce({
         ok: false,

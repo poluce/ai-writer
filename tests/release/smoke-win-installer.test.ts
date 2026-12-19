@@ -77,7 +77,7 @@ describe('packaged vector qualification wiring', () => {
 })
 
 describe('Windows PowerShell smoke script encoding', () => {
-  it('uses a UTF-8 BOM for scripts directly executed by Windows PowerShell', () => {
+  it('由 Windows PowerShell 直接执行的脚本使用带字节顺序标记的 UTF-8 编码', () => {
     const utf8Bom = Buffer.from([0xef, 0xbb, 0xbf])
 
     for (const script of [probeScript, installerScript, releaseMonitorScript]) {
@@ -764,7 +764,7 @@ try {
     })
   }, 25_000)
 
-  windowsPowerShellIt('decodes Electron UTF-8 JSON evidence exactly in Windows PowerShell 5.1 with and without a BOM', () => {
+  windowsPowerShellIt('Windows PowerShell 5.1 读取带或不带字节顺序标记的 UTF-8 JSON 证据时内容不变', () => {
     const output = runInstallerLibrary(`
 $probeRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('ai-novel-utf8-evidence-' + [guid]::NewGuid().ToString('N'))
 try {
@@ -1325,7 +1325,7 @@ $otherProcessRejected = -not (Test-AiNovelGateNativeUpdaterOldApplicationExit -S
     })
   })
 
-  windowsPowerShellIt('classifies only the exact native updater old-uninstaller NSIS probe chain', () => {
+  windowsPowerShellIt('只把原生更新器在旧版 Windows 安装包卸载器上触发的完整探测进程链识别为预期，其他进程不豁免', () => {
     const output = runReleaseMonitorLibrary(`
 $e2eEvidenceRoot = 'D:\\a\\_temp\\ai-novel-windows-in-app-update-e2e'
 $env:AI_NOVEL_UPDATE_E2E_EVIDENCE_ROOT = $e2eEvidenceRoot
@@ -1745,7 +1745,7 @@ $control = Get-AiNovelGateControl
     }
   })
 
-  windowsPowerShellIt('exempts only the known NSIS PowerShell probes during installer smoke steps', () => {
+  windowsPowerShellIt('Windows 安装包冒烟测试期间，只允许卸载器已知的 PowerShell 探测进程，其他新进程仍判失败', () => {
     const output = runReleaseMonitorLibrary(`
 $system32 = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'
 $sysWow64 = Join-Path $env:SystemRoot 'SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe'
@@ -1871,7 +1871,7 @@ $abnormal = [pscustomobject]@{ ProcessId = 701; ExitCode = 1; ExitCodeCaptured =
     expect(result.MissingParentMetadata).toBe(false)
   })
 
-  windowsPowerShellIt('accepts only the NSIS System32 to SysWOW64 command-image redirect aliases', () => {
+  windowsPowerShellIt('只接受卸载器在 System32 与 SysWOW64 之间调用系统命令时出现的路径重定向，其他路径不豁免', () => {
     const output = runReleaseMonitorLibrary(`
 $system32PowerShell = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'
 $sysWow64PowerShell = Join-Path $env:SystemRoot 'SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe'
@@ -1958,7 +1958,7 @@ $relativeArgvZeroCommand = 'System32\\WindowsPowerShell\\v1.0\\powershell.exe -C
     })
   })
 
-  windowsPowerShellIt('exempts only the exact NSIS cmd and find no-process fallback chain', () => {
+  windowsPowerShellIt('Windows 安装包检查期间，只允许 cmd 调用 find 查明目标进程不存在这一完整回退链', () => {
     const output = runReleaseMonitorLibrary(`
 $cmdPath = Join-Path $env:SystemRoot 'System32\\cmd.exe'
 $findPath = Join-Path $env:SystemRoot 'System32\\find.exe'
@@ -2073,7 +2073,7 @@ $verifiedFindParentKeys = [System.Collections.Generic.HashSet[string]]::new([Sys
     })
   })
 
-  windowsPowerShellIt('defers a NSIS cmd exit until the matching find no-match event is verified', () => {
+  windowsPowerShellIt('只有确认同一个查找进程已返回未找到，才处理 Windows 安装包卸载器的 cmd 退出事件', () => {
     const output = runReleaseMonitorLibrary(`
 $cmdPath = Join-Path $env:SystemRoot 'System32\\cmd.exe'
 $findPath = Join-Path $env:SystemRoot 'System32\\find.exe'
@@ -2162,7 +2162,7 @@ $reusedPidResolved = Register-AiNovelGateVerifiedNsisFindParent -VerifiedFindPar
     })
   })
 
-  windowsPowerShellIt('keeps a promoted NSIS cmd failure reversible across the next Drain only for its matching find identity', () => {
+  windowsPowerShellIt('只有与同一查找进程身份匹配时，Windows 安装包卸载器的 cmd 失败结果才保留可撤销状态、不提前定案', () => {
     const output = runReleaseMonitorLibrary(`
 $cmdPath = Join-Path $env:SystemRoot 'System32\\cmd.exe'
 $findPath = Join-Path $env:SystemRoot 'System32\\find.exe'
@@ -2261,7 +2261,7 @@ $noFindFailsClosedAfterGrace = Test-AiNovelGateDeferredNsisCmdExitFailureReady -
     })
   })
 
-  windowsPowerShellIt('accepts only the complete NSIS uninstaller helper chain for expected process-check exits', () => {
+  windowsPowerShellIt('只有完整匹配 Windows 安装包卸载器辅助进程链的预期检查退出时，才把这些退出识别为预期，不误放行', () => {
     const output = runReleaseMonitorLibrary(`
 $powerShellPath = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'
 $cmdPath = Join-Path $env:SystemRoot 'System32\\cmd.exe'

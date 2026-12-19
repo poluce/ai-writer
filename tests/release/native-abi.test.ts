@@ -7,8 +7,8 @@ import {
   nodeSidecarKey,
 } from '../../scripts/native-abi.mjs'
 
-describe('better-sqlite3 dual ABI sidecar', () => {
-  it('names the Node sidecar by ABI, platform and arch', () => {
+describe('better-sqlite3 在 Node 与 Electron 两种运行环境下的原生模块二进制兼容', () => {
+  it('为 Node 使用的原生模块文件按二进制接口版本、平台和处理器架构命名', () => {
     expect(nodeSidecarKey({
       modules: '137',
       platform: 'win32',

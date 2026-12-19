@@ -12,7 +12,7 @@ const RUNNER = path.join(ROOT, "scripts", "run-continuity-calibration.mjs")
 
 // 旧的一次性 b96e102 基线校准 runner 仍会把生产源码钉在旧提交上；那种基线冻结
 // 不能当作可重复的 CI 合同，因此这里只保留与源码基线无关的输入校验行为。
-test("拒绝 fixtures 中的 gold 字段且不创建 output", () => {
+test("拒绝测试输入数据中的标准答案（gold）字段，且不创建输出目录", () => {
   const scratch = path.join(CACHE_ROOT, "continuity-runner-test-" + randomUUID())
   const fixturesPath = path.join(scratch, "inputs.json")
   const modelsPath = path.join(scratch, "models.json")

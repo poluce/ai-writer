@@ -13,7 +13,7 @@ const VISUAL_EVIDENCE_PREFLIGHT_CHILD_TIMEOUT_MS = 10_000
 // Four bounded child-process preflights can contend with the full parallel suite.
 const VISUAL_EVIDENCE_PREFLIGHT_TEST_TIMEOUT_MS = 45_000
 
-describe('renderer surface E2E runner contract', () => {
+describe('界面渲染结果检查运行器的行为约定', () => {
   it('rejects an Electron process that exited early without a clean zero-code exit', async () => {
     for (const child of [
       Object.assign(new EventEmitter(), { exitCode: 7, signalCode: null }),
@@ -57,7 +57,7 @@ describe('renderer surface E2E runner contract', () => {
       .rejects.toThrow(/cleanly|exit/i)
   })
 
-  it('leaves no renderer fixture when visual-evidence directory preflight rejects', () => {
+  it('视觉证据目录预检失败时，不留下界面测试用文件', () => {
     const repositoryRoot = resolve(process.cwd())
     const cacheRoot = resolve(repositoryRoot, '.runtime', '.cache')
     const fixtureRunsRoot = join(cacheRoot, 'renderer-surface-runs')
@@ -183,7 +183,7 @@ describe('renderer surface E2E runner contract', () => {
     }
   })
 
-  it('fails closed when Electron exit or Node ABI restoration fails after screenshots', async () => {
+  it('截图完成后如果 Electron 没有正常退出或 Node 原生模块恢复失败，就判定检查失败并保留证据', async () => {
     const outputDirectory = resolve(process.cwd(), '.runtime', '.cache', 'renderer-evidence-postprocess-failure-test')
     rmSync(outputDirectory, { recursive: true, force: true })
 

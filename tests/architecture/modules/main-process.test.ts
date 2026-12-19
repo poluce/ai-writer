@@ -43,8 +43,8 @@ function violationsFrom(
     .sort()
 }
 
-describe('architecture / modules / main-process', () => {
-  it('limits main-process imports of renderer code to shared contracts and explicit pure helpers', () => {
+describe('架构测试：主进程模块边界', () => {
+  it('主进程引用界面层代码仅限于共享纯定义和明确登记的纯辅助模块', () => {
     const violations = violationsFrom(
       electron,
       (_file, edge) => {
@@ -62,7 +62,7 @@ describe('architecture / modules / main-process', () => {
     ).toEqual([])
   })
 
-  it('keeps repositories inside the data layer (repositories, database, shared contracts)', () => {
+  it('数据仓库只依赖数据层内部、数据库连接和共享定义', () => {
     const repositories = electron.filter(file => file.rel.startsWith('electron/repositories/'))
     const allowedTargets = ['electron/repositories/', 'src/shared/']
     const violations = violationsFrom(
@@ -73,7 +73,7 @@ describe('architecture / modules / main-process', () => {
     expect(violations, `repository 依赖了数据层以外的模块：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('keeps Pi tools and runtime below controllers and away from preload/main entrypoints', () => {
+  it('Pi 工具与运行时不得反向依赖控制器、主进程入口或页面预加载脚本', () => {
     const pi = electron.filter(file => file.rel.startsWith('electron/pi/'))
     const violations = violationsFrom(
       pi,
@@ -84,7 +84,7 @@ describe('architecture / modules / main-process', () => {
     expect(violations, `electron/pi 反向依赖了控制器或入口：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('keeps controllers away from main/preload entrypoints', () => {
+  it('控制器不得依赖主进程入口或页面预加载脚本', () => {
     const controllers = electron.filter(file => file.rel.startsWith('electron/controllers/'))
     const violations = violationsFrom(
       controllers,
@@ -93,7 +93,7 @@ describe('architecture / modules / main-process', () => {
     expect(violations, `controllers 依赖了主入口或 preload：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('keeps services free of controller-layer runtime dependencies', () => {
+  it('主进程服务代码不得在运行时依赖控制器层', () => {
     const services = electron.filter(file => file.rel.startsWith('electron/services/'))
     const violations = violationsFrom(
       services,

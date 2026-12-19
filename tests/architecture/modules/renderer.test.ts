@@ -26,8 +26,8 @@ function violationsFrom(
     .sort()
 }
 
-describe('architecture / modules / renderer', () => {
-  it('keeps renderer code independent of the main-process implementation', () => {
+describe('架构测试：界面层模块边界', () => {
+  it('界面层代码不得依赖主进程实现', () => {
     const violations = violationsFrom(
       sources.filter(file => file.rel.startsWith('src/')),
       (_file, edge) => edge.target.startsWith('electron/'),
@@ -35,7 +35,7 @@ describe('architecture / modules / renderer', () => {
     expect(violations, `渲染层直接依赖了主进程实现：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('keeps application orchestration above stores/services and below views/main/transport', () => {
+  it('应用编排层位于状态仓库和服务层之上，不得反向依赖界面组件、主进程或传输层', () => {
     const violations = violationsFrom(
       sources.filter(file => file.rel.startsWith('src/application/')),
       (_file, edge) => edge.target.startsWith('src/components/')
@@ -45,7 +45,7 @@ describe('architecture / modules / renderer', () => {
     expect(violations, `应用层出现越级依赖：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('keeps services independent of the main-process implementation', () => {
+  it('服务层不得依赖主进程实现', () => {
     const violations = violationsFrom(
       sources.filter(file => file.rel.startsWith('src/services/')),
       (_file, edge) => edge.target.startsWith('electron/'),
@@ -53,7 +53,7 @@ describe('architecture / modules / renderer', () => {
     expect(violations, `services 直接依赖了主进程实现：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('lets only domain IPC clients import the shared transport', () => {
+  it('只有领域数据访问客户端可以导入通用的前后台通信传输模块', () => {
     const violations = violationsFrom(
       sources.filter(file => file.rel !== IPC_CLIENT),
       (_file, edge) => edge.target === IPC_CLIENT && !_file.rel.startsWith('src/services/clients/'),
@@ -61,7 +61,7 @@ describe('architecture / modules / renderer', () => {
     expect(violations, `非领域客户端导入了 ipc-client：\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('keeps shared modules as a leaf over shared contracts, i18n and prompts only', () => {
+  it('共享模块只能依赖共享定义、国际化文案和提示词', () => {
     const allowedTargets = ['src/shared/', 'src/i18n/', 'src/prompts/']
     const violations = violationsFrom(
       sources.filter(file => file.rel.startsWith('src/shared/')),
