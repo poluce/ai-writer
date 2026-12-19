@@ -10,15 +10,7 @@ import type {
   AppErrorCode,
   AppFailure,
 } from '../shared/ipc-channels'
-import { fsGrantReadFile } from './clients/file-client'
 import { kbBackfillVectors, kbClearAll, kbGetVectorlessCount, kbListDocuments, kbRemoveDocument, kbStats } from './clients/knowledge-client'
-import { dialogSelectKnowledgeFiles } from './clients/window-client'
-
-
-export interface PlanningMaterial {
-  fileName: string
-  text: string
-}
 
 export class KnowledgeBaseServiceError extends Error {
   constructor(public readonly code: AppErrorCode, message?: string) {
@@ -103,17 +95,4 @@ export async function clearKnowledgeBase(expectedProjectPath: string): Promise<{
 
 export async function removeKnowledgeDocument(docId: string, expectedProjectPath: string) {
   return kbRemoveDocument(docId, expectedProjectPath)
-}
-
-/** 读取用户通过系统文件选择器明确授权的创作资料。 */
-export async function selectPlanningMaterials(): Promise<PlanningMaterial[]> {
-  const grants = await dialogSelectKnowledgeFiles()
-  if (!grants) return []
-  const materials: PlanningMaterial[] = []
-  for (const grant of grants) {
-    const result = await fsGrantReadFile(grant.grantId)
-    if (!result.success) throw new Error(result.error || `Could not read ${grant.displayName}`)
-    materials.push({ fileName: grant.displayName, text: result.content })
-  }
-  return materials
 }

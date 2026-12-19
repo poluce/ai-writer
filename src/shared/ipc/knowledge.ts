@@ -3,7 +3,6 @@
  *
  * 由 src/shared/ipc-channels.ts 聚合导出，保持 channel 名、参数与返回值类型不变。
  */
-import type { ExternalFileGrant } from '../domain-data'
 import type { AppErrorCode, AppResult } from './config'
 
 export interface KnowledgeBaseChannels {
@@ -13,7 +12,6 @@ export interface KnowledgeBaseChannels {
   'kb:remove-document': { args: [docId: string, expectedProjectPath: string]; return: { success: boolean; error?: string } }
   'kb:clear-all': { args: [expectedProjectPath: string]; return: { success: boolean; error?: string } }
   'kb:stats': { args: [expectedProjectPath: string]; return: AppResult<{ documentCount: number; totalChunks: number; vectorDimension: number }> }
-  'dialog:select-knowledge-files': { args: []; return: ExternalFileGrant[] | null }
   'kb:get-vectorless-count': { args: [expectedProjectPath: string]; return: AppResult<{ count: number }> }
   /**
    * This is a local status read only. It never sends text to an embedding

@@ -1,4 +1,4 @@
-import { app, ipcMain, dialog } from 'electron'
+import { app, ipcMain } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import { isProjectSessionContext } from '../../src/shared/project-session-context'
 import {
@@ -11,7 +11,6 @@ import { mainText } from '../i18n'
 import { getActiveProjectPath } from '../database-lifecycle'
 import { projectAccess } from '../services/project-access'
 import { assertRequiredExpectedProjectPath } from '../utils/project-context'
-import { externalFileGrants } from '../services/external-file-grant-service'
 import {
   LEGACY_VECTOR_MIGRATION_BLOCKED,
   LegacyVectorMigrationBlockedError,
@@ -24,8 +23,6 @@ import {
 function text(zhCNText: string, enUSText: string): string {
   return mainText(app.getLocale(), zhCNText, enUSText)
 }
-
-const KNOWLEDGE_BASE_GRANT_TTL_MS = 10 * 60 * 1000
 
 function legacyMigrationBlockedFailure(): {
   success: false
@@ -227,23 +224,4 @@ export function registerKBController(): void {
     return knowledgeBaseLoader.run((kb) => kb.backfillVectors(projectPath, embConfig.protocol, embConfig.model))
   })
 
-  registerKnowledgeBaseHandler('dialog:select-knowledge-files', async (event) => {
-    const result = await dialog.showOpenDialog({
-      properties: ['openFile', 'multiSelections'],
-      title: text('选择要导入的文档', 'Choose documents to import'),
-      filters: [{ name: text('文本文件', 'Text files'), extensions: ['txt', 'md', 'markdown'] }],
-    })
-    if (result.canceled || result.filePaths.length === 0) return null
-    return result.filePaths.map((filePath) => {
-      const grant = externalFileGrants.issueFile({
-        webContentsId: event.sender.id,
-        filePath,
-        operations: ['read'],
-        ttlMs: KNOWLEDGE_BASE_GRANT_TTL_MS,
-        maxUses: 1,
-      })
-      event.sender.once('destroyed', () => externalFileGrants.revoke(grant.grantId))
-      return { grantId: grant.grantId, displayName: filePath.split(/[\\/]/).pop() || filePath }
-    })
-  })
 }

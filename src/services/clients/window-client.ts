@@ -13,9 +13,6 @@ export function dialogSelectExportDirectory(...args: AllInvokeChannels['dialog:s
 export function dialogSelectFolder(...args: AllInvokeChannels['dialog:select-folder']['args']): Promise<AllInvokeChannels['dialog:select-folder']['return']> {
   return ipc.invoke('dialog:select-folder', ...args)
 }
-export function dialogSelectKnowledgeFiles(...args: AllInvokeChannels['dialog:select-knowledge-files']['args']): Promise<AllInvokeChannels['dialog:select-knowledge-files']['return']> {
-  return ipc.invoke('dialog:select-knowledge-files', ...args)
-}
 export function windowClose(...args: AllInvokeChannels['window:close']['args']): Promise<AllInvokeChannels['window:close']['return']> {
   return ipc.invoke('window:close', ...args)
 }

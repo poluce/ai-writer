@@ -15,7 +15,6 @@ import { requireIpcSuccess } from '../../services/ipc-result'
 import { CORE_FIELD_MAP, parseCoreField } from '../../services/vela-protocol'
 import { appErrorMessage } from '../../i18n/app-errors'
 import { toast } from '../ui/Toast'
-import { CharacterCardImportButton } from '../characters/CharacterCardImportButton'
 import CodeMirrorEditor from './CodeMirrorEditor'
 import { useProjectStore } from '../../stores/project-store'
 import { useI18n, getI18nState } from '../i18n/use-i18n'
@@ -614,10 +613,6 @@ function ArchFileViewerSession({
 
         {/* 右侧：字数 + 状态 + 操作按钮 */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          {isCharacterProjection && (
-            <CharacterCardImportButton projectKey={projectKey} disabled={!projectMatches} />
-          )}
-
           {/* 字数 */}
           {charCount > 0 && (
             <span className="text-xs tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
