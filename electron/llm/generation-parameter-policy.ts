@@ -5,7 +5,7 @@ import type {
   GenerationReasoningStage,
   ProviderReasoningDirective,
 } from '../../src/shared/reasoning-types'
-import { resolvePiAiModelCapabilities } from '../services/model-execution-lease'
+import { resolvePiAiModelCapabilities } from '../services/model-capabilities'
 
 export interface ResolvedGenerationParameters {
   /** `undefined` means the provider must omit this request field. */

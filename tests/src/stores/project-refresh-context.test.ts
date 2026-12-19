@@ -179,52 +179,6 @@ describe('project refresh context', () => {
     )
   })
 
-  // 渲染层项目租约层已移除；同路径重开的权威保证由主进程 ProjectAccess 覆盖
-  // （tests/electron/services/project-access.test.ts）。
-  it.skip('does not let a delayed file-tree response overwrite a same-path reopen with a new lease', async () => {
-    const responseA = deferred<Array<{ name: string; path: string; isDir: boolean }>>()
-    invoke.mockImplementation((channel: string, path: string) => {
-      if (channel === 'fs:list-dir' && path === project('A').path) return responseA.promise
-      return Promise.resolve([])
-    })
-
-    const refreshA = useProjectStore.getState().refreshFileTree(project('A').path, 0)
-    useProjectStore.setState({
-      currentProject: {
-        ...project('A'),
-        path: 'c:/NOVELS/A/',
-      },
-      fileTree: [{ name: 'reopened A', path: 'reopened A', isDir: true }],
-    })
-    responseA.resolve([{ name: 'stale A', path: 'stale A', isDir: true }])
-    await refreshA
-
-    expect(useProjectStore.getState().fileTree).toEqual([
-      { name: 'reopened A', path: 'reopened A', isDir: true },
-    ])
-  })
-
-  // 渲染层项目租约层已移除；同路径重开的权威保证由主进程 ProjectAccess 覆盖
-  // （tests/electron/services/project-access.test.ts）。
-  it.skip('does not settle a save after a same-path reopen has issued a new lease', async () => {
-    const saveA = deferred<{ success: boolean }>()
-    invoke.mockImplementation((channel: string) => {
-      if (channel === 'project:save') return saveA.promise
-      return Promise.resolve([])
-    })
-
-    const saving = useProjectStore.getState().saveProject()
-    useProjectStore.setState({
-      currentProject: {
-        ...project('A'),
-        path: 'c:/NOVELS/A/',
-      },
-    })
-    saveA.resolve({ success: true })
-
-    await expect(saving).resolves.toBe(false)
-  })
-
   it('does not let a delayed project A file-tree failure clear project B', async () => {
     const treeA = deferred<Array<{ name: string; path: string; isDir: boolean }>>()
     const requestTokens = new Map<string, string>()

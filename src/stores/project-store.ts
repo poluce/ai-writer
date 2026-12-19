@@ -913,8 +913,6 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
             'The project context changed, so the close operation was cancelled.',
           ))
         }
-        const { flushAgentConversations } = await import('../services/agent/conversation-archive')
-        await flushAgentConversations()
         const result = await dbCloseWithSession(projectSession, projectPath)
         requireIpcSuccess(result, '关闭项目数据库')
         if (!sameProjectSessionContext(

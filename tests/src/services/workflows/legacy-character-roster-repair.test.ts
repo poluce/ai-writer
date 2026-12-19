@@ -104,34 +104,9 @@ function activeProject() {
 }
 
 function installVela(invoke: (channel: string, ...args: unknown[]) => unknown) {
-  const lease = {
-    modelId: 'legacy-repair-model',
-    provider: 'custom',
-    protocol: 'openai',
-    modelName: 'legacy-repair-model',
-    modelRevision: 'a'.repeat(64),
-    endpointFingerprint: 'b'.repeat(64),
-    capabilityEvidence: {
-      source: {
-        contextWindowTokens: 'unknown',
-        maxOutputTokens: 'user-operational-cap',
-        featureFlags: 'unknown',
-      },
-      subjectFingerprint: 'c'.repeat(64),
-      contextWindowTokens: null,
-      maxOutputTokens: 8192,
-      reasoning: null,
-      structuredOutput: true,
-      usage: null,
-    },
-    createdAt: 1000,
-    expiresAt: 61_000,
-  }
   vi.stubGlobal('window', {
     velaAPI: {
       invoke: vi.fn((channel: string, ...args: unknown[]) => {
-        if (channel === 'llm:begin-execution-lease') return Promise.resolve({ success: true, lease })
-        if (channel === 'llm:close-execution-lease') return Promise.resolve({ success: true })
         if (channel === 'fs:list-dir' && args[0] === `${projectPath}/.vela/skills`) {
           return Promise.resolve([])
         }

@@ -8,7 +8,7 @@ import { ok, type ExecutionEnv } from '../../../electron/pi/execution-env'
 import { buildExecutionTools, DEFAULT_COMMAND_TIMEOUT_SECONDS, projectExecutionEnv } from '../../../electron/pi/execution-tools'
 import { LocalExecutionEnv } from '../../../electron/pi/local-execution-env'
 import { BACKGROUND_CONTEXT } from '../../../electron/pi/runtime-context'
-import type { AnyHarnessTool } from '../../../electron/pi/tool-types'
+import type { AnyAgentTool } from '../../../electron/pi/tool-types'
 
 const roots: string[] = []
 
@@ -59,7 +59,7 @@ function textOf(result: { content: ReadonlyArray<{ type: string; text?: string }
     .join('')
 }
 
-function findTool(tools: readonly AnyHarnessTool[], name: string): AnyHarnessTool {
+function findTool(tools: readonly AnyAgentTool[], name: string): AnyAgentTool {
   const tool = tools.find(candidate => candidate.name === name)
   if (!tool) throw new Error(`Missing tool: ${name}`)
   return tool

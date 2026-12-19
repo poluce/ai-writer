@@ -126,7 +126,7 @@ describe('GenerationHarness', () => {
     }
   })
 
-  it('does not trust persisted renderer capabilities without main-process lease evidence', async () => {
+  it('falls back to the legacy profile maxTokens when resolved capabilities are absent', async () => {
     const complete = vi.fn<CompletionPort['complete']>().mockResolvedValue({
       content: 'complete',
       finishReason: 'stop',
@@ -177,7 +177,11 @@ describe('GenerationHarness', () => {
     })
   })
 
-  it('rejects claimed resolved capabilities that are not paired with a main-process lease', () => {
+  it('uses explicitly resolved capability evidence supplied by the model source', async () => {
+    const complete = vi.fn<CompletionPort['complete']>().mockResolvedValue({
+      content: 'complete',
+      finishReason: 'stop',
+    })
     const harness = createGenerationHarness({
       modelSource: {
         snapshotDefaultModel: () => ({
@@ -197,10 +201,23 @@ describe('GenerationHarness', () => {
           },
         }),
       },
-      completionPort: { complete: vi.fn() },
+      completionPort: { complete },
     })
 
-    expect(() => harness.openSession()).not.toThrow()
+    const outcome = await harness.openSession().complete(task())
+    expect(outcome.receipt.capabilities).toMatchObject({
+      contextWindowTokens: 1_000_000,
+      maxOutputTokens: 384_000,
+      reasoning: true,
+      structuredOutput: true,
+      usage: true,
+      source: {
+        contextWindowTokens: 'verified-provider-preset',
+        maxOutputTokens: 'verified-provider-preset',
+        featureFlags: 'verified-provider-preset',
+      },
+    })
+    expect(complete.mock.calls[0]?.[0].plan.maxOutputTokens).toBe(384_000)
   })
 
   it('uses the model maximum output for every physical request', async () => {

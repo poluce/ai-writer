@@ -248,59 +248,6 @@ export function createProviderCatalog(): ProviderPreset[] {
 /** 内置默认预设（首次启动时写入持久化文件） */
 export const BUILTIN_PRESETS: ProviderPreset[] = createProviderCatalog()
 
-function validatedCapabilities(value: unknown): ModelCapabilities | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const candidate = value as Partial<ModelCapabilities>
-  const validContext = candidate.contextWindowTokens === null
-    || (Number.isSafeInteger(candidate.contextWindowTokens) && Number(candidate.contextWindowTokens) > 0)
-  if (
-    !validContext
-    || !Number.isSafeInteger(candidate.maxOutputTokens)
-    || Number(candidate.maxOutputTokens) <= 0
-    || typeof candidate.reasoning !== 'boolean'
-    || typeof candidate.structuredOutput !== 'boolean'
-    || typeof candidate.usage !== 'boolean'
-    || (candidate.toolCalling !== undefined && typeof candidate.toolCalling !== 'boolean')
-  ) return undefined
-  return {
-    contextWindowTokens: candidate.contextWindowTokens as number | null,
-    maxOutputTokens: candidate.maxOutputTokens as number,
-    reasoning: candidate.reasoning,
-    structuredOutput: candidate.structuredOutput,
-    usage: candidate.usage,
-    ...(candidate.toolCalling !== undefined ? { toolCalling: candidate.toolCalling } : {}),
-    ...(candidate.reasoningAdapter ? { reasoningAdapter: candidate.reasoningAdapter } : {}),
-  }
-}
-
-/**
- * Resolve verified built-in provider facts without mutating persisted data.
- * User-stored capabilities and output limits are operational policy, not proof
- * of what a provider endpoint supports, so they never override this result.
- */
-export function resolveModelProfileCapabilities(
-  profile: ModelCapabilityProfile,
-): ModelCapabilities | undefined {
-  if (
-    typeof profile.provider !== 'string'
-    || typeof profile.protocol !== 'string'
-    || typeof profile.modelName !== 'string'
-  ) return undefined
-
-  const provider = profile.provider
-  const protocol = profile.protocol
-  const modelName = profile.modelName.trim()
-  const preset = BUILTIN_PRESETS.find(candidate => candidate.provider === provider)
-  if (preset && preset.protocol === protocol) {
-    const model = preset.models.find(candidate => candidate.name === modelName)
-    if (model?.capabilities) {
-      return validatedCapabilities(model.capabilities)
-    }
-  }
-
-  return undefined
-}
-
 /**
  * Resolve only provider request mappings whose endpoint and exact model slug
  * match an app-maintained built-in preset. User-entered capability flags are

@@ -42,7 +42,7 @@ import {
   windowsSafeFileSystem,
   type SecureFileCapability,
 } from '../security/windows-safe-file-system'
-import type { AnyHarnessTool } from './tool-types'
+import type { AnyAgentTool } from './tool-types'
 
 /** 没写 timeout 的命令按这个上限跑，避免一条命令把会话挂死。 */
 export const DEFAULT_COMMAND_TIMEOUT_SECONDS = 120
@@ -55,13 +55,13 @@ const MAX_TIMEOUT_SECONDS = 2_147_483_647 / 1000
 // ---------------------------------------------------------------------------
 
 /**
- * 容器统一擦除具体 schema（`AnyHarnessTool = AgentTool<TSchema, unknown>`）。
+ * 容器统一擦除具体 schema（`AnyAgentTool = AgentTool<TSchema, unknown>`）。
  * 每个工具在工厂内部仍按自己的 TypeBox schema 做静态类型检查。
  */
 function defineExecutionTool<TParameters extends TSchema, TDetails>(
   tool: AgentTool<TParameters, TDetails>,
-): AnyHarnessTool {
-  return tool as unknown as AnyHarnessTool
+): AnyAgentTool {
+  return tool as unknown as AnyAgentTool
 }
 
 /** 执行工具共享同一个 env（由 buildExecutionTools 闭包传入）。 */
@@ -113,7 +113,7 @@ const readParameters = Type.Object({
   limit: Type.Optional(Type.Number({ description: 'Maximum number of lines to read' })),
 })
 
-function createReadTool(env: ExecutionEnv | null): AnyHarnessTool {
+function createReadTool(env: ExecutionEnv | null): AnyAgentTool {
   return defineExecutionTool({
     name: 'read',
     label: 'read',
@@ -189,7 +189,7 @@ const writeParameters = Type.Object({
   content: Type.String({ description: 'Content to write to the file' }),
 })
 
-function createWriteTool(env: ExecutionEnv | null): AnyHarnessTool {
+function createWriteTool(env: ExecutionEnv | null): AnyAgentTool {
   return defineExecutionTool({
     name: 'write',
     label: 'write',
@@ -385,7 +385,7 @@ function editAccessError(targetPath: string, error: FileError): Error {
   return new Error(`Could not edit file: ${targetPath}. ${error.message} (error code: ${error.code})`, { cause: error })
 }
 
-function createEditTool(env: ExecutionEnv | null): AnyHarnessTool {
+function createEditTool(env: ExecutionEnv | null): AnyAgentTool {
   return defineExecutionTool({
     name: 'edit',
     label: 'edit',
@@ -453,7 +453,7 @@ function validateTimeout(timeout: number | undefined): void {
   }
 }
 
-function createBashTool(env: ExecutionEnv | null): AnyHarnessTool {
+function createBashTool(env: ExecutionEnv | null): AnyAgentTool {
   return defineExecutionTool({
     name: 'bash',
     label: 'bash',
@@ -548,7 +548,7 @@ function createBashTool(env: ExecutionEnv | null): AnyHarnessTool {
  * 构建四个执行工具。`env` 会被闭包捕获；传 null/undefined 时工具仍可列出
  * （用于展示/计数），但执行会抛出明确的"执行环境不可用"错误。
  */
-export function buildExecutionTools(env: ExecutionEnv | null = null): AnyHarnessTool[] {
+export function buildExecutionTools(env: ExecutionEnv | null = null): AnyAgentTool[] {
   return [
     createReadTool(env),
     createWriteTool(env),

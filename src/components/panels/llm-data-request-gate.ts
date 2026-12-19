@@ -8,7 +8,7 @@ export interface LLMDataRequestTicket {
 }
 
 /**
- * BottomPanel 模型统计的提交门禁：路径相同但 lease 已更新也必须视为过期。
+ * BottomPanel 模型统计的提交门禁：路径相同但项目会话已切换也必须视为过期。
  */
 export class LLMDataRequestGate {
   private readonly requests = new LatestRequestGate()

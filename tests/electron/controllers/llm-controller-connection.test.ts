@@ -434,7 +434,6 @@ describe('llm project statistics', () => {
   const projectSession = {
     projectId: 'project-A',
     projectPath: 'C:/projects/A',
-    leaseId: 'lease-A',
   }
 
   function streamHandler(): IpcHandler {
@@ -449,7 +448,7 @@ describe('llm project statistics', () => {
     await Promise.resolve()
   }
 
-  it('records a provider call once with its frozen project lease', async () => {
+  it('records a provider call once with its frozen project session', async () => {
     const handler = streamHandler()
     mocks.streamSingleShot.mockResolvedValueOnce({
       artifact: undefined,
@@ -503,7 +502,7 @@ describe('llm project statistics', () => {
     }))
   })
 
-  it('does not write project statistics without a project lease', async () => {
+  it('does not write project statistics without a frozen project session', async () => {
     const handler = streamHandler()
     await handler({ sender: {} }, 'unleased-stream', {
       modelId: deepSeekModel.id,

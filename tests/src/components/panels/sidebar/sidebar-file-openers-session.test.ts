@@ -8,10 +8,7 @@ vi.mock('../../../../../src/components/ui/Toast', () => ({
   toast: { error: mocks.toastError },
 }))
 
-import {
-  confirmCurrentProjectSession,
-  openChapterFile,
-} from '../../../../../src/components/panels/sidebar/sidebar-file-openers'
+import { openChapterFile } from '../../../../../src/components/panels/sidebar/sidebar-file-openers'
 import { setActiveProjectSessionContext } from '../../../../../src/shared/project-session-context'
 import { useEditorStore } from '../../../../../src/stores/editor-store'
 import { useProjectStore } from '../../../../../src/stores/project-store'
@@ -24,16 +21,6 @@ const projectForSession = () => ({
   path: projectPath,
   novelConfig: {},
 }) as never
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise
-    reject = rejectPromise
-  })
-  return { promise, resolve, reject }
-}
 
 beforeEach(() => {
   mocks.toastError.mockReset()
@@ -75,56 +62,5 @@ describe('sidebar file openers keep the original project session', () => {
 
     expect(useEditorStore.getState().tabs).toEqual([])
     expect(invoke).toHaveBeenCalledOnce()
-  })
-
-  // 渲染层项目租约层已移除；同路径重开的权威保证由主进程 ProjectAccess 覆盖
-  // （tests/electron/services/project-access.test.ts）。
-  it.skip('drops a delayed same-path read after reopening with a new lease', async () => {
-    const delayedRead = deferred<{ success: boolean; content: string }>()
-    const invoke = vi.fn(async () => delayedRead.promise)
-    vi.stubGlobal('window', {
-      velaAPI: {
-        invoke,
-        on: vi.fn(),
-        once: vi.fn(),
-        send: vi.fn(),
-        setZoomLevel: vi.fn(),
-        setZoomFactor: vi.fn(),
-        getZoomLevel: vi.fn(),
-      },
-    })
-
-    const opening = openChapterFile(`${projectPath}\\manuscript\\chapter_1.md`, '第1章')
-    await vi.waitFor(() => expect(invoke).toHaveBeenCalledOnce())
-
-    useProjectStore.setState({ currentProject: projectForSession() })
-    setActiveProjectSessionContext({
-      projectId: 'same-project-id',
-      projectPath,
-    })
-    delayedRead.resolve({ success: true, content: 'stale content' })
-
-    await opening
-
-    expect(useEditorStore.getState().tabs).toEqual([])
-  })
-
-  // 渲染层项目租约层已移除；同路径重开的权威保证由主进程 ProjectAccess 覆盖
-  // （tests/electron/services/project-access.test.ts）。
-  it.skip('rejects a confirmation that resolves after the same path is reopened with a new lease', async () => {
-    const delayedConfirmation = deferred<boolean>()
-    const confirmation = confirmCurrentProjectSession(
-      projectForSession(),
-      () => delayedConfirmation.promise,
-    )
-
-    useProjectStore.setState({ currentProject: projectForSession() })
-    setActiveProjectSessionContext({
-      projectId: 'same-project-id',
-      projectPath,
-    })
-    delayedConfirmation.resolve(true)
-
-    await expect(confirmation).resolves.toBeNull()
   })
 })

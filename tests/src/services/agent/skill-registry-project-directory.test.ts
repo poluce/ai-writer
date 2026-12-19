@@ -69,7 +69,7 @@ describe('project skill catalog loading', () => {
     ])
   })
 
-  it('loads project skills from the catalog and tags them with the project lease', async () => {
+  it('loads project skills from the catalog and tags them with the frozen project session', async () => {
     mocks.invokeWithProjectSession.mockResolvedValue(catalog({
       skills: [{
         name: 'scene-craft',

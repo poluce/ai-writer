@@ -85,37 +85,4 @@ describe('agent artifact open session ownership', () => {
     expect(useEditorStore.getState().tabs).toEqual([])
     expect(mocks.alertError).toHaveBeenCalledOnce()
   })
-
-  // 渲染层项目租约层已移除；同路径重开的权威保证由主进程 ProjectAccess 覆盖
-  // （tests/electron/services/project-access.test.ts）。
-  it.skip('fails closed for an artifact from an older lease of the same project path', async () => {
-    const invoke = vi.fn(async () => ({ success: true, content: 'stale artifact' }))
-    vi.stubGlobal('window', {
-      velaAPI: {
-        invoke,
-        on: vi.fn(),
-        once: vi.fn(),
-        send: vi.fn(),
-        setZoomLevel: vi.fn(),
-        setZoomFactor: vi.fn(),
-        getZoomLevel: vi.fn(),
-      },
-    })
-
-    const result = await openArtifactInEditor({
-      type: 'file_modified',
-      name: 'chapter_1.md',
-      path: `${projectPath}\\manuscript\\chapter_1.md`,
-      projectPath,
-      projectSession: {
-        projectId: 'same-project-id',
-        projectPath,
-      },
-    } as never)
-
-    expect(result).toBe(false)
-    expect(invoke).not.toHaveBeenCalled()
-    expect(useEditorStore.getState().tabs).toEqual([])
-    expect(mocks.alertError).toHaveBeenCalledOnce()
-  })
 })

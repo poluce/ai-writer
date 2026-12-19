@@ -116,7 +116,7 @@ afterEach(() => {
 })
 
 describe('clearProjectData', () => {
-  it('clears through the caller-frozen lease and refreshes only that session', async () => {
+  it('clears through the caller-frozen project session and refreshes only that session', async () => {
     await clearProjectData({
       creativeFields: true,
       blueprints: true,
@@ -153,15 +153,6 @@ describe('clearProjectData', () => {
 
     await expect(clearProjectData({ generatedText: true }, projectSession)).rejects.toThrow('数据库忙')
     expect(openProject).not.toHaveBeenCalled()
-  })
-
-  // 渲染层项目租约层已移除；同路径重开的权威保证由主进程 ProjectAccess 覆盖
-  // （tests/electron/services/project-access.test.ts）。
-  it.skip('fails closed before mutation if the confirmation lease is no longer active', async () => {
-    setActiveProjectSessionContext({ ...projectSession })
-
-    await expect(clearProjectData({ generatedText: true }, projectSession)).rejects.toThrow('项目会话')
-    expect(ipc.invokeWithProjectSession).not.toHaveBeenCalled()
   })
 
   it('blocks clear while workflows are active', async () => {
@@ -274,31 +265,5 @@ describe('clearProjectData', () => {
 
     expect(closeTab).toHaveBeenCalledWith('project-a-draft')
     expect(closeTab).not.toHaveBeenCalledWith('project-b-dirty-draft')
-  })
-
-  // 渲染层项目租约层已移除；同路径重开的权威保证由主进程 ProjectAccess 覆盖
-  // （tests/electron/services/project-access.test.ts）。
-  it.skip('does not reset or refresh the new same-path lease when clear completes late', async () => {
-    let resolveClear: ((value: { success: boolean; cleared: string[] }) => void) | undefined
-    vi.mocked(ipc.invokeWithProjectSession).mockImplementationOnce(() =>
-      new Promise((resolve) => { resolveClear = resolve as typeof resolveClear }),
-    )
-
-    const clearing = clearProjectData({ generatedText: true }, projectSession)
-    await vi.waitFor(() => expect(resolveClear).toBeTypeOf('function'))
-    const reopenedSession = { ...projectSession }
-    setActiveProjectSessionContext(reopenedSession)
-    vi.mocked(useProjectStore.getState).mockReturnValue({
-      currentProject: project('lease-b'),
-      openProject,
-      refreshFileTree,
-    } as never)
-    resolveClear!({ success: true, cleared: ['generatedText'] })
-    await clearing
-
-    expect(draftReset).not.toHaveBeenCalled()
-    expect(openProject).not.toHaveBeenCalled()
-    expect(refreshFileTree).not.toHaveBeenCalled()
-    expect(closeTab).not.toHaveBeenCalled()
   })
 })

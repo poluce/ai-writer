@@ -286,9 +286,9 @@ describe('chapter-card draft ledger', () => {
       readFileSync('src/services/blueprint-domain.ts', 'utf8'),
     )
 
-    // A path is only a location.  The editor must bind reads/writes to the
-    // frozen project ID + lease as well, so a same-path reopen cannot apply
-    // stale work to the new session.
+    // A path is only a location. The editor must bind reads/writes to the
+    // frozen project ID and path as well, so a same-path reopen cannot apply
+    // stale work to the new project session.
     expect(componentSource).toContain(
       'function currentProjectSessionForPath(projectKey: string): ProjectSessionContext | null',
     )

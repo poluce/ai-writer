@@ -242,7 +242,7 @@ describe('project custom prompt session ownership', () => {
     ))).toBe(true)
   })
 
-  it('does not expose an old owner override to a workflow after its lease becomes stale', async () => {
+  it('does not expose an old owner override to a workflow after its project session changes', async () => {
     vi.mocked(ipc.invokeWithProjectSession).mockImplementation((async (
       session: ProjectSessionContext,
       channel: string,

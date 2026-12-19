@@ -9,10 +9,9 @@ import { PromptBudgetExceededError } from '../../../src/services/generation/gene
 
 const projectPath = 'C:\\test-project'
 
-function frozenSession(leaseId = 'lease-test-project') {
+function frozenSession() {
   return {
     projectId: 'test-project',
-    leaseId,
     projectPath,
   }
 }
@@ -59,7 +58,7 @@ describe('workflow pause at a safe step boundary', () => {
       type: 'post_process',
       title: 'Duplicate import',
       projectPath,
-      projectSession: frozenSession('wrong-lease'),
+      projectSession: frozenSession(),
       steps: [{ name: 'duplicate', description: 'duplicate', executor: secondExecutor }],
     })
 
@@ -616,35 +615,6 @@ describe('workflow pause at a safe step boundary', () => {
     })
   })
 
-  // 渲染层项目租约层已移除；同路径重开的权威保证由主进程 ProjectAccess 覆盖
-  // （tests/electron/services/project-access.test.ts）。
-  it.skip('fails closed for an older lease when the same path has been reopened', async () => {
-    const executor = vi.fn(async () => undefined)
-    useProjectStore.setState({
-      currentProject: {
-        id: 'test-project',
-        name: 'Test reopened',
-        path: 'c:/TEST-PROJECT/',
-        novelConfig: {},
-      } as never,
-    })
-
-    const runId = await useWorkflowStore.getState().startWorkflow({
-      type: 'chapter_finalize',
-      title: 'Older same-path workflow',
-      projectPath,
-      projectSession: frozenSession(),
-      steps: [{ name: 'write', description: 'write', executor }],
-    })
-
-    expect(executor).not.toHaveBeenCalled()
-    expect(useWorkflowStore.getState().history).toContainEqual(expect.objectContaining({
-      id: runId,
-      status: 'failed',
-      error: expect.stringContaining('冻结项目会话'),
-    }))
-  })
-
   it('keeps a cancelling run active until its in-flight executor exits', async () => {
     let finishExecutor: (() => void) | undefined
     const completedPayloads: unknown[] = []
@@ -688,47 +658,5 @@ describe('workflow pause at a safe step boundary', () => {
     })
     expect(completedPayloads).toHaveLength(0)
     unsubscribe()
-  })
-
-  // 渲染层项目租约层已移除；同路径重开的权威保证由主进程 ProjectAccess 覆盖
-  // （tests/electron/services/project-access.test.ts）。
-  it.skip('rejects a same-path reopen with a new lease after an in-flight step returns', async () => {
-    let finishExecutor: (() => void) | undefined
-    const seenLeases: string[] = []
-    const openResult = vi.fn()
-    const completion = useWorkflowStore.getState().startWorkflow({
-      type: 'post_process',
-      title: '同路径重开测试',
-      projectPath,
-      projectSession: frozenSession(),
-      steps: [{
-        name: '生成目录',
-        description: 'in-flight',
-        executor: async (_step, context) => {
-          seenLeases.push(context.projectSession?.projectId ?? 'missing')
-          await new Promise<void>((resolve) => { finishExecutor = resolve })
-        },
-      }],
-      onComplete: { mode: 'open', openResult },
-    })
-
-    await vi.waitFor(() => expect(finishExecutor).toBeTypeOf('function'))
-    useProjectStore.setState({
-      currentProject: {
-        id: 'test-project',
-        name: 'Test reopened',
-        path: 'c:/TEST-PROJECT/',
-        novelConfig: {},
-      } as never,
-    })
-    finishExecutor!()
-    await completion
-
-    expect(seenLeases).toEqual(['lease-test-project'])
-    expect(useWorkflowStore.getState().history[0]).toMatchObject({
-      status: 'failed',
-      error: expect.stringContaining('项目会话已切换或失效'),
-    })
-    expect(openResult).not.toHaveBeenCalled()
   })
 })

@@ -110,7 +110,6 @@ describe('GenerationRuntime renderer adapter', () => {
         }),
       }),
     )
-    expect(mocks.invoke.mock.calls.map(([channel]) => channel)).not.toContain('llm:begin-execution-lease')
   })
 
   it('fails when the selected model is missing from the renderer catalog', async () => {

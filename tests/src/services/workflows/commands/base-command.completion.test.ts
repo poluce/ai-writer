@@ -87,15 +87,15 @@ describe('BaseWorkflowCommand completion boundary', () => {
   })
 
   it.each([
-    { leasedCap: 16_384, expectedRequest: 16_384 },
-    { leasedCap: 8192, expectedRequest: 8192 },
-  ])('keeps ordinary structured requests at $expectedRequest for a $leasedCap-capability lease', async ({ leasedCap, expectedRequest }) => {
+    { modelCap: 16_384, expectedRequest: 16_384 },
+    { modelCap: 8192, expectedRequest: 8192 },
+  ])('keeps ordinary structured requests at $expectedRequest for a $modelCap-capability model', async ({ modelCap, expectedRequest }) => {
     const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
       .mockResolvedValue({ content: '{"ok":true}', finishReason: 'stop' })
     const environment: GenerationRuntimeEnvironment = {
       snapshotModel: (modelId: string) => ({
         id: modelId, name: modelId, provider: 'custom' as const, protocol: 'openai' as const,
-        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: leasedCap,
+        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: modelCap,
       } as never),
       snapshotDefaultModelId: () => 'model-a',
       complete,
@@ -111,15 +111,15 @@ describe('BaseWorkflowCommand completion boundary', () => {
   })
 
   it.each([
-    { leasedCap: 16_384, expectedRequest: 16_384 },
-    { leasedCap: 8192, expectedRequest: 8192 },
-  ])('uses the bounded character-architecture policy without exceeding a $leasedCap-capability lease', async ({ leasedCap, expectedRequest }) => {
+    { modelCap: 16_384, expectedRequest: 16_384 },
+    { modelCap: 8192, expectedRequest: 8192 },
+  ])('uses the bounded character-architecture policy without exceeding a $modelCap-capability model', async ({ modelCap, expectedRequest }) => {
     const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
       .mockResolvedValue({ content: '{"ok":true}', finishReason: 'stop' })
     const environment: GenerationRuntimeEnvironment = {
       snapshotModel: (modelId: string) => ({
         id: modelId, name: modelId, provider: 'custom' as const, protocol: 'openai' as const,
-        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: leasedCap,
+        modelName: modelId, baseUrl: 'https://example.invalid', apiKey: '', maxTokens: modelCap,
       } as never),
       snapshotDefaultModelId: () => 'model-a',
       complete,
@@ -134,7 +134,7 @@ describe('BaseWorkflowCommand completion boundary', () => {
     expect(complete.mock.calls[0]?.[0].plan.maxOutputTokens).toBe(expectedRequest)
   })
 
-  it('keeps ordinary generation single-shot and fail-closed while an unknown model uses its leased cap', async () => {
+  it('keeps ordinary generation single-shot and fail-closed while an unknown model uses its configured maxTokens', async () => {
     const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
       .mockResolvedValue({ content: '半截结果', finishReason: 'length' })
     const environment: GenerationRuntimeEnvironment = {
@@ -198,7 +198,7 @@ describe('BaseWorkflowCommand completion boundary', () => {
     })).rejects.toThrow('AI output reached the model maximum length and is incomplete')
   })
 
-  it('shares one frozen lease and budget across a structured continuation after the default changes', async () => {
+  it('stays on the initially frozen model across a structured continuation after the default changes', async () => {
     let defaultModelId: string | null = 'model-a'
     const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
       .mockImplementation(async () => {

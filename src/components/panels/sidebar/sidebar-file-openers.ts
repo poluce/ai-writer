@@ -22,7 +22,7 @@ type SessionProject = Pick<ProjectData, 'id' | 'path'>
 
 /**
  * Freeze the complete project identity before awaiting a destructive confirmation.
- * A confirmation for the same folder is not transferable to a reopened lease.
+ * A confirmation for the same folder is not transferable to a reopened project session.
  */
 export async function confirmCurrentProjectSession(
   project: SessionProject | null | undefined,

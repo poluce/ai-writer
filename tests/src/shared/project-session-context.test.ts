@@ -46,7 +46,7 @@ describe('proposalBelongsToOpenProject', () => {
     expect(proposalBelongsToOpenProject(null, null)).toBe(false)
   })
 
-  it('ignores lease and keeps the same book after reopen', () => {
+  it('keeps the same book eligible for proposals after reopen', () => {
     expect(proposalBelongsToOpenProject(
       { projectId: 'A', projectPath: 'C:\\novels\\A' },
       { id: 'A', path: 'C:/novels/A' },

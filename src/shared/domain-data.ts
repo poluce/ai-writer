@@ -150,41 +150,6 @@ export interface LLMRequest {
   submitTool?: SubmitToolName
 }
 
-export type ModelExecutionCapabilityEvidenceSource =
-  | 'verified-provider-preset'
-  | 'pi-ai-model-registry'
-  | 'user-operational-cap'
-  | 'legacy-profile'
-  | 'unknown'
-
-export interface ModelExecutionCapabilityEvidence {
-  source: {
-    contextWindowTokens: ModelExecutionCapabilityEvidenceSource
-    maxOutputTokens: ModelExecutionCapabilityEvidenceSource
-    featureFlags: ModelExecutionCapabilityEvidenceSource
-  }
-  subjectFingerprint: string
-  contextWindowTokens: number | null
-  maxOutputTokens: number
-  reasoning: boolean | null
-  structuredOutput: boolean | null
-  usage: boolean | null
-}
-
-/** Non-secret evidence for a complete ModelProfile snapshot retained only in the main process. */
-export interface ModelExecutionLeaseReceipt {
-  leaseId: string
-  modelId: string
-  provider: ModelProfile['provider']
-  protocol: ModelProfile['protocol']
-  modelName: string
-  modelRevision: string
-  endpointFingerprint: string
-  capabilityEvidence: ModelExecutionCapabilityEvidence
-  createdAt: number
-  expiresAt: number
-}
-
 /**
  * Provider-neutral end state for generated text. `stop` is the only state
  * that downstream workflows and the Agent may treat as a complete response.

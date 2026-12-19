@@ -58,32 +58,6 @@ function callbacks(): StepCallbacks {
   }
 }
 
-function modelLease() {
-  return {
-    modelId: 'test-model',
-    provider: 'custom',
-    protocol: 'openai',
-    modelName: 'test-model',
-    modelRevision: 'a'.repeat(64),
-    endpointFingerprint: 'b'.repeat(64),
-    capabilityEvidence: {
-      source: {
-        contextWindowTokens: 'unknown',
-        maxOutputTokens: 'user-operational-cap',
-        featureFlags: 'unknown',
-      },
-      subjectFingerprint: 'c'.repeat(64),
-      contextWindowTokens: null,
-      maxOutputTokens: 8192,
-      reasoning: null,
-      structuredOutput: true,
-      usage: null,
-    },
-    createdAt: 1_000,
-    expiresAt: 61_000,
-  }
-}
-
 describe('FinalizeChapterCommand blueprint character fallback', () => {
   beforeEach(() => {
     finalizationClient.commitFinalizationSnapshot.mockResolvedValue({
@@ -125,10 +99,6 @@ describe('FinalizeChapterCommand blueprint character fallback', () => {
           return { templates: [], diagnostics: [] }
         case 'fs:check-exists':
           return false
-        case 'llm:begin-execution-lease':
-          return { success: true, lease: modelLease() }
-        case 'llm:close-execution-lease':
-          return { success: true }
         case 'db:blueprint-get':
           return { chapterNumber: 3, title: '钟楼真相', characters: ['韩峥'] }
         case 'db:post-process-get-latest-run':

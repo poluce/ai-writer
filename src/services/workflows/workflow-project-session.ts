@@ -7,8 +7,8 @@ import type { Locale } from '../../i18n/types'
 /**
  * 取出工作流启动时冻结的项目会话。
  *
- * 工作流中的项目 IPC 不能重新向 renderer 的 currentProject 借用租约；
- * 即使路径文字相同，重新打开同一项目也会得到不同的 leaseId。
+ * 工作流中的项目 IPC 不能重新向 renderer 的 currentProject 借用会话；
+ * 授权由主进程 ProjectAccess 按冻结的项目身份校验。
  */
 export function requireWorkflowProjectSession(context: WorkflowContext): ProjectSessionContext {
   const session = context.projectSession

@@ -55,7 +55,7 @@ export interface LoadedSkill {
   baseDir: string
   /** SKILL.md 文件路径 */
   filePath: string
-  /** 项目级 Skill 必须绑定其加载时的完整项目 lease。 */
+  /** 项目级 Skill 必须绑定其加载时的冻结项目会话。 */
   projectSession?: ProjectSessionContext
   /** Stable project-binding key. */
   skillId: string

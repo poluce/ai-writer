@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   createProviderCatalog,
-  resolveModelProfileCapabilities,
   resolveModelProfileReasoningMapping,
 } from '../../../src/shared/provider-presets'
 
@@ -35,7 +34,7 @@ describe('provider catalog', () => {
     }))
   })
 
-  it('resolves provider facts only for an exact official provider, protocol, endpoint and model', () => {
+  it('resolves provider reasoning mapping only for an exact official provider, protocol and model', () => {
     const legacy = {
       provider: 'deepseek',
       protocol: 'openai',
@@ -45,61 +44,22 @@ describe('provider catalog', () => {
       capabilities: null,
     }
 
-    expect(resolveModelProfileCapabilities(legacy)).toEqual({
-      contextWindowTokens: 1_000_000,
-      maxOutputTokens: 384_000,
-      reasoning: true,
-      structuredOutput: true,
-      usage: true,
-      toolCalling: true,
-    })
-
-    expect(resolveModelProfileCapabilities({
-      ...legacy,
-      baseUrl: 'https://proxy.example.com/v1',
-    })).toEqual({
-      contextWindowTokens: 1_000_000,
-      maxOutputTokens: 384_000,
-      reasoning: true,
-      structuredOutput: true,
-      usage: true,
-      toolCalling: true,
-    })
-
-    expect(resolveModelProfileCapabilities({
-      ...legacy,
-      protocol: 'gemini',
-    })).toBeUndefined()
-
-    expect(resolveModelProfileCapabilities({
-      provider: 'custom',
-      protocol: 'openai',
-      baseUrl: 'https://proxy.example.com/v1',
-      modelName: 'my-custom-model',
-    })).toBeUndefined()
-
-    const explicit = {
-      contextWindowTokens: 32_768,
-      maxOutputTokens: 2048,
-      reasoning: true,
-      structuredOutput: false,
-      usage: false,
-    }
-    expect(resolveModelProfileCapabilities({ ...legacy, capabilities: explicit })).toEqual({
-      contextWindowTokens: 1_000_000,
-      maxOutputTokens: 384_000,
-      reasoning: true,
-      structuredOutput: true,
-      usage: true,
-      toolCalling: true,
-    })
-
     expect(resolveModelProfileReasoningMapping(legacy)).toEqual({
       adapter: 'deepseek-v4-thinking',
       supportedEfforts: ['off', 'low', 'high', 'max'],
       providerValues: { off: 'disabled', low: 'low', high: 'high', max: 'max' },
       requestAliases: { medium: 'high' },
     })
+    expect(resolveModelProfileReasoningMapping({
+      ...legacy,
+      protocol: 'gemini',
+    })).toBeUndefined()
+    expect(resolveModelProfileReasoningMapping({
+      provider: 'custom',
+      protocol: 'openai',
+      baseUrl: 'https://proxy.example.com/v1',
+      modelName: 'my-custom-model',
+    })).toBeUndefined()
   })
 
   it('publishes Gemini 2.5 Flash-Lite as one exact official capability fact', () => {
@@ -126,11 +86,5 @@ describe('provider catalog', () => {
         providerValues: { off: 0, low: 1_024, medium: 8_192, high: 24_576 },
       },
     })
-    expect(resolveModelProfileCapabilities({
-      provider: 'gemini',
-      protocol: 'gemini',
-      baseUrl: 'https://generativelanguage.googleapis.com',
-      modelName: 'gemini-2.5-flash-lite',
-    })).toEqual(gemini?.models.find(model => model.name === 'gemini-2.5-flash-lite')?.capabilities)
   })
 })

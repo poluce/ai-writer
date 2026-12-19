@@ -28,7 +28,7 @@ import type { Models, Usage } from '@earendil-works/pi-ai'
 import { recordAgentCall, recordAgentFailure } from './llm-call-accounting'
 import { afterUnknownCommit } from './commit-state'
 import { truncateToolResultContent } from './tool-result'
-import { toHarnessTool, type AnyAgentTool, type AnyHarnessTool } from './tool-types'
+import type { AnyAgentTool } from './tool-types'
 import { buildExecutionTools } from './execution-tools'
 import { ConfinedExecutionEnv } from './confined-execution-env'
 import type { ExecutionEnv } from './execution-env'
@@ -83,9 +83,9 @@ const DURABLE_EXTENSION_NAME = 'vela-session'
 function composeSessionTools(
   domainTools: readonly AnyAgentTool[],
   executionEnv: ExecutionEnv | null,
-): AnyHarnessTool[] {
+): AnyAgentTool[] {
   return [
-    ...domainTools.map(toHarnessTool),
+    ...domainTools,
     ...(executionEnv ? buildExecutionTools(executionEnv) : []),
   ]
 }
@@ -342,7 +342,7 @@ export class AgentSession {
     return composeSessionTools(this.domainTools, this.executionEnv).map((tool) => this.toDurableTool(tool))
   }
 
-  private toDurableTool(tool: AnyHarnessTool): ToolRegistration {
+  private toDurableTool(tool: AnyAgentTool): ToolRegistration {
     return {
       name: tool.name,
       description: tool.description,

@@ -285,7 +285,7 @@ describe('character store project context', () => {
     useProjectStore.setState({ currentProject: project(PROJECT_B) })
     const loadB = useCharacterStore.getState().load(PROJECT_B)
 
-    // B obtains a new lease, so it does not wait for A's stale identity mutation.
+    // B loads a new project session, so it does not wait for A's stale identity mutation.
     expect(invoke).toHaveBeenCalledTimes(3)
     deleteA.resolve({ success: true })
     await Promise.all([expect(deletion).resolves.toBe(false), loadB])

@@ -20,14 +20,3 @@ declare module '@earendil-works/pi-agent-core' {
 }
 
 export type AnyAgentTool = AgentTool<TSchema, unknown>
-
-/** 兼容别名：Pi 1.10 之后领域工具与执行工具都直接是 `AgentTool`。 */
-export type AnyHarnessTool = AnyAgentTool
-
-/**
- * 领域工具直接就是 Pi 1.10 的 `AgentTool`；保留该函数的唯一目的是让
- * 调用方在迁移期间无需区分领域/执行工具。异常由 Agent 循环转成错误结果。
- */
-export function toHarnessTool(tool: AnyAgentTool): AnyAgentTool {
-  return tool
-}

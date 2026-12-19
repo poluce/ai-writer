@@ -73,8 +73,8 @@ function project(key: 'A' | 'B' | 'C'): ProjectData {
 
 /**
  * Opening work must receive the same immutable identity that later IPC and
- * event handlers use.  A matching path alone would allow a same-directory
- * reopen with a newer lease to accept stale work.
+ * event handlers use. A matching path alone would allow stale work from a
+ * same-directory reopen to be accepted by the new project session.
  */
 function projectSession(key: 'A' | 'B' | 'C') {
   const value = project(key)

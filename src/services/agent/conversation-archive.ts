@@ -22,15 +22,3 @@ export async function loadProjectAgentConversations(): Promise<AgentConversation
     return { version: 1, activeConversationId: null, conversations: [] }
   }
 }
-
-/**
- * 原生会话单数据源下，所有条目在每一次模型生成时由底层即时写入 .jsonl。
- * 此函数保留为 No-op 以兼容已有调用点，零延迟、不阻塞退出。
- */
-export async function flushAgentConversations(): Promise<void> {
-  return Promise.resolve()
-}
-
-export function subscribeAgentConversationPersistence(): void {
-  // No-op: 彻底废除前端写盘监听器与防抖定时器
-}

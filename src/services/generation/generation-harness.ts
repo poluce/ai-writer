@@ -1,6 +1,5 @@
 import type {
   LLMFinishReason,
-  ModelExecutionCapabilityEvidenceSource,
   ModelProfile,
   TokenUsage,
 } from '../../shared/ipc-channels'
@@ -87,7 +86,12 @@ export interface DefaultModelSource {
   snapshotDefaultModel(): DefaultModelSnapshot | null
 }
 
-export type CapabilityEvidenceSource = ModelExecutionCapabilityEvidenceSource
+export type CapabilityEvidenceSource =
+  | 'verified-provider-preset'
+  | 'pi-ai-model-registry'
+  | 'user-operational-cap'
+  | 'legacy-profile'
+  | 'unknown'
 
 export interface ResolvedCapabilityEvidence {
   contextWindowTokens: number | null

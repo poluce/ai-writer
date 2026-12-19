@@ -3,13 +3,9 @@ import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { readActiveProject } from '../../services/active-project'
 import { useCharacterStore } from '../../stores/character-store'
 import { useDraftStore } from '../../stores/draft-store'
-import { useProjectStore } from '../../stores/project-store'
 import { useAgentStore } from '../../stores/agent-store'
 import { skillRegistry } from '../../services/agent/skill-registry'
-import {
-  flushAgentConversations,
-  loadProjectAgentConversations,
-} from '../../services/agent/conversation-archive'
+import { loadProjectAgentConversations } from '../../services/agent/conversation-archive'
 import {
   projectSessionContextFromProject,
   sameProjectSessionContext,
@@ -30,10 +26,6 @@ export function isProjectSessionCurrent(projectSession: ProjectSessionContext): 
  * 先解除角色数组与旧项目的绑定，避免新项目页面短暂复用旧项目数据。
  */
 export async function onProjectOpening(projectSession: ProjectSessionContext): Promise<void> {
-  const previous = projectSessionContextFromProject(useProjectStore.getState().currentProject)
-  if (previous && !sameProjectSessionContext(previous, projectSession)) {
-    await flushAgentConversations()
-  }
   useCharacterStore.getState().beginProjectLoad(projectSession.projectPath)
   useDraftStore.getState().beginProjectLoad(projectSession.projectPath)
   useAgentStore.getState().beginProjectLoad()

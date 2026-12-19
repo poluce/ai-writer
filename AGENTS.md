@@ -252,7 +252,7 @@ pnpm dev                                   # 开发服务器；vite-plugin-elect
   node --test tests/scripts/lib/continuity-calibration.node-test.mjs
   ```
 * `pnpm dev` 的端口/资源约束与主进程热重载由 `scripts/dev.mjs` 和 Vite 配置决定；不要另起未托管的开发服务器。
-* **已知基线**：在未配置真实 Provider 凭据/测试网关的环境中，`tests/scripts/real-provider-generation-qualification.test.ts` 会出现环境性失败（当前基线 7 项失败）；它是真实 Provider 资格验证，不应为通过它而删弱测试。除此之外，任何 Node/browser 失败都应视为本次改动回归。历史浏览器失败 `chapter-card-ledger-ux` 的旧术语断言已修复，当前浏览器套件全绿。
+* 全量 Node、显式 node:test 与浏览器套件必须全部通过，没有允许保留的已知失败项；不得用跳过测试、删除断言或把失败归为环境问题来掩盖回归。
 
 ---
 

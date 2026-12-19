@@ -21,7 +21,7 @@ const sessionGatedAsyncFiles = [
 ]
 
 describe('UI project session gates', () => {
-  it('uses the full project id + lease gate in every migrated UI surface', () => {
+  it('uses the full frozen project session gate in every migrated UI surface', () => {
     for (const file of sessionGatedAsyncFiles) {
       const content = source(file)
       expect(content, file).toContain('captureProjectSession')
@@ -52,7 +52,7 @@ describe('UI project session gates', () => {
     expect(draftEditor).toContain('retryFinalizationPublication(finalizationId, projectSession)')
   })
 
-  it('freezes the lease before the export directory picker and clear confirmation await', () => {
+  it('freezes the project session before the export directory picker and clear confirmation await', () => {
     const exportDialog = source('src/components/dialogs/ExportDialog.tsx')
     const clearDialog = source('src/components/dialogs/ClearProjectDataDialog.tsx')
 

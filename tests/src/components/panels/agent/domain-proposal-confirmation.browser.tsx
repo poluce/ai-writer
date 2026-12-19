@@ -132,7 +132,7 @@ describe('Agent domain proposal confirmation', () => {
     expect(invoke).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps approval when the same book was reopened with a new lease', async () => {
+  it('keeps approval when the same book is reopened', async () => {
     useLocaleStore.setState({ locale: 'en-US', initialized: true })
     useProjectStore.setState({ currentProject: { ...project} as never })
     await act(async () => root.render(<ConfirmCard toolCall={{

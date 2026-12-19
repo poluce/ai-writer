@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAgentStore } from '../../../../src/stores/agent-store'
-import {
-  flushAgentConversations,
-  loadProjectAgentConversations,
-} from '../../../../src/services/agent/conversation-archive'
+import { loadProjectAgentConversations } from '../../../../src/services/agent/conversation-archive'
 
 const invoke = vi.hoisted(() => vi.fn())
 
@@ -50,8 +47,4 @@ describe('single source of truth conversation archive', () => {
     expect(archive.conversations[0].title).toBe('项目会话 1')
   })
 
-  it('flushAgentConversations resolves immediately as a safe no-op without writing files', async () => {
-    await expect(flushAgentConversations()).resolves.toBeUndefined()
-    expect(invoke).not.toHaveBeenCalledWith('agent:save-global-conversations', expect.anything())
-  })
 })

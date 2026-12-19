@@ -15,7 +15,7 @@ interface PhysicalChapterSaveRequest {
 }
 
 /**
- * Persist a physical manuscript file only for the lease that initiated the save.
+ * Persist a physical manuscript file only for the frozen project session that initiated the save.
  * The settled snapshot leaves subsequent editor changes dirty instead of falsely
  * marking a newer edit as saved.
  */

@@ -18,7 +18,6 @@ import { useCharacterStore } from '../../stores/character-store'
 import { useDraftStore } from '../../stores/draft-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { getI18nState } from '../ui/i18n'
-import { subscribeAgentConversationPersistence } from '../../services/agent/conversation-archive'
 import {
   projectSessionContextFromProject,
   sameProjectSessionContext,
@@ -160,7 +159,6 @@ export function initProjectService(): void {
     ))
   )
 
-  subscribeAgentConversationPersistence()
   console.log('[ProjectService] 已初始化，事件监听已注册')
 }
 
