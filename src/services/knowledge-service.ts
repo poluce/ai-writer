@@ -9,10 +9,9 @@
 import type {
   AppErrorCode,
   AppFailure,
-  ProjectSessionContext,
 } from '../shared/ipc-channels'
 import { fsGrantReadFile } from './clients/file-client'
-import { kbBackfillVectors, kbClearAll, kbGetVectorlessCount, kbImportPlanningTextWithSession, kbListDocuments, kbRemoveDocument, kbStats } from './clients/knowledge-client'
+import { kbBackfillVectors, kbClearAll, kbGetVectorlessCount, kbListDocuments, kbRemoveDocument, kbStats } from './clients/knowledge-client'
 import { dialogSelectKnowledgeFiles } from './clients/window-client'
 
 
@@ -117,12 +116,4 @@ export async function selectPlanningMaterials(): Promise<PlanningMaterial[]> {
     materials.push({ fileName: grant.displayName, text: result.content })
   }
   return materials
-}
-
-/** 将普通创作资料写入当前冻结项目的 project-knowledge 语料。 */
-export async function importPlanningMaterial(
-  projectSession: ProjectSessionContext,
-  material: PlanningMaterial,
-) {
-  return kbImportPlanningTextWithSession(projectSession, material.text, material.fileName, projectSession.projectPath)
 }

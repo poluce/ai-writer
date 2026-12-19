@@ -123,19 +123,6 @@ export function registerKBController(): void {
     ))
   })
 
-  registerKnowledgeBaseHandler('kb:import-planning-text', async (_event, text: string, fileName: string, expectedProjectPath: string) => {
-    const projectPath = requireProjectPath(expectedProjectPath)
-    const embedding = resolveEmbeddingCallConfig()
-    return knowledgeBaseLoader.run((kb) => kb.importText(
-      text,
-      fileName,
-      projectPath,
-      embedding.protocol,
-      embedding.model,
-      { mode: 'fts-only' },
-    ))
-  })
-
   registerKnowledgeBaseHandler('kb:search', async (_event, query: string, topK: number | undefined, expectedProjectPath: string) => {
     const projectPath = requireProjectPath(expectedProjectPath)
     const embConfig = getEmbeddingConfig()

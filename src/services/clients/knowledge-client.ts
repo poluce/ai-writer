@@ -29,10 +29,6 @@ export function kbGetVectorRebuildStatusWithSession(projectSession: ProjectSessi
 export function kbGetVectorlessCount(...args: AllInvokeChannels['kb:get-vectorless-count']['args']): Promise<AllInvokeChannels['kb:get-vectorless-count']['return']> {
   return ipc.invoke('kb:get-vectorless-count', ...args)
 }
-export function kbImportPlanningTextWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['kb:import-planning-text']['args']): Promise<AllInvokeChannels['kb:import-planning-text']['return']> {
-  return ipc.invokeWithProjectSession(projectSession, 'kb:import-planning-text', ...args)
-}
-
 export function kbImportTextWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['kb:import-text']['args']): Promise<AllInvokeChannels['kb:import-text']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'kb:import-text', ...args)
 }

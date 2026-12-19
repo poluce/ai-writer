@@ -125,8 +125,7 @@ function SessionImportButton({ session, compact, disabled }: Props & { session: 
         return
       }
       // 发送前披露：粘贴的正文与经授权读取的文件全文都会发往用户配置的第三方端点，
-      // 必须先告知模型与端点并取得同意，不同意则一个字节都不发。创作资料入口
-      // （KnowledgeOverview）对同一个操作有同一约束，这里保持一致。
+      // 必须先告知模型与端点并取得同意，不同意则一个字节都不发。
       // confirm 自带模态，先让出本组件的 focus trap，问完再收回；草稿保持原样。
       setOpen(false)
       const allowed = await confirm(text(
