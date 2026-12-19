@@ -33,7 +33,7 @@ const models = [
 
 /**
  * 初始化现在还会读一次全局配置：全局默认思考强度与各创作环节的模型调度。
- * 这份配置跟着 init 的同一次 flight 落地，所以下面的 mock 与断言都要带上它。
+ * 这份配置跟着初始化时的同一次加载流程生效，所以下面的测试替身和断言都要带上它。
  */
 const runtimeConfig = {
   defaultThinkingLevel: 'high',

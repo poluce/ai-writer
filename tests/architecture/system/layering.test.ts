@@ -8,17 +8,19 @@ import {
 } from '../helpers/dependency-graph'
 
 /**
- * 分层契约测试 — 模块间低耦合的可执行守护（fitness function）。
+ * 分层规则测试：用可执行检查守住模块之间的依赖方向。
  *
- * 每条规则对应一条架构不变量，违规时直接红灯并打印证据路径：
- *  R1 状态层/服务层/共享层不得依赖视图层（components）
- *  R2 共享契约层不得依赖任何业务上层（stores/services/components）
- *  R3 主进程的运行时闭包不得进入渲染层传输/状态/视图/应用编排（ipc-client、stores、application、components）
- *  R4 根级辅助层（hooks/utils/lib/tokens/i18n）不得依赖业务层
- *  R5 运行时（值）依赖图约束：
- *     R5a shared 与 electron 子图必须是无环 DAG
- *     R5b 全图（src + electron）无环——新增任何静态值边或动态 import() 环都会红灯
- * 进一步的双向依赖/基础设施泄漏由同目录 coupling.test.ts 的 R6–R11 守护。
+ * 每条规则对应一条架构约束，违规时测试直接失败并列出证据路径：
+ *  R1 状态层、服务层、共享层不得依赖界面组件（components）。
+ *  R2 共享契约层不得依赖状态仓库、服务层或界面组件。
+ *  R3 主进程的运行时依赖链不得进入界面层的通信、状态、视图或应用编排代码
+ *     （ipc-client、stores、application、components）。
+ *  R4 根级辅助代码（hooks/utils/lib/tokens/i18n）不得依赖业务层。
+ *  R5 运行时依赖约束：
+ *     R5a 共享代码与主进程代码的运行时依赖不得形成循环。
+ *     R5b 全仓库（src 与 electron）的运行时依赖不得形成循环；
+ *         新增任何静态值依赖或动态 import() 循环都会失败。
+ * 进一步的双向依赖和基础设施泄漏由同目录 coupling.test.ts 的 R6–R11 检查。
  */
 
 const VALUE_EDGE_ROOTS = ['src/shared', 'electron']

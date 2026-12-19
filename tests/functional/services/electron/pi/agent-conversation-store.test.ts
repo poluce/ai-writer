@@ -209,8 +209,8 @@ interface LegacyFixtureOptions {
 }
 
 /**
- * 按真实 v4 存档形状写一个测试 fixture：header 行 + 一行的 op 数组 +
- * 其余逐行单 op（entry / value / list 形状与旧会话实例一致）。
+ * 按真实旧版第 4 版会话文件的结构写一份测试数据：第一行是文件头，接下来一行是
+ * 操作数组，其余每行一个操作（条目、值、列表的形状与旧会话实例一致）。
  * 只写入临时项目目录，绝不触碰真实用户项目。
  */
 function writeLegacySession(projectPath: string, options: LegacyFixtureOptions): {

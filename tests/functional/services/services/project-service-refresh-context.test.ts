@@ -153,7 +153,7 @@ describe('ProjectService REFRESH_RESOURCE project identity', () => {
         finalizationPublication: 'published',
       })
     })
-    // 启动阶段不再预读任何助手存档，与本次刷新无关；除此之外不应发生任何 IPC。
+// 启动阶段不再预读任何助手存档，与本次刷新无关；除此之外不应发生任何页面与主进程通信请求。
     expect(mocks.invoke.mock.calls).toHaveLength(0)
   })
 

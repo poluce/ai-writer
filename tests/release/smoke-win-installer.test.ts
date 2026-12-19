@@ -10,9 +10,9 @@ const installerScript = resolve('scripts/smoke-win-installer.ps1')
 const releaseMonitorScript = resolve('scripts/monitor-win-release-gate.ps1')
 const WINDOWS_POWERSHELL_INTEGRATION_TIMEOUT_MS = 30_000
 /**
- * Windows PowerShell 5.1 默认按控制台代码页输出（中文机器上是 CP936），
- * 而这里用 utf8 读取子进程输出，会把中文窗口标题读成乱码。调用库函数前
- * 显式把输出编码固定为无 BOM 的 UTF-8。
+ * Windows PowerShell 5.1 默认按控制台代码页输出（中文机器上是代码页 936），
+ * 而这里用 UTF-8 读取子进程输出，会把中文窗口标题读成乱码。调用库函数前
+ * 显式把输出编码固定为不带字节顺序标记的 UTF-8。
  */
 const UTF8_OUTPUT_PRELUDE = '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding'
 

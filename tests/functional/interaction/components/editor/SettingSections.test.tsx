@@ -45,7 +45,7 @@ describe('SettingSection component', () => {
     expect(markup).toContain('核心大纲')
     expect(markup).toContain('清除')
     expect(markup).toContain('AI 生成')
-    // Clear button appears before AI generate button in DOM order
+// 页面显示顺序中，清除按钮位于 AI 生成按钮之前。
     const clearIndex = markup.indexOf('清除')
     const generateIndex = markup.indexOf('AI 生成')
     expect(clearIndex).toBeGreaterThan(0)

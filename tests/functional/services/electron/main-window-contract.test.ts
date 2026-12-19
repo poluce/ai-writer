@@ -35,7 +35,7 @@ describe('Electron main window chrome contract', () => {
       expect(ipcChannels).toContain(`'${channel}'`)
       expect(windowClient).toContain(`'${channel}'`)
     }
-    // P2 后渲染层不直接写 channel：标题栏经 window 领域客户端发出窗口控制调用。
+    // 标题栏不直接写通信通道名，而是通过 window 领域客户端发出窗口控制调用。
     expect(titleBar).toContain("from '../../services/clients/window-client'")
     for (const control of ['windowMinimize', 'windowToggleMaximize', 'windowClose']) {
       expect(titleBar).toContain(`${control}(`)

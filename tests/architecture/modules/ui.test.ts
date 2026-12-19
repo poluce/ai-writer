@@ -4,7 +4,7 @@ import { loadSources, type ImportEdge } from '../helpers/dependency-graph'
 
 /**
  * 界面模块边界：组件只通过应用层适配器读语言/发事件，纯展示组件不接状态与业务。
- * 不检查具体文案、JSX 写法或某个组件必须调用哪个函数。
+ * 不检查具体文案、界面模板写法或某个组件必须调用哪个函数。
  */
 
 const sources = loadSources()

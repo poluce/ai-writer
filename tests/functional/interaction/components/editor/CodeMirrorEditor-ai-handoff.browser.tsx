@@ -40,7 +40,7 @@ beforeEach(() => {
   originalSendMessage = useAgentStore.getState().sendMessage
   sendMessage = vi.fn<(content: string, type?: string) => Promise<void>>(async () => {})
   // 只替换派发入口：本用例断言的是"有没有把正确的任务交给助手"，
-  // 助手内部那一轮（含 IPC）不是这里要覆盖的范围。
+// 助手内部那一轮（包含与主进程的通信）不是这里要覆盖的范围。
   useAgentStore.setState({ sendMessage, composerCitations: [] })
   useLocaleStore.setState({ locale: 'zh-CN' })
 

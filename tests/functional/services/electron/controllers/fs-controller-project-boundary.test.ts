@@ -46,9 +46,9 @@ function capabilityPath(capability: SecureFileCapability): string {
     : capability.rootPath
 }
 
-// The production controller has no Node fs fallback. This seam makes the lease
-// timing visible while preserving the same beforeReplace commit boundary that
-// the Windows handle helper exposes.
+// 生产环境的主进程控制入口没有退回到 Node 文件接口的备用路径。这里的可替换文件接口
+// 用于观察资源租约的时机，同时保持与 Windows 目录句柄辅助程序相同的提交边界：
+// 在替换文件之前先确认租约仍然有效。
 const testFileSystem: WindowsSafeFileSystem = {
   async readBytes(capability) {
     return fsPromises.readFile(capabilityPath(capability))

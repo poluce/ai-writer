@@ -140,7 +140,7 @@ describe('Darwin handle-bound secure file system', () => {
   })
 })
 
-describe.runIf(process.platform === 'win32')('Windows handle-bound secure file system', () => {
+describe.runIf(process.platform === 'win32')('Windows 上按已打开目录的原始身份校验权限的安全文件操作', () => {
   it('rejects a selected file that grows past the caller byte budget', async () => {
     const fixture = fixtureRoot()
     const selectedRoot = path.join(fixture, 'selected')
@@ -530,7 +530,7 @@ describe.runIf(process.platform === 'win32')('Windows handle-bound secure file s
   })
 })
 
-describe.runIf(process.platform === 'darwin')('Darwin handle-bound secure file system', () => {
+describe.runIf(process.platform === 'darwin')('macOS 上按已打开目录的原始身份校验权限的安全文件操作', () => {
   it('rejects read, list, and write after the selected root is replaced by an ordinary directory', async () => {
     const fixture = fixtureRoot()
     const selectedRoot = path.join(fixture, 'selected')

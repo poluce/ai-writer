@@ -13,17 +13,18 @@ import {
 } from '../helpers/coupling-baseline'
 
 /**
- * 耦合预算契约（ratchet）— 在 R1–R5“方向与无环”之外，收紧容易蔓延的跨层访问。
+ * 模块之间的耦合约束与只减不增的允许例外清单。
  *
- * 所有 *_BASELINE 清单只减不增：新代码必须满足最终规则；迁移阶段完成后清空对应基线。
- *  R6 services 不得依赖 stores / application / components
- *  R7 stores 不得依赖 application / components
- *  R8 通用 IPC 传输只能由领域客户端使用：
- *     R8a components/stores 不得直接导入 src/services/ipc-client.ts
- *     R8b src 中只有 src/services/clients/** 与 ipc-client.ts 可以写原始 channel 调用或 window.velaAPI
- *  R9 主进程仅 repository 与 database-lifecycle 适配层可以导入 electron/database.ts
- *  R10 components/ui 纯展示组件不得读取 stores
- *  R11 store→store 运行时值边只减不增：当前剩余边登记在基线中并注明原因
+ * 在 R1–R5 检查“依赖方向与无环”之外，这里收紧容易扩散的跨层访问。
+ * 所有 *_BASELINE 清单只减不增：新代码必须直接满足最终规则；迁移阶段完成后清空对应例外清单。
+ *  R6 服务层代码不得依赖状态仓库、应用编排层或界面组件。
+ *  R7 状态仓库不得依赖应用编排层或界面组件。
+ *  R8 通用的前后台通信传输模块只能由领域数据访问客户端使用：
+ *     R8a 界面组件和状态仓库不得直接导入 src/services/ipc-client.ts。
+ *     R8b src 中只有 src/services/clients/** 与 ipc-client.ts 可以调用原始通信通道或 window.velaAPI。
+ *  R9 主进程只有数据存储层和数据库生命周期适配层可以导入 electron/database.ts。
+ *  R10 components/ui 纯展示组件不得读取状态仓库。
+ *  R11 状态仓库之间直接读取的运行时依赖只减不增：当前剩余项登记在允许清单中并注明原因。
  */
 
 const TRANSPORT = 'src/services/ipc-client.ts'

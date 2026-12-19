@@ -53,8 +53,8 @@ interface PreloadCall {
 }
 
 /**
- * 模拟 preload 暴露的 window.velaAPI：把渲染层领域客户端的调用转交给真实
- * 注册的 IPC handler，不 mock controller 或任何持久化层。
+ * 模拟页面预加载脚本暴露的 window.velaAPI：把界面层领域客户端的调用转交给真实
+ * 注册的请求处理函数，不替换主进程控制入口或任何持久化层。
  */
 function installPreloadBridge(calls: PreloadCall[]): void {
   const invoke = async (channel: string, ...args: unknown[]): Promise<unknown> => {

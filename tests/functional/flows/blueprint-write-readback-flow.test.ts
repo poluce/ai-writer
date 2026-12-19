@@ -42,7 +42,7 @@ interface PreloadCall {
   args: unknown[]
 }
 
-/** 模拟 preload 暴露的 window.velaAPI，只转交到真实注册的 db:* handler。 */
+/** 模拟页面预加载脚本暴露的 window.velaAPI，只把调用转交给真实注册的目录数据请求处理函数（db:*）。 */
 function installPreloadBridge(calls: PreloadCall[]): void {
   const invoke = async (channel: string, ...args: unknown[]): Promise<unknown> => {
     calls.push({ channel, args })
