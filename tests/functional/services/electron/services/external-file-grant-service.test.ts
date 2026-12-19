@@ -66,7 +66,7 @@ describe('ExternalFileGrantService', () => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
-  it('拒绝包含真实 NUL 字符的相对路径', () => {
+  it('拒绝包含真实空字符（NUL）的相对路径', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-external-grant-root-'))
     const grants = new ExternalFileGrantService({
       now: () => 1_000,

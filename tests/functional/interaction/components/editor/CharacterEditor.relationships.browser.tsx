@@ -140,7 +140,7 @@ describe('CharacterEditor relationship field', () => {
     expect(relationshipField?.value).not.toContain('[{')
   })
 
-  it('uses English repair guidance when the UI locale is English', async () => {
+  it('uses English repair guidance when the interface locale is English', async () => {
     const unknownJson = '[{"participant":"陆云飞","status":"待确认"}]'
     useLocaleStore.setState({ locale: 'en-US' })
     useCharacterStore.setState({

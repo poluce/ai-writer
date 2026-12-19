@@ -191,7 +191,7 @@ describe('Windows heavy integration timeout contract', () => {
 })
 
 describe('Windows 正式应用内更新端到端验证的约定', () => {
-  it('allocates monitor control sequences from the shared durable JSONL stream', () => {
+  it('从共用的逐行 JSON 持久记录中分配监控序号', () => {
     const root = temporaryRoot()
     const controlPath = join(root, 'control.jsonl')
     writeFileSync(controlPath, [
@@ -300,7 +300,7 @@ describe('Windows 正式应用内更新端到端验证的约定', () => {
     })).toBeNull()
   })
 
-  it('exposes a CLI with only release-tag and evidence-root inputs', () => {
+  it('暴露的命令行工具只接受发布标签和证据根目录两个输入', () => {
     expect(parseWindowsInAppUpdateE2eCli([
       'prepare',
       '--from-tag', 'v0.5.2',
@@ -317,7 +317,7 @@ describe('Windows 正式应用内更新端到端验证的约定', () => {
     ])).toThrow('Usage:')
   })
 
-  it('keeps the dispatch-only workflow and real UI/update evidence requirements explicit', () => {
+  it('keeps the dispatch-only workflow and real interface/update evidence requirements explicit', () => {
     const workflow = readFileSync(resolve(process.cwd(), '.github/workflows/windows-in-app-update-e2e.yml'), 'utf8')
     const powershell = readFileSync(resolve(process.cwd(), 'scripts/windows-in-app-update-e2e.ps1'), 'utf8')
     const orchestration = readFileSync(resolve(process.cwd(), 'scripts/windows-in-app-update-e2e.mjs'), 'utf8')
@@ -418,7 +418,7 @@ describe('Windows 正式应用内更新端到端验证的约定', () => {
     expect(powershell).toContain('function Get-E2eInstallRootFingerprint')
   })
 
-  it('persists and uploads the three live UI lifecycle screenshots', () => {
+  it('persists and uploads the three live interface lifecycle screenshots', () => {
     const workflow = readFileSync(resolve(process.cwd(), '.github/workflows/windows-in-app-update-e2e.yml'), 'utf8')
     const driver = readFileSync(resolve(process.cwd(), 'scripts/windows-in-app-update-e2e-driver.mjs'), 'utf8')
 

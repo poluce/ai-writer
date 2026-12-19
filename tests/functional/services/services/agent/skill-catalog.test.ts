@@ -121,7 +121,7 @@ describe('agent skill catalog', () => {
     expect(invoke.mock.calls).toHaveLength(callsAfterLoad)
   })
 
-  it('shares one display-name and description rule with the skill list UI', () => {
+  it('shares one display-name and description rule with the skill list interface', () => {
     const skill = userSkill()
     expect(skillDisplayName(skill, 'zh-CN')).toBe('场景塑造')
     expect(skillDisplayName(skill, 'en-US')).toBe('Scene Craft')

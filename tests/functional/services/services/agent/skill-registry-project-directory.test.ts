@@ -21,7 +21,7 @@ vi.mock('../../../../../src/services/ipc-client', () => ({
 import type { ProjectData } from '../../../../../src/shared/ipc-channels'
 import { setActiveProjectSnapshot } from '../../../../../src/shared/project-session-context'
 
-/** 当前项目身份通过共享快照登记处提供（skill-registry 只读镜像，不读 Store）。 */
+/** 当前项目身份通过共享快照登记处提供（技能注册表只读取镜像，不直接读取状态仓库）。 */
 function registerCurrentProject(): void {
   setActiveProjectSnapshot({ ...currentProject } as ProjectData)
 }

@@ -202,7 +202,7 @@ describe('workflow pause at a safe step boundary', () => {
     ['en-US', 'zh-CN'],
     ['en-US', 'en-US'],
   ] as const)(
-    'freezes writing language %s and UI locale %s independently for the whole run',
+    'freezes writing language %s and interface locale %s independently for the whole run',
     async (writingLanguage, uiLocale) => {
       const project = useProjectStore.getState().currentProject!
       useProjectStore.setState({
@@ -258,7 +258,7 @@ describe('workflow pause at a safe step boundary', () => {
     },
   )
 
-  it('keeps store-owned success and pause logs in the UI locale frozen at launch', async () => {
+  it('keeps store-owned success and pause logs in the interface locale frozen at launch', async () => {
     useLocaleStore.setState({ locale: 'en-US' })
     let finishFirstStep: (() => void) | undefined
 
@@ -300,7 +300,7 @@ describe('workflow pause at a safe step boundary', () => {
     expect(messages).not.toMatch(/\[(?:开始|执行|暂停|继续|完成)\]/u)
   })
 
-  it('keeps cancellation status and logs in the launch UI locale after the global locale changes', async () => {
+  it('keeps cancellation status and logs in the launch interface locale after the global locale changes', async () => {
     useLocaleStore.setState({ locale: 'en-US' })
     let finishStep: (() => void) | undefined
     const completion = useWorkflowStore.getState().startWorkflow({
@@ -331,7 +331,7 @@ describe('workflow pause at a safe step boundary', () => {
     expect(messages).not.toMatch(/\[(?:取消|失败)\]/u)
   })
 
-  it('keeps the store failure wrapper in the launch UI locale while preserving the original error', async () => {
+  it('keeps the store failure wrapper in the launch interface locale while preserving the original error', async () => {
     useLocaleStore.setState({ locale: 'en-US' })
 
     await useWorkflowStore.getState().startWorkflow({

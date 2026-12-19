@@ -187,7 +187,7 @@ describe('AgentSessionManager', () => {
     expect(await manager.discard('conv-1')).toEqual({ success: true })
     expect(store.delete).toHaveBeenCalledWith('conv-1')
     expect(h.sessions[0].close).toHaveBeenCalled()
-    // harness 关会话时也关掉了 Pi 会话，store 必须松手，下一次才打得到盘。
+    // 会话运行器关闭会话时也关掉了 Pi 会话，会话存储必须释放它，下一次才能继续读写磁盘。
     expect(store.forget).toHaveBeenCalledWith('conv-1')
     expect(manager.abort('conv-1')).toEqual({ success: false })
   })

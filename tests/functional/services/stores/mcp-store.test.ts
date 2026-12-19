@@ -24,7 +24,7 @@ beforeEach(() => {
   })
 })
 
-describe('renderer MCP trust boundary', () => {
+describe('renderer external tool protocol (MCP) trust boundary', () => {
   it('initializes and connects using safe server ids only', async () => {
     mocks.invoke.mockImplementation(async (channel: string) => {
       if (channel === 'mcp:get-config-path') return 'C:/isolated/.vela/mcp_config.json'
@@ -73,7 +73,7 @@ describe('renderer MCP trust boundary', () => {
     expect(useMCPStore.getState()).toMatchObject({ loading: false, error: null })
   })
 
-  it('keeps the renderer free of any tool registry: MCP tools execute in the main-process Pi Agent', () => {
+  it('keeps the renderer free of any tool registry: external tool protocol (MCP) tools execute in the main-process Pi Agent', () => {
     useMCPStore.setState({
       tools: [{
         name: 'write_remote',
@@ -95,7 +95,7 @@ describe('renderer MCP trust boundary', () => {
   })
 })
 
-describe('renderer MCP server management', () => {
+describe('renderer external tool protocol (MCP) server management', () => {
   beforeEach(() => {
     useMCPStore.setState({ configs: [] })
   })

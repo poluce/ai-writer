@@ -73,8 +73,8 @@ describe('patchGoogleSamplingPayload', () => {
     expect(patchGoogleSamplingPayload(undefined, { temperature: 0.4, maxTokens: 512 })).toBeUndefined()
   })
 
-  // pi-ai 把"关思考"实现成 Gemini 3 Flash 的最低等级 MINIMAL，而 Google API 上游
-  // 直接 400："Thinking level MINIMAL is not supported for this model"。
+  // pi-ai 把“关闭思考”实现成 Gemini 3 Flash 的最低等级 MINIMAL，而 Google 接口上游
+  // 直接返回 400："Thinking level MINIMAL is not supported for this model"。
   it('globally lifts deprecated MINIMAL thinking level to LOW across all Gemini models without regex', () => {
     for (const model of ['gemini-3.8-flash', 'gemini-3.8-flash-high', 'gemini-3.7-flash-low', 'gemini-3-flash', 'gemini-flash-latest']) {
       const payload = {

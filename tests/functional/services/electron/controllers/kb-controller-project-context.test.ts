@@ -127,7 +127,7 @@ describe('knowledge-base controller project context guard', () => {
     expect(mocks.run).not.toHaveBeenCalled()
   })
 
-  it('forces planning material imports through the FTS-only knowledge path', async () => {
+  it('forces planning material imports through the full-text-search-only knowledge path', async () => {
     const importText = vi.fn().mockResolvedValue({ success: true, docId: 'planning-doc' })
     mocks.run.mockImplementation(async operation => operation({ importText }))
 

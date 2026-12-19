@@ -149,7 +149,7 @@ describe('writer console visual fidelity contract', () => {
     expect(css).toContain('.writer-command-button')
   })
 
-  it('keeps visible editor and workflow UI on the Lucide icon system', () => {
+  it('keeps visible editor and workflow interface on the Lucide icon system', () => {
     const visibleEditors = editorFiles.map(visibleJsxSource).join('\n')
     const visibleWorkflows = workflowFiles.map(visibleWorkflowSource).join('\n')
     const exportLogs = source('src/application/export/export-service.ts')

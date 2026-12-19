@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SerialTaskQueue } from '../../../../../../electron/pi/agent-conversation/serial-task-queue'
 
 describe('SerialTaskQueue', () => {
-  it('runs queued operations strictly in FIFO order, waiting for async predecessors', async () => {
+  it('按严格的先入先出顺序运行排队操作，并等待前面的异步操作完成', async () => {
     const queue = new SerialTaskQueue()
     const events: string[] = []
 

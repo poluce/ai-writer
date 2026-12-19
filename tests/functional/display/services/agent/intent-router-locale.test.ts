@@ -11,7 +11,7 @@ import { parseSkillMd, skillRegistry } from '../../../../../src/services/agent/s
 afterEach(() => skillRegistry.clear())
 
 describe('Agent intent menu locale', () => {
-  it('returns English built-in commands and mention targets without Chinese UI copy', () => {
+  it('returns English built-in commands and mention targets without Chinese interface copy', () => {
     const commands = getAllSlashCommands('en-US')
     const mentions = getAllMentionTargets('en-US')
 

@@ -136,7 +136,7 @@ describe('知识库向量维度', () => {
     })
   })
 
-  it('FTS-only 文档不依赖向量列，仍可导入和检索', async () => {
+  it('仅全文检索文档不依赖向量列，仍可导入和检索', async () => {
     const projectPath = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-vector-fts-only-'))
     projects.push(projectPath)
 

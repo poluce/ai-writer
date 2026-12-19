@@ -20,7 +20,7 @@ it('preserves complete workflow titles in Chinese and English completion notific
   const workflowComplete = vi.fn()
   const completedRun = { id: 'run-1', title: '' }
   let english = false
-  // Execute the actual App event handler without mounting unrelated application panels.
+// 运行应用真实的事件处理函数，不挂载无关的界面面板。
   const notify = runInNewContext(`(${handler!.getText(source)})`, {
     sameProjectSessionContext: () => true,
     projectSessionContextFromProject: () => ({}),

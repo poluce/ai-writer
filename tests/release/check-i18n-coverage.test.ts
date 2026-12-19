@@ -49,7 +49,7 @@ describe('i18n coverage boundary scanner', () => {
     }
   })
 
-  it('rejects raw renderer alerts and raw main-process return errors in real UI routes', () => {
+  it('rejects raw renderer alerts and raw main-process return errors in real interface routes', () => {
     const root = mkdtempSync(join(tmpdir(), 'ai-novel-i18n-boundary-'))
     try {
       writeFixture(root, 'src/stores/project-store.ts', `

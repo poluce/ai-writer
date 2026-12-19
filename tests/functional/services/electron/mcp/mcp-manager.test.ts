@@ -49,7 +49,7 @@ afterEach(async () => {
   fs.rmSync(velaHome, { recursive: true, force: true })
 })
 
-describe('MCP trusted configuration boundary', () => {
+describe('external tool protocol (MCP) trusted configuration boundary', () => {
   it('uses the isolated VELA_HOME and distinguishes a missing config', async () => {
     expect(mcpManager.getDefaultConfigPath()).toBe(path.join(velaHome, 'mcp_config.json'))
     await expect(mcpManager.loadConfig()).resolves.toEqual({ status: 'missing', servers: [] })
@@ -201,7 +201,7 @@ describe('MCP trusted configuration boundary', () => {
     expect(openSessionMock).not.toHaveBeenCalled()
   })
 
-  it('connects a loaded stdio server through the official SDK', async () => {
+  it('通过官方工具包连接已加载的标准输入输出（stdio）外部工具协议（MCP）服务器', async () => {
     writeConfig({
       mcpServers: {
         hidden_window_test: {
@@ -225,7 +225,7 @@ describe('MCP trusted configuration boundary', () => {
     }))
   })
 
-  it('connects a loaded SSE server through the official SDK', async () => {
+  it('通过官方工具包连接已加载的服务器推送事件（SSE）服务器', async () => {
     writeConfig({ mcpServers: { remote: { url: 'https://example.invalid/sse' } } })
     openSessionMock.mockResolvedValue(fakeSession())
     await mcpManager.loadConfig()
@@ -238,7 +238,7 @@ describe('MCP trusted configuration boundary', () => {
     }))
   })
 
-  it('rejects when MCP session initialization fails and preserves an error status', async () => {
+  it('rejects when external tool protocol (MCP) session initialization fails and preserves an error status', async () => {
     writeConfig({ mcpServers: { broken: { command: 'node' } } })
     openSessionMock.mockRejectedValue(new Error('SECRET_INITIALIZE_ERROR_MARKER'))
     await mcpManager.loadConfig()
@@ -277,7 +277,7 @@ describe('MCP trusted configuration boundary', () => {
   })
 })
 
-describe('MCP server management (settings page)', () => {
+describe('external tool protocol (MCP) server management (settings page)', () => {
   function readConfigFile(): Record<string, unknown> {
     return JSON.parse(fs.readFileSync(path.join(velaHome, 'mcp_config.json'), 'utf8'))
   }
@@ -295,7 +295,7 @@ describe('MCP server management (settings page)', () => {
     })
   })
 
-  it('creates an SSE server with its URL and nothing else', async () => {
+  it('创建使用服务器推送事件（SSE）的服务器，只设置其地址，不附加其他字段', async () => {
     await mcpManager.saveServer({ id: 'remote', url: 'https://example.invalid/sse' })
 
     expect(readConfigFile()).toEqual({

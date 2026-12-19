@@ -230,9 +230,8 @@ describe.runIf(process.platform === 'win32')('Windows 上按已打开目录的�
     fs.writeFileSync(legacyTarget, 'inside', 'utf8')
     fs.writeFileSync(path.join(outsideRoot, 'secret.txt'), 'outside', 'utf8')
 
-    // This mirrors the old controller flow: it validates a string path, then
-    // performs a separate path-based read. The validation succeeds before the
-    // attacker swaps the guarded segment.
+    // 这里模拟旧的主进程控制入口流程：先校验字符串路径，再单独按路径读取文件。
+    // 攻击者在校验通过之后、读取之前替换受保护的路径片段。
     expect(fs.realpathSync.native(legacyTarget)).toContain('selected')
     replaceWithOutsideJunction(selectedRoot, outsideRoot)
 

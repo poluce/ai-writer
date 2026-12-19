@@ -65,7 +65,7 @@ afterEach(async () => {
   useMCPStore.setState(originalMCPState, true)
 })
 
-describe('Agent reachable UI locale', () => {
+describe('Agent reachable interface locale', () => {
   it('renders slash commands, mentions, the header skill menu, and disabled menu copy in English', async () => {
     await act(async () => root.render(
       <div>

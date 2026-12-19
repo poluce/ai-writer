@@ -63,7 +63,7 @@ describe('useI18n component adapter', () => {
     expect(container?.querySelector('[data-locale]')?.getAttribute('data-locale')).toBe('en-US')
     expect(container?.querySelector('[data-locale]')?.getAttribute('data-initialized')).toBe('true')
 
-    // Non-component callers read the same updated snapshot on demand.
+    // 非组件调用方按需读取同一份已更新的语言状态快照。
     expect(getI18nState().locale).toBe('en-US')
     expect(getI18nState().text('中文', 'English')).toBe('English')
   })

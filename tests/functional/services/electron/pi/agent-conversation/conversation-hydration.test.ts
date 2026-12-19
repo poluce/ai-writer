@@ -103,7 +103,7 @@ describe('compareConversationsNewestFirst', () => {
 })
 
 describe('buildConversationView', () => {
-  it('projects record fields, resolved session config and assistant type into the UI shape', () => {
+  it('projects record fields, resolved session config and assistant type into the interface shape', () => {
     const messages = [
       message('u1', 'user', '你好', 4000),
       message('a1', 'assistant', '回复', 5000),

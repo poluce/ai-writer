@@ -97,7 +97,7 @@ describe('助手功能的进程间通信桥接', () => {
     expect(useAgentStore.getState().composerCitations).toEqual([])
   })
 
-  it('creates the default conversation and /help response entirely in the frozen English UI locale', async () => {
+  it('creates the default conversation and /help response entirely in the frozen English interface locale', async () => {
     useLocaleStore.setState({ locale: 'en-US', initialized: true })
 
     await useAgentStore.getState().sendMessage('/help')

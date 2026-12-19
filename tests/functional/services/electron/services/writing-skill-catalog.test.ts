@@ -37,7 +37,7 @@ afterEach(() => {
 })
 
 describe('loadWritingSkillCatalog', () => {
-  it('loads a spec-shaped skill with the app extras from frontmatter', async () => {
+  it('加载符合技能规范并带有应用自定义文件头元数据的技能', async () => {
     const root = userRoot()
     writeSkill(root, 'scene-craft', `---
 name: scene-craft
@@ -68,7 +68,7 @@ stage: drafting
     expect(catalog.skills[0].filePath).toBe(path.join(root, 'scene-craft', 'SKILL.md'))
   })
 
-  it('parses YAML frontmatter the way the spec expects', async () => {
+  it('按技能规范解析文件开头由 YAML 书写的元数据', async () => {
     const root = userRoot()
     // 引号会被 YAML 解析器去掉；块标量折叠成一行——自家行解析器做不到这两条。
     writeSkill(root, 'quoted-skill', `---
@@ -107,7 +107,7 @@ description: ${'x'.repeat(1100)}
     expect(catalog.diagnostics.every(diagnostic => diagnostic.code === 'invalid_metadata')).toBe(true)
   })
 
-  it('honours frontmatter disable-model-invocation', async () => {
+  it('遵循文件头元数据中的“禁止模型调用”标记', async () => {
     const root = userRoot()
     writeSkill(root, 'internal-notes', `---
 name: internal-notes
@@ -120,7 +120,7 @@ disable-model-invocation: true
     expect(skill.disableModelInvocation).toBe(true)
   })
 
-  it('loads a root-level markdown file with skill frontmatter', async () => {
+  it('加载根目录下带技能文件头元数据的 Markdown 文件', async () => {
     const root = userRoot()
     fs.writeFileSync(path.join(root, 'loose-skill.md'), `---
 name: loose-skill

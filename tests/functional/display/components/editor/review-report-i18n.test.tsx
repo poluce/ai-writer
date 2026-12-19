@@ -11,7 +11,7 @@ afterEach(() => {
 })
 
 describe('ReviewReport locale behavior', () => {
-  it('renders English UI copy and Lucide severity icons when English is selected', () => {
+  it('renders English interface copy and Lucide severity icons when English is selected', () => {
     useLocaleStore.setState({ locale: 'en-US' })
 
     const html = renderToStaticMarkup(

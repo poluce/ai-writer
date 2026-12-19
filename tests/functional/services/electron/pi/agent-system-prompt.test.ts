@@ -89,7 +89,7 @@ describe('buildAssistantSystemPrompt', () => {
     expect(prompt).not.toContain('<available_skills>')
   })
 
-  it('localizes hard rules, identity, work rules, and L0 labels to en-US', () => {
+  it('把硬性规则、身份、工作规则和固定层级标签都本地化为英文（en-US）', () => {
     const blocks = resolveAssistantPromptBlocks('general', 'en-US')
     const prompt = buildAssistantSystemPrompt(blocks, core({ writingLanguage: 'en-US' }))
     expect(prompt).toContain('[Immutable system contract]')

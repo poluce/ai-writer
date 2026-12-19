@@ -111,8 +111,8 @@ describe('浮动条展示层', () => {
     await act(async () => page.getByRole('button', { name: '润色' }).click())
     expect(onRunAIAction).toHaveBeenCalledWith(expect.objectContaining({ key: 'refine' }))
 
-    // 切语言：store 里 `text` 的响应式身份由 action 刷新，这里直接改 state，
-    // 所以重新渲染一次让组件读到新的 locale（与真实切换后的行为一致）。
+    // 切换语言：状态仓库里 `text` 的响应式引用由操作刷新，这里直接修改状态，
+    // 所以重新渲染一次让组件读到新的语言（与真实切换后的行为一致）。
     await act(async () => useLocaleStore.setState({ locale: 'en-US' }))
     await act(async () => root.render(<Harness onRunAIAction={onRunAIAction} />))
     for (const label of ['Refine', 'Expand', 'Continue', 'Dialogue']) {

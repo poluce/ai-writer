@@ -16,7 +16,7 @@ describe('ConversationQueue', () => {
     expect(queue.isBusy()).toBe(false)
   })
 
-  it('queues concurrent tasks and executes them in strict FIFO order', async () => {
+  it('把并发任务排队，并按严格的先入先出顺序执行', async () => {
     const queue = new ConversationQueue()
     const log: string[] = []
 

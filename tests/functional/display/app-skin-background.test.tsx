@@ -18,7 +18,7 @@ function imageSkinCss(source = css): string {
 }
 
 describe('应用图片皮肤背景的对外接口', () => {
-  it('extracts identical image-skin CSS from LF and CRLF checkouts', () => {
+  it('extracts identical image-skin CSS from line-feed-only (LF) and carriage-return-plus-line-feed (CRLF) checkouts', () => {
     const lfSource = [
       '/* ===== 图片皮肤 ===== */',
       "[data-skin-readability='high-contrast'] :is(",

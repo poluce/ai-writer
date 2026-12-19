@@ -63,7 +63,7 @@ describe('character roster projection helpers', () => {
     expect(canonical[1]?.relationships).not.toBe(first.relationships)
   })
 
-  it('hashes text as UTF-8 SHA-256 and builds an order-insensitive full fact hash', () => {
+  it('按 UTF-8 编码文本并计算 SHA-256 哈希，生成不受条目顺序影响的事实摘要', () => {
     expect(hashRosterText('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
     expect(hashRosterText('角色图谱')).toBe(
       createHash('sha256').update('角色图谱', 'utf8').digest('hex'),

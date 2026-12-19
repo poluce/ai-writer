@@ -27,7 +27,7 @@ afterEach(() => {
 })
 
 describe('packaged release vector smoke', () => {
-  it('requires both the release-smoke environment flag and its one-time CLI token', () => {
+  it('同时要求发布冒烟验证的环境变量开关和只能使用一次的命令行工具令牌', () => {
     const token = 'a'.repeat(32)
     const args = ['AI Writer.exe', `--ai-novel-release-smoke=${token}`]
 

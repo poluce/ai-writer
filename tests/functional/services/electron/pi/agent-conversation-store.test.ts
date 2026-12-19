@@ -112,8 +112,8 @@ interface DurableWriter {
 }
 
 /**
- * 用真实的 pi-durable 可写 Harness 往一个会话的存储目录追加条目，模拟 AgentSession 的写入路径。
- * 调用方负责 close()；也可以在 close 前调用 store.listConversations() 验证只读并发读取。
+ * 用真实的 pi-durable 可写会话运行器往一个会话的存储目录追加条目，模拟 AgentSession 的写入路径。
+ * 调用方负责 close()；也可以在 close 前调用 store.listConversations() 验证并发只读读取。
  */
 async function openDurableWriter(storageDir: string): Promise<DurableWriter> {
   const storage = await openNodeJsonlStorage(storageDir, BACKGROUND_CONTEXT)
@@ -1451,7 +1451,7 @@ describe('MemorySessionRepo', () => {
 })
 
 describe('foldEntriesToMessages', () => {
-  it('folds raw entries into UI messages with toolCalls', () => {
+  it('folds raw entries into interface messages with toolCalls', () => {
     const entries: PiSessionEntry[] = [
       {
         id: 'e-1',

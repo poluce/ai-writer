@@ -59,7 +59,7 @@ afterEach(() => {
   while (unsubscribers.length > 0) unsubscribers.pop()?.()
 })
 
-describe('application UI event adapters', () => {
+describe('application interface event adapters', () => {
   it('forwards resource refresh emissions to globalEventBus listeners', () => {
     const seen: EventPayloadMap['REFRESH_RESOURCE'][] = []
     const off = globalEventBus.on('REFRESH_RESOURCE', payload => seen.push(payload))

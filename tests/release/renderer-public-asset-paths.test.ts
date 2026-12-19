@@ -27,7 +27,7 @@ function rendererSources(directory: string, collected: string[] = []): string[] 
 }
 
 describe('renderer public asset references', () => {
-  it('does not hardcode file:// incompatible absolute asset URLs in JSX attributes', () => {
+  it('does not hardcode file:// incompatible absolute asset URLs in interface template attributes', () => {
     // 打包后渲染进程以 file:// 加载 dist/index.html（base: './'）；`/logo.svg` 这类
     // 绝对路径会指向文件系统根目录。public 资源必须经 publicAssetUrl() 拼接 BASE_URL。
     const offenders: string[] = []

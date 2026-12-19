@@ -212,7 +212,7 @@ describe('execution tools with a LocalExecutionEnv', () => {
     expect(fs.readFileSync(path.join(root, 'duplicate.txt'), 'utf8')).toBe('重复一次\n重复二次')
   })
 
-  it('preserves CRLF line endings while editing', async () => {
+  it('preserves carriage-return-plus-line-feed (CRLF) line endings while editing', async () => {
     const { root, tools } = buildWorkspace()
     fs.writeFileSync(path.join(root, 'crlf.txt'), '第一行\r\n第二行\r\n')
     const edit = findTool(tools, 'edit')

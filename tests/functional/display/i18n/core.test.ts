@@ -27,7 +27,7 @@ describe('i18n core', () => {
     expect(localTranslate('en-US', 'missing.key')).toBe('missing.key')
   })
 
-  it('selects colocated UI copy and interpolates parameters', () => {
+  it('selects colocated interface copy and interpolates parameters', () => {
     expect(localize('zh-CN', '已关闭 {count} 个文件', 'Closed {count} files', { count: 3 }))
       .toBe('已关闭 3 个文件')
     expect(localize('en-US', '已关闭 {count} 个文件', 'Closed {count} files', { count: 3 }))

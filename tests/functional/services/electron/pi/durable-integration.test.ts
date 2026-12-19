@@ -109,7 +109,7 @@ describe('durable store + AgentSession integration', () => {
       expect(first.events.some(event => event.type === 'tool_call_complete')).toBe(true)
       expect(first.events.some(event => event.type === 'done')).toBe(true)
 
-      // The durable transcript is immediately readable through the store even before the session closes.
+      // 会话还没关闭时，持久化的对话记录就能通过会话存储立即读取。
       const liveList = await first.store.listConversations()
       const live = liveList.find(conversation => conversation.id === 'conv-integration')
       expect(live).toBeDefined()
@@ -167,7 +167,7 @@ describe('durable store + AgentSession integration', () => {
       })
       expect(fs.existsSync(path.join(projectPath, '.vela', SESSIONS_DIR))).toBe(false)
 
-      // Reopening the store again hydrates both turns.
+      // 再次打开会话存储时，能恢复两轮对话。
       const thirdStore = AgentConversationStore.forProject(projectPath)
       const reloaded = (await thirdStore.listConversations()).find(conversation => conversation.id === 'conv-integration')
       await thirdStore.close()

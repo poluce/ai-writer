@@ -80,7 +80,7 @@ afterEach(async () => {
   useLocaleStore.setState(originalLocaleState, true)
 })
 
-describe('MCP server settings management', () => {
+describe('external tool protocol (MCP) server settings management', () => {
   it('lists configured servers with their connection status and tool count', async () => {
     await act(async () => root?.render(<MCPSettings />))
 
@@ -115,7 +115,7 @@ describe('MCP server settings management', () => {
     await expect.element(page.getByText('new-server', { exact: true })).toBeVisible()
   })
 
-  it('switches to SSE transport and saves a URL', async () => {
+  it('切换为服务器推送事件（SSE）传输并保存地址', async () => {
     await act(async () => root?.render(<MCPSettings />))
 
     await act(async () => page.getByRole('button', { name: '添加服务器' }).click())

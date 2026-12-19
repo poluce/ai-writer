@@ -290,7 +290,7 @@ describe('project custom prompt session ownership', () => {
     ))).toBe(true)
   })
 
-  it('reloads Prompt settings by full project identity and gates async UI completion', () => {
+  it('reloads Prompt settings by full project identity and gates async interface completion', () => {
     const source = readFileSync(
       join(process.cwd(), 'src/components/settings/PromptSettings.tsx'),
       'utf8',

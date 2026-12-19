@@ -73,14 +73,14 @@ describe('sortLegacyCandidates', () => {
 })
 
 describe('isRemovableLegacySource', () => {
-  it('accepts jsonl files strictly inside the sessions root, case-insensitively', () => {
+  it('只接受严格位于会话根目录内的 .jsonl 文件，扩展名不区分大小写', () => {
     expect(isRemovableLegacySource(path.join(sessionsRoot, 'flat.jsonl'), sessionsRoot)).toBe(true)
     expect(isRemovableLegacySource(path.join(sessionsRoot, '--cwd--', 'nested.jsonl'), sessionsRoot)).toBe(true)
     expect(isRemovableLegacySource(path.join(sessionsRoot, '--cwd--', 'NESTED.JSONL'), sessionsRoot)).toBe(true)
     expect(isRemovableLegacySource(path.join(sessionsRoot, 'sub', 'dir', 'Mixed.JsonL'), sessionsRoot)).toBe(true)
   })
 
-  it('refuses the root itself, non-jsonl files and any path outside the sessions root', () => {
+  it('拒绝会话根目录本身、非 .jsonl 文件以及会话根目录之外的任何路径', () => {
     expect(isRemovableLegacySource(sessionsRoot, sessionsRoot)).toBe(false)
     expect(isRemovableLegacySource(path.join(sessionsRoot, 'keep.txt'), sessionsRoot)).toBe(false)
     expect(isRemovableLegacySource(path.join(sessionsRoot, 'notes.jsonl.bak'), sessionsRoot)).toBe(false)
@@ -94,7 +94,7 @@ describe('isRemovableLegacySource', () => {
 })
 
 describe('LegacySessionScanner.removeSources', () => {
-  it('deletes removable legacy files but leaves outside or non-jsonl paths untouched', async () => {
+  it('只删除可清理的旧会话文件，会话根目录之外或非 .jsonl 路径保持不变', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-legacy-sources-'))
     roots.push(root)
     const projectSessionsRoot = path.join(root, '.vela', 'agent-sessions')

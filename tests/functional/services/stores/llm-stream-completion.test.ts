@@ -22,7 +22,7 @@ import { setDialogPort } from '../../../../src/shared/dialog-port'
 
 setDialogPort({ alertError: vi.fn() })
 
-describe('LLM stream completion propagation', () => {
+describe('large language model stream completion propagation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.listeners.clear()

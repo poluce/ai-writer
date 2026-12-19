@@ -19,7 +19,7 @@ describe('draft unit counting', () => {
     expect(countDraftUnits('Cafe\u0301')).toBe(1)
   })
 
-  it('counts non-BMP Han characters by code point rather than UTF-16 units', () => {
+  it('统计罕见汉字时按完整字符的 Unicode 码点计数，而不是按 UTF-16 存储单元计数', () => {
     expect(countDraftUnits('𠀀𠮷')).toBe(2)
   })
 

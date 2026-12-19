@@ -179,7 +179,7 @@ describe('BaseWorkflowCommand completion boundary', () => {
     expect(complete).toHaveBeenCalledOnce()
   })
 
-  it('uses the frozen UI locale for an ordinary terminal failure', async () => {
+  it('uses the frozen interface locale for an ordinary terminal failure', async () => {
     const complete = vi.fn<GenerationRuntimeEnvironment['complete']>()
       .mockResolvedValue({ content: '半截结果', finishReason: 'length' })
     const environment: GenerationRuntimeEnvironment = {

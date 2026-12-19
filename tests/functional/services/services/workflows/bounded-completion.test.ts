@@ -96,7 +96,7 @@ describe('bounded completion', () => {
     expect(requestContinuation).toHaveBeenCalledTimes(2)
   })
 
-  it('localizes terminal errors by UI locale without changing the writing-language prompt', async () => {
+  it('localizes terminal errors by interface locale without changing the writing-language prompt', async () => {
     const requestContinuation = vi.fn().mockResolvedValue({
       content: '{"chapters":[',
       finishReason: 'length',

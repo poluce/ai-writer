@@ -204,7 +204,7 @@ Body.`)))
     expect(fs.existsSync(path.join(velaHome, 'skills', 'SceneCraft'))).toBe(false)
   })
 
-  it('installs quoted frontmatter under the normalized bindable id', async () => {
+  it('安装带引号的文件头元数据时使用归一化后的可绑定名称', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => skillResponse(`---
 name: "quoted-prose"
 description: "Quoted metadata"

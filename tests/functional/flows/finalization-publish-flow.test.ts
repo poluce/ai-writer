@@ -10,8 +10,8 @@ const harness = vi.hoisted(() => ({
   handlers: new Map<string, IpcHandler>(),
 }))
 
-// 只替换 Electron 宿主边界；controller、会话守卫、service、repository、
-// SQLite 与实体稿发布都使用真实实现。
+// 只替换 Electron 宿主边界；主进程控制入口、会话校验、业务服务、数据存储、
+// 项目数据库与实体稿发布都使用真实实现。
 vi.mock('electron', () => ({
   ipcMain: {
     handle: vi.fn((channel: string, handler: IpcHandler) => {

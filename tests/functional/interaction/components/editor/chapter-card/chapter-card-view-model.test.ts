@@ -209,14 +209,14 @@ describe('chapter-card view model — presentation state', () => {
     expect(resolveChapterEntryMode(null, 'compact', 2)).toBe('compact')
   })
 
-  it('highlights the selected TOC chapter, otherwise falling back to the first visible chapter', () => {
+  it('高亮目录中选中的章节，否则退回到第一个可见章节', () => {
     expect(isTocChapterActive(2, 2, 1)).toBe(true)
     expect(isTocChapterActive(2, 1, 1)).toBe(false)
     expect(isTocChapterActive(null, 1, 1)).toBe(true)
     expect(isTocChapterActive(null, 2, 1)).toBe(false)
   })
 
-  it('keeps an existing TOC selection after reload and falls back to the first chapter otherwise', () => {
+  it('重新加载后保留目录中已有的选择，否则退回到第一章', () => {
     const chapters = [blueprint(1), blueprint(3), blueprint(5)]
 
     expect(resolveActiveTocChapterAfterLoad(3, chapters)).toBe(3)

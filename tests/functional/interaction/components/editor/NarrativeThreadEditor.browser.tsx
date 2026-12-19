@@ -471,7 +471,7 @@ describe('NarrativeThreadEditor', () => {
     expect(invoke.mock.calls.some(([channel]) => channel === 'db:plot-tree-save')).toBe(false)
   })
 
-  it('keeps the UI locale that was active when plot-tree generation started', async () => {
+  it('keeps the interface locale that was active when plot-tree generation started', async () => {
     useLocaleStore.setState({ locale: 'en-US' })
     let finishRequest: (() => void) | undefined
     const requestGate = new Promise<void>((resolve) => { finishRequest = resolve })

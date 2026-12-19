@@ -97,7 +97,7 @@ afterEach(async () => {
 })
 
 describe('assistant composer runtime pickers', () => {
-  it('groups the saved models by channel and switches the conversation model (DSH two-level menu)', async () => {
+  it('按渠道分组列出已保存的模型，并通过两级菜单切换对话使用的模型', async () => {
     await act(async () => root.render(<AgentInputBox />))
     // 触发按钮上同时显示当前模型名和思考档（未指定时为「关」）
     const trigger = buttonWithText('gemini-3.8-flash-low')

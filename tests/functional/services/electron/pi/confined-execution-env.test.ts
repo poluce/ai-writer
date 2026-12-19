@@ -376,7 +376,7 @@ describe('LocalExecutionEnv', () => {
     if (!removed.ok) expect(removed.error.code).toBe('not_found')
   })
 
-  it('reads text lines with a strict LF line reader', async () => {
+  it('reads text lines with a strict line-feed-only (LF) line reader', async () => {
     const root = temporaryDir('vela-local-')
     const env = buildLocal(root)
     await env.writeFile('lines.txt', '第一行\n第二行', BACKGROUND_CONTEXT)

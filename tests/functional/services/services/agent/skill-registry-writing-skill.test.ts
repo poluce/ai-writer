@@ -12,7 +12,7 @@ setActiveProjectSnapshot(null)
 describe('writing skill registry identity and command exposure', () => {
   beforeEach(() => invoke.mockReset())
 
-  it('uses the catalog record name verbatim, so quoted frontmatter never leaks into ids', async () => {
+  it('原样使用目录记录中的名称，避免带引号的文件头元数据混入标识', async () => {
     // 主进程用 Pi 的 YAML 解析器读出 `name: "quoted-skill"` → `quoted-skill`；
     // 渲染层只做映射，不再自己解析（YAML 解析的覆盖在主进程加载器用例里）。
     invoke.mockResolvedValue({

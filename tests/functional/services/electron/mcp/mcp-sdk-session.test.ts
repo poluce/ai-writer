@@ -67,7 +67,7 @@ describe('openMcpSdkSession', () => {
     expect(tools.tools[0].name).toBe('test_tool')
   })
 
-  it('connects via SSE when successful', async () => {
+  it('连接成功时使用服务器推送事件（SSE）', async () => {
     mockConnect.mockResolvedValue(undefined)
     const session = await openMcpSdkSession({
       transport: 'sse',
@@ -79,8 +79,8 @@ describe('openMcpSdkSession', () => {
     expect(tools.tools[0].name).toBe('test_tool')
   })
 
-  it('automatically falls back to StreamableHTTPClientTransport when SSE returns 405', async () => {
-    // First connection attempt (SSE) fails with 405
+  it('服务器推送事件（SSE）返回 405 时，自动退回到可流式 HTTP 客户端传输', async () => {
+  // 第一次连接尝试（服务器推送事件）返回 405。
     mockConnect
       .mockRejectedValueOnce(new Error('SSE error: Non-200 status code (405)'))
       .mockResolvedValueOnce(undefined) // Second attempt (StreamableHTTP) succeeds
@@ -90,13 +90,13 @@ describe('openMcpSdkSession', () => {
       url: 'https://api.anysearch.com/mcp',
     })
 
-    // Connect was called twice (SSE then StreamableHTTP fallback)
+  // 连接接口被调用两次（先用服务器推送事件，失败后改用可流式 HTTP 传输）。
     expect(mockConnect).toHaveBeenCalledTimes(2)
     const tools = await session.listTools()
     expect(tools.tools[0].name).toBe('test_tool')
   })
 
-  it('propagates other non-405 errors from SSE connection', async () => {
+  it('服务器推送事件（SSE）连接返回 405 以外的错误时原样传播', async () => {
     mockConnect.mockRejectedValueOnce(new Error('Connection refused (ECONNREFUSED)'))
 
     await expect(openMcpSdkSession({

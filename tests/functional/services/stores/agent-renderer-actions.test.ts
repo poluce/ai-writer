@@ -240,7 +240,7 @@ describe('tool completion → artifact cards', () => {
     expect(noSession.artifacts).toEqual([])
   })
 
-  it('marks MCP tools with their own source badge', () => {
+  it('marks external tool protocol (MCP) tools with their own source badge', () => {
     const message = {
       id: 'm4', role: 'assistant' as const, content: '', createdAt: 0,
       toolCalls: [{ id: 'call-4', toolName: 'mcp__docs__search', arguments: {}, status: 'running' as const }],

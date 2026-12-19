@@ -72,7 +72,7 @@ function writingLanguageSelect(): HTMLSelectElement {
 }
 
 describe('project writing language', () => {
-  it('initializes a new project from the UI language at creation time', async () => {
+  it('initializes a new project from the interface language at creation time', async () => {
     const createProject = vi.fn(async () => true)
     useLocaleStore.setState({ locale: 'en-US' })
     useProjectStore.setState({ createProject: createProject as never })
@@ -174,7 +174,7 @@ describe('project writing language', () => {
     })
   })
 
-  it('keeps the UI locale independent and follows the active project when projects switch', async () => {
+  it('keeps the interface locale independent and follows the active project when projects switch', async () => {
     const projectA = project('A', 'en-US')
     useLocaleStore.setState({ locale: 'zh-CN' })
     useProjectStore.setState({ currentProject: projectA })

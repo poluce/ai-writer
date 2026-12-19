@@ -49,7 +49,7 @@ beforeEach(() => {
   })
 })
 
-describe('MCP 工具接入的进程间通信信任边界', () => {
+describe('外部工具协议（MCP）接入的进程间通信信任边界', () => {
   it('does not accept an arbitrary config path or expose trusted launch configuration', async () => {
     const result = await handler('mcp:load-config')({}, 'C:/attacker/config.json')
 

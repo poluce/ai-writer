@@ -20,8 +20,8 @@ const sessionGatedAsyncFiles = [
   'src/components/dialogs/ClearProjectDataDialog.tsx',
 ]
 
-describe('UI project session gates', () => {
-  it('uses the full frozen project session gate in every migrated UI surface', () => {
+describe('interface project session gates', () => {
+  it('uses the full frozen project session gate in every migrated interface surface', () => {
     for (const file of sessionGatedAsyncFiles) {
       const content = source(file)
       expect(content, file).toContain('captureProjectSession')
@@ -29,7 +29,7 @@ describe('UI project session gates', () => {
     }
   })
 
-  it('uses frozen-session domain clients for UI mutations instead of recapturing by path', () => {
+  it('uses frozen-session domain clients for interface mutations instead of recapturing by path', () => {
     const mutationSurfaces = [
       'src/components/pages/KnowledgeOverview.tsx',
       'src/components/panels/KnowledgePanel.tsx',

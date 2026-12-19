@@ -36,7 +36,7 @@ describe('draft excerpt replace', () => {
     }
   })
 
-  it('tolerates CRLF vs LF and line trailing spaces', () => {
+  it('tolerates carriage-return-plus-line-feed (CRLF) vs line-feed-only (LF) and line trailing spaces', () => {
     const source = '第1行\r\n第2行有空格   \r\n第3行结束'
     const needle = '第1行\n第2行有空格\n第3行结束'
     const match = findMatchRange(source, needle)

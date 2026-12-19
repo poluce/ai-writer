@@ -28,7 +28,7 @@ beforeEach(() => {
   })
 })
 
-describe('LLM settings mutation boundaries', () => {
+describe('large language model settings mutation boundaries', () => {
   it('keeps the previous default model when persistence fails', async () => {
     mocks.invoke.mockResolvedValue({ success: false, error: 'disk full' })
 

@@ -108,7 +108,7 @@ describe('readable theme text contrast contract', () => {
     ['default light', ':root', '#5F6773'],
     ['paper', '.paper', '#655F55'],
     ['explicit light', '.light', '#5F6773'],
-  ] as const)('keeps %s information-bearing muted text at WCAG AA on content surfaces', (_theme, selector, expectedMuted) => {
+  ] as const)('让 %s 这类承载信息的次要文本在内容表面上保持达到无障碍对比度标准 AA', (_theme, selector, expectedMuted) => {
     const declarations = declarationsFor(selector)
     const mutedText = declarations.get('--color-text-muted')
     expect(mutedText).toBe(expectedMuted)

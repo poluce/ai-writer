@@ -37,7 +37,7 @@ function visibleJsxSource(file: string): string {
 }
 
 describe('editor-area icon contract', () => {
-  it('keeps visible JSX in EditorArea and its extracted subcomponents free of Unicode pseudo-icons', () => {
+  it('keeps visible interface template in EditorArea and its extracted subcomponents free of Unicode pseudo-icons', () => {
     const files = [
       'src/components/panels/EditorArea.tsx',
       ...readdirSync(resolve(process.cwd(), sourceDir))

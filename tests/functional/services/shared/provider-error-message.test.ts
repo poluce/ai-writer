@@ -27,7 +27,7 @@ describe('describeProviderFailure', () => {
     expect(text).toContain('工具调用')
   })
 
-  it('keeps the upstream copy for an English UI', () => {
+  it('keeps the upstream copy for an English interface', () => {
     expect(describeProviderFailure(notFound, 'en-US')).toContain('404')
     expect(describeProviderFailure(notFound, 'en-US')).toContain('model list')
   })

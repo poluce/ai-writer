@@ -72,7 +72,7 @@ afterEach(() => {
 })
 
 describe('exportNovel project session ownership', () => {
-  it('freezes the English UI locale for export logs while the request is running', async () => {
+  it('freezes the English interface locale for export logs while the request is running', async () => {
     useLocaleStore.setState({ locale: 'en-US' })
     let resolveSnapshot: ((value: unknown[]) => void) | undefined
     vi.mocked(ipc.invokeWithProjectSession).mockImplementationOnce(() =>
@@ -258,7 +258,7 @@ describe('exportNovel project session ownership', () => {
   })
 
   it.each(['merged-md', 'split-md'] as const)(
-    '%s 导出只保留一个与权威标题等价的首行 ATX 标题',
+    '%s 导出只保留一个与权威标题等价、以 # 开头的 Markdown 标题',
     async (format) => {
       const expectedHeading = '# 第1章 起航'
       vi.mocked(ipc.invokeWithProjectSession).mockResolvedValueOnce([{

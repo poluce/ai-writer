@@ -68,7 +68,7 @@ describe('知识库嵌入空间回填', () => {
     expect(Buffer.from(restored, 'utf8')).toEqual(Buffer.from(content, 'utf8'))
   })
 
-  it('imports planning material as FTS-only without calling an embedding provider', async () => {
+  it('imports planning material as full-text-search-only without calling an embedding provider', async () => {
     const projectPath = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-kb-planning-local-'))
     projects.push(projectPath)
     const content = '林晓是一名数据调查员。'
@@ -85,7 +85,7 @@ describe('知识库嵌入空间回填', () => {
     ])
   })
 
-  it('keeps the first finalized chapter FTS-only when local planning material already awaits an explicit rebuild', async () => {
+  it('keeps the first finalized chapter full-text-search-only when local planning material already awaits an explicit rebuild', async () => {
     const projectPath = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-kb-planning-then-finalize-'))
     projects.push(projectPath)
     const model = {
@@ -123,7 +123,7 @@ describe('知识库嵌入空间回填', () => {
     ])
   })
 
-  it('写作检索的 FTS 与语义路径都按 corpus kind 排除参照语料', async () => {
+  it('写作检索的全文检索与语义路径都按语料类型排除参照语料', async () => {
     const projectPath = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-kb-writing-corpus-'))
     projects.push(projectPath)
     const vector = [0.1, 0.2, 0.3]
@@ -357,7 +357,7 @@ describe('知识库嵌入空间回填', () => {
     ]))
   })
 
-  it('回填响应包含非法数值时在 Arrow 前失败，全文表和 FTS 保持可用', async () => {
+  it('回填响应包含非法数值时在写入向量表（Arrow）前失败，全文表与全文检索保持可用', async () => {
     const projectPath = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-kb-backfill-invalid-'))
     projects.push(projectPath)
     expect(await addChunks(projectPath, 'fts-document', 'fts.txt', ['仍需保留的全文正文']))
@@ -512,7 +512,7 @@ describe('知识库嵌入空间回填', () => {
     expect(await db.tableNames()).toEqual([])
   })
 
-  it('active 代际后 FTS-only 增量导入会先撤销 active，搜索仍能命中新文档并且全量重建后才重新激活', async () => {
+  it('已有启用中的索引代际时，仅全文检索的增量导入会先撤销启用状态；搜索仍能命中新文档，全量重建后才重新启用', async () => {
     const projectPath = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-kb-fts-increment-invalidate-'))
     projects.push(projectPath)
     const space = {
@@ -568,7 +568,7 @@ describe('知识库嵌入空间回填', () => {
     ]))
   })
 
-  it('FTS-only 增量后回填失败保持 no-active，旧向量表不被破坏且 FTS 仍包含新增文档', async () => {
+  it('仅全文检索增量在回填失败后保持未启用状态，旧向量表不被破坏且全文检索仍包含新增文档', async () => {
     const projectPath = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-kb-fts-increment-failure-'))
     projects.push(projectPath)
     const space = {
@@ -616,7 +616,7 @@ describe('知识库嵌入空间回填', () => {
     ]))
   })
 
-  it('无法先持久化 active 降级时拒绝写入 FTS-only canonical，旧代际保持完整', async () => {
+  it('无法先保存停用当前索引代际的状态时，拒绝写入仅全文检索的标准记录，旧索引代际保持完整', async () => {
     const projectPath = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-kb-fts-increment-registry-failure-'))
     projects.push(projectPath)
     const space = {

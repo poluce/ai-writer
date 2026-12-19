@@ -23,7 +23,7 @@ describe('desktop release profile contract', () => {
     expect(existsSync(promotionWorkflowPath)).toBe(true)
   })
 
-  it('pins release source and tests to LF in every Git checkout', () => {
+  it('pins release source and tests to line-feed-only (LF) in every Git checkout', () => {
     const attributes = spawnSync('git', [
       '-c', 'core.attributesfile=',
       'check-attr', 'eol', '--',

@@ -27,7 +27,7 @@ describe('capacity draft grammar', () => {
     }
   })
 
-  it('formats integer capacities back to DSH-style K/M text', () => {
+  it('把整数容量重新格式化为 K/M 缩写文本（如 128K、2M）', () => {
     expect(formatCapacity(null)).toBe('')
     expect(formatCapacity(undefined)).toBe('')
     expect(formatCapacity(0)).toBe('0')

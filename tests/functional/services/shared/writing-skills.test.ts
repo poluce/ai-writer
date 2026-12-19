@@ -48,7 +48,7 @@ ${body}`)
     expect(result.reasons.length).toBeGreaterThan(0)
   })
 
-  it('rejects tool declarations in frontmatter', () => {
+  it('拒绝文件头元数据中的工具声明', () => {
     const result = inspectWritingSkillMarkdown(`---
 name: tool-skill
 description: Uses tools

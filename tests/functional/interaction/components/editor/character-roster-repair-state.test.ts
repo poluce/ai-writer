@@ -23,7 +23,7 @@ function snapshot(overrides: Partial<CharacterRosterSnapshot> = {}): CharacterRo
   }
 }
 
-describe('character roster repair UI state', () => {
+describe('character roster repair interface state', () => {
   it('distinguishes empty, ready, legacy repair and protected-card adoption in Chinese and English', () => {
     expect(getCharacterRosterRepairPresentation(snapshot(), text)).toMatchObject({
       kind: 'empty', label: '尚未生成角色名单',

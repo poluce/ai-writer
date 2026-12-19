@@ -382,7 +382,7 @@ describe('GenerateFieldCommand project identity', () => {
     expect(saveProject).toHaveBeenCalledOnce()
   })
 
-  it('does not mutate the newly selected project when the LLM returns after a switch', async () => {
+  it('does not mutate the newly selected project when the large language model returns after a switch', async () => {
     let resolveLlm: ((value: string) => void) | undefined
     const command = new GenerateFieldCommand('writingStyle')
     vi.spyOn(command as unknown as { callLLM: () => Promise<string> }, 'callLLM')
@@ -415,7 +415,7 @@ describe('GenerateFieldCommand project identity', () => {
     expect(callLlm).not.toHaveBeenCalled()
   })
 
-  it('uses the frozen English UI locale for project and save failures', async () => {
+  it('uses the frozen English interface locale for project and save failures', async () => {
     const englishContext = { ...context, uiLocale: 'en-US' as const }
     useProjectStore.setState({
       currentProject: project(projectBPath, 'Project B style') as never,
@@ -439,7 +439,7 @@ describe('GenerateFieldCommand project identity', () => {
       .rejects.toThrow('The generated field could not be saved.')
   })
 
-  it('does not expose a provider failure through the frozen English workflow UI', async () => {
+  it('does not expose a provider failure through the frozen English workflow interface', async () => {
     const command = new GenerateFieldCommand('writingStyle')
     vi.spyOn(
       command as unknown as { callLLM: (...args: unknown[]) => Promise<string> },

@@ -18,8 +18,8 @@ beforeEach(() => {
   callTool.mockReset()
 })
 
-describe('MCP Agent tools', () => {
-  it('exposes connected MCP tools with a namespaced AgentTool name', async () => {
+describe('external tool protocol (MCP) Agent tools', () => {
+  it('exposes connected external tool protocol (MCP) tools with a namespaced AgentTool name', async () => {
     getAllTools.mockReturnValue([
       { name: 'search', description: 'Search docs', inputSchema: {}, serverId: 'docs' },
     ])
@@ -34,7 +34,7 @@ describe('MCP Agent tools', () => {
     if (first.type === 'text') expect(first.text).toBe('hit')
   })
 
-  it('returns the raw MCP observation: the agent caps it on afterToolCall', async () => {
+  it('returns the raw external tool protocol (MCP) observation: the agent caps it on afterToolCall', async () => {
     getAllTools.mockReturnValue([
       { name: 'dump', description: 'Dump', inputSchema: {}, serverId: 'docs' },
     ])

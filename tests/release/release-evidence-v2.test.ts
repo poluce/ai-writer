@@ -62,7 +62,7 @@ afterEach(() => {
   for (const root of fixtures.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-describe('release evidence v2 CLI', () => {
+describe('第二版发布证据的命令行工具', () => {
   it('freezes a Windows qualification contract before build work and binds the ledger to its raw hash', () => {
     const evidenceRoot = fixture()
     const commit = 'a'.repeat(40)

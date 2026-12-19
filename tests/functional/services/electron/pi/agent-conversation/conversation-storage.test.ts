@@ -64,7 +64,7 @@ describe('DurableConversationStorage.ensurePresent', () => {
 })
 
 describe('DurableConversationStorage.create', () => {
-  it('clears orphan directories, initializes durable JSONL storage and commits the index record', async () => {
+  it('清理孤立目录，初始化逐行 JSON 持久存储并提交索引记录', async () => {
     const durableRoot = temporaryRoot()
     const inserted: DurableConversationRecord[] = []
     const storage = new DurableConversationStorage(durableRoot, indexStub({

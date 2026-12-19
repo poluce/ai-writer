@@ -23,7 +23,7 @@ describe('buildAgentTools', () => {
   it('keeps every tool name flat, colon-free and snake case', () => {
     // 工具名是单层平坦名字空间：harness 按名字做全局唯一校验，名字里不允许冒号
     // （Gemini 的函数名规范同样只接受字母数字、下划线、点、横线）。唯一的“前缀”
-    // 是 MCP 的 `mcp__<服务器>__<工具名>` 约定，用的也是下划线。
+  // 是外部工具协议（MCP）的 `mcp__<服务器>__<工具名>` 约定，用的也是下划线。
     const names = buildAgentTools('zh-CN', () => {}).map(tool => tool.name)
     expect(names.length).toBeGreaterThan(0)
     for (const name of names) {
@@ -49,7 +49,7 @@ describe('buildAgentTools', () => {
     expect(names).not.toContain('install_writing_skill')
   })
 
-  it('marks write and MCP tools sequential so reads can run in parallel', () => {
+  it('把写文件工具和外部工具协议（MCP）工具标记为按顺序执行，读取工具仍可并行', () => {
     const tools = buildAgentTools('zh-CN', () => {})
     const novelConfig = tools.find(tool => tool.name === 'novel_config')
     const manageDrafts = tools.find(tool => tool.name === 'manage_drafts')

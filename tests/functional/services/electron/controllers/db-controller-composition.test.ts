@@ -29,7 +29,7 @@ import { registerDatabaseController } from '../../../../../electron/controllers/
 import { MUTATING_DATABASE_CHANNELS } from '../../../../../electron/controllers/db/shared'
 import { projectAccess } from '../../../../../electron/services/project-access'
 
-/** 重构前 db-controller.ts 注册的全部通道快照（与 src/shared/ipc/data.ts 的 DatabaseChannels 一一对应）。 */
+/** 重构前 db-controller.ts 注册的全部通信通道清单（与 src/shared/ipc/data.ts 的 DatabaseChannels 一一对应）。 */
 const EXPECTED_DATABASE_CHANNELS = [
   'db:close',
   'db:project-core-get',
@@ -112,9 +112,9 @@ const EXPECTED_DATABASE_CHANNELS = [
 ]
 
 /**
- * 这三个 handler 不在统一 mutation guard 集合里（与原实现一致），但它们自带
- * try/catch 并把执行期错误转成 { success: false, error }；会话门禁仍由共享包装
- * 在 handler 之外执行并抛出，只有进入 handler 后的项目路径校验会被自行结构化。
+ * 这三个请求处理函数不在统一的写入变更校验清单中（与原实现一致），但它们自带
+ * try/catch 并把执行期错误转成 { success: false, error }；会话校验仍由共享包装
+ * 在处理函数之外执行并抛出，只有进入处理函数后的项目路径校验会在这里自行返回结构化错误。
  */
 const INNER_STRUCTURED_FAILURE_CHANNELS = new Set([
   'db:continuity-save-finalized',

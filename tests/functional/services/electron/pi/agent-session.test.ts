@@ -267,7 +267,7 @@ describe('AgentSession (pi-durable)', () => {
     expect(entries.filter(entry => entry.kind === 'pi.user' || entry.kind === 'pi.assistant')).toHaveLength(2)
   })
 
-  it('restores context from the session and embeds the L1 snapshot inside the current user message', async () => {
+  it('从会话恢复上下文，并把预置的上下文快照嵌入当前用户消息', async () => {
     const faux = fauxProvider()
     const models = createModels()
     models.setProvider(faux.provider)

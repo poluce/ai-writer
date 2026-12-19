@@ -236,7 +236,7 @@ function profileFor(provider: LocalOpenAiProvider): ModelProfile {
 }
 
 describe('AgentSession over the real pi-ai HTTP provider stack', () => {
-  it('streams SSE text and a real tool call through pi-durable into the durable store and usage ledger', async () => {
+  it('把服务器推送事件（SSE）文本和一次真实工具调用经 pi-durable 写入持久化会话存储与用量记录', async () => {
     const provider = await startLocalProvider()
     const projectPath = temporaryProject()
     provider.replies.push(
@@ -501,7 +501,7 @@ describe('AgentSession over the real pi-ai HTTP provider stack', () => {
     } finally {
       await store.close()
     }
-    // A fresh store must not resurrect the deleted conversation.
+    // 新建的会话存储不能把已经删除的会话重新恢复出来。
     const reopened = AgentConversationStore.forProject(projectPath)
     expect(await reopened.listConversations()).toEqual([])
     await reopened.close()
