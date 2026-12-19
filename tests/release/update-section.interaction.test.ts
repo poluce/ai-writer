@@ -10,7 +10,9 @@ const repositoryRoot = path.resolve('.')
 const chromeExecutable = process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const describeWithChrome = existsSync(chromeExecutable) ? describe : describe.skip
 const VITE_SERVER_HOOK_TIMEOUT_MS = 30_000
-const COLD_BROWSER_INTERACTION_TIMEOUT_MS = 30_000
+// Release 套件与其他重型 PowerShell 测试并行时会争用 CPU；单用例等待真实浏览器
+// 完成用户动作的预算放宽到 45s，不改变任何行为断言。
+const BROWSER_INTERACTION_TIMEOUT_MS = 45_000
 
 describeWithChrome('UpdateSection browser interactions', () => {
   let server: ViteDevServer
@@ -59,7 +61,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
     await page.waitForFunction(() => window.__updateHarness.installCalls === 1)
     expect(await page.evaluate(() => window.__updateHarness.installCalls)).toBe(1)
     await page.close()
-  }, COLD_BROWSER_INTERACTION_TIMEOUT_MS)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it.each(['running', 'paused', 'waiting', 'completed', 'failed'] as const)(
     'blocks restarting an update while a %s workflow may still have unpersisted results',
@@ -77,7 +79,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
       expect(await page.getByText('请先处理未保存的修改').count()).toBe(0)
       await page.close()
     },
-    15_000,
+    BROWSER_INTERACTION_TIMEOUT_MS,
   )
 
   it('rechecks workflows before the final discard-and-install action', async () => {
@@ -94,7 +96,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
     expect(await page.getByText('创作任务尚未结束，暂不能更新').isVisible()).toBe(true)
     expect(await page.evaluate(() => window.__updateHarness.installCalls)).toBe(0)
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it('does not recheck after download and offers an explicit seven-day later action', async () => {
     const page = await openHarness()
@@ -107,7 +109,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
     expect(await page.evaluate(() => window.__updateHarness.deferCalls)).toEqual([7])
     expect(await page.getByText('更新已准备就绪').count()).toBe(0)
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it('downloads a Windows update only after the explicit download action', async () => {
     const page = await openHarness()
@@ -125,7 +127,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
     expect(await page.evaluate(() => window.__updateHarness.downloadCalls)).toBe(1)
     expect(await page.evaluate(() => window.__updateHarness.installCalls)).toBe(0)
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it('opens the fixed Release page instead of downloading on macOS', async () => {
     const page = await openHarness()
@@ -143,7 +145,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
     expect(await page.evaluate(() => window.__updateHarness.openReleaseCalls)).toBe(1)
     expect(await page.evaluate(() => window.__updateHarness.downloadCalls)).toBe(0)
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it('shows one persistent global reminder per version and updates its action as the state moves', async () => {
     const page = await openHarness()
@@ -165,7 +167,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
       return buttons.filter(button => button.textContent?.trim() === '重启更新').length === 0
     })
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it('downloads from the global reminder and offers a guarded restart once ready', async () => {
     const page = await openHarness()
@@ -199,7 +201,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
     await page.getByRole('button', { name: '放弃修改并重启更新' }).click()
     await page.waitForFunction(() => window.__updateHarness.installCalls === 1)
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it('dismisses the global reminder while deferred and can remind the same version after expiry', async () => {
     const page = await openHarness()
@@ -226,7 +228,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
     await toast.getByRole('button', { name: '重启更新', exact: true }).waitFor()
     expect(await toast.getByRole('button', { name: '重启更新', exact: true }).count()).toBe(1)
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it('uses the visible thirty-day action to postpone a downloaded update', async () => {
     const page = await openHarness()
@@ -237,7 +239,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
     expect(await page.evaluate(() => window.__updateHarness.deferCalls)).toEqual([30])
     expect(await page.getByText('更新已准备就绪').count()).toBe(0)
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it('treats closing the update card as a seven-day reminder postponement', async () => {
     const page = await openHarness()
@@ -248,7 +250,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
     expect(await page.evaluate(() => window.__updateHarness.deferCalls)).toEqual([7])
     expect(await page.getByText('更新已准备就绪').count()).toBe(0)
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it('keeps the official homepage beside the update action and invokes its fixed no-argument intent', async () => {
     const page = await openHarness()
@@ -274,7 +276,7 @@ describeWithChrome('UpdateSection browser interactions', () => {
       (window as unknown as { __updateHarness: { officialHomepageRequests: unknown[] } }).__updateHarness.officialHomepageRequests
     ))).toEqual([{ channel: 'official-homepage:open', args: [] }])
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 
   it('uses English homepage copy and shows a localized error when its trusted intent fails', async () => {
     const page = await openHarness()
@@ -293,5 +295,5 @@ describeWithChrome('UpdateSection browser interactions', () => {
     await page.getByRole('button', { name: 'Official Website' }).click()
     expect(await page.getByText('Unable to open the official homepage. Please try again later.').isVisible()).toBe(true)
     await page.close()
-  }, 15_000)
+  }, BROWSER_INTERACTION_TIMEOUT_MS)
 })
