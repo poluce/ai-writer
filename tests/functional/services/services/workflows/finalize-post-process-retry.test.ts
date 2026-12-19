@@ -23,9 +23,9 @@ vi.mock('../../../../../src/application/workflows/commands/finalize-chapter.comm
   },
 }))
 
-const PROJECT_PATH = 'C:\\novels\\repair-finalize'
+const PROJECT_PATH = 'C:\\novels\\finalize-post-process'
 const PROJECT_SESSION = Object.freeze({
-  projectId: 'repair-finalize',
+  projectId: 'finalize-post-process',
   projectPath: PROJECT_PATH,
 })
 const originalLocale = useLocaleStore.getState().locale
@@ -61,7 +61,7 @@ function finalizedSource(content: string) {
 
 function context(): WorkflowContext {
   return {
-    runId: 'repair-finalize-run',
+    runId: 'finalize-post-process-run',
     projectPath: PROJECT_PATH,
     projectSession: PROJECT_SESSION,
     writingLanguage: 'zh-CN',
@@ -92,7 +92,7 @@ describe('finalization post-processing retry', () => {
       draftPath: 'vela://draft/17',
       draftContent: '已定稿正文',
     }, PROJECT_SESSION)
-    const repair = createRetryWorkflow()
+    const retry = createRetryWorkflow()
 
     expect(finalize).toMatchObject({
       resourceKeys: [
@@ -103,7 +103,7 @@ describe('finalization post-processing retry', () => {
       ],
       readResourceKeys: ['novel-config', 'architecture', 'blueprints'],
     })
-    expect(repair).toMatchObject({
+    expect(retry).toMatchObject({
       resourceKeys: [
         'chapter:3',
         'character-roster',
@@ -112,6 +112,7 @@ describe('finalization post-processing retry', () => {
       ],
       readResourceKeys: ['novel-config', 'architecture', 'blueprints'],
     })
+    expect(retry.runId).toBe(finalize.runId)
   })
 
   it.each([
@@ -121,7 +122,7 @@ describe('finalization post-processing retry', () => {
     useProjectStore.setState({
       currentProject: {
         id: PROJECT_SESSION.projectId,
-        name: 'Repair finalize',
+        name: 'Finalize chapter',
         path: PROJECT_PATH,
       } as never,
     })
@@ -145,7 +146,7 @@ describe('finalization post-processing retry', () => {
     const step = workflow.steps[0]!
     await step.executor({
       ...step,
-      id: 'repair-finalize-step',
+      id: 'finalize-post-process-step',
       status: 'running',
       logs: [],
     }, context(), callbacks())
@@ -164,7 +165,7 @@ describe('finalization post-processing retry', () => {
     useProjectStore.setState({
       currentProject: {
         id: PROJECT_SESSION.projectId,
-        name: 'Repair finalize',
+        name: 'Finalize chapter',
         path: PROJECT_PATH,
       } as never,
     })
@@ -203,7 +204,7 @@ describe('finalization post-processing retry', () => {
     const step = workflow.steps[0]!
     await step.executor({
       ...step,
-      id: 'repair-finalize-step-en',
+      id: 'finalize-post-process-step-en',
       status: 'running',
       logs: [],
     }, { ...context(), uiLocale: workflow.uiLocale! }, callbacks())
@@ -224,7 +225,7 @@ describe('finalization post-processing retry', () => {
       useProjectStore.setState({
         currentProject: {
           id: PROJECT_SESSION.projectId,
-          name: 'Repair finalize',
+          name: 'Finalize chapter',
           path: PROJECT_PATH,
         } as never,
       })
@@ -241,7 +242,7 @@ describe('finalization post-processing retry', () => {
 
     await expect(step.executor({
       ...step,
-      id: 'repair-finalize-error-step',
+      id: 'finalize-post-process-error-step',
       status: 'running',
       logs: [],
     }, { ...context(), uiLocale: workflow.uiLocale! }, callbacks())).rejects.toThrow(expected)

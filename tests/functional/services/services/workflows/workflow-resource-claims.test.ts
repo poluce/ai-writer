@@ -56,7 +56,7 @@ describe('workflow factory resource claims', () => {
     setCurrentProject()
     const firstFinalize = createFinalize(1)
     const secondFinalize = createFinalize(2)
-    const repair = createFinalizeWorkflow({
+    const retry = createFinalizeWorkflow({
       projectPath: PROJECT_PATH,
       chapterNumber: 1,
       chapterTitle: 'Chapter 1',
@@ -69,7 +69,7 @@ describe('workflow factory resource claims', () => {
       'chapter-summary',
     ]))
     expect(workflowResourceClaimsConflict(firstFinalize, secondFinalize)).toBe(true)
-    expect(workflowResourceClaimsConflict(firstFinalize, repair)).toBe(true)
+    expect(workflowResourceClaimsConflict(firstFinalize, retry)).toBe(true)
   })
 
 })

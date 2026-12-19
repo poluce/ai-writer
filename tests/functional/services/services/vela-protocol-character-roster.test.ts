@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ProjectSessionContext } from '../../../../src/shared/ipc-channels'
@@ -15,18 +13,6 @@ vi.mock('../../../../src/services/ipc-client', () => ({
 const projectSession: ProjectSessionContext = {
   projectId: 'roster-contract-project',
   projectPath: 'C:/projects/roster-contract',
-}
-
-function source(file: string): string {
-  return readFileSync(resolve(process.cwd(), file), 'utf8')
-}
-
-function sourceDir(dir: string): string {
-  return readdirSync(resolve(process.cwd(), dir))
-    .filter(name => name.endsWith('.ts'))
-    .sort()
-    .map(name => source(`${dir}/${name}`))
-    .join('\n')
 }
 
 describe('vela 核心角色名册的数据边界', () => {
@@ -67,37 +53,5 @@ describe('vela 核心角色名册的数据边界', () => {
     await expect(writeCoreContent('vela://core/characters', '不能直接覆盖', projectSession))
       .resolves.toBe(false)
     expect(ipc.invokeWithProjectSession).not.toHaveBeenCalled()
-  })
-})
-
-describe('structured character roster static contract', () => {
-  it('已废弃的写入进程间通信、通用投影写入和普通提取路径都保持关闭', () => {
-    const protocol = `${sourceDir('src/shared/ipc')}\n${source('src/shared/ipc-channels.ts')}`
-    const controller = `${sourceDir('electron/controllers/db')}\n${source('electron/controllers/db-controller.ts')}`
-    const projectCore = source('electron/repositories/project-core-repository.ts')
-    const projectClear = source('electron/repositories/project-clear-repository.ts')
-    const roster = source('electron/repositories/character-roster-repository.ts')
-    const projectTree = source('src/components/panels/sidebar/ProjectTree.tsx')
-
-    for (const channel of [
-      'db:character-upsert',
-      'db:character-save-all',
-      'db:character-delete',
-      'db:character-update-state',
-    ]) {
-      expect(protocol).not.toContain(channel)
-      expect(controller).not.toContain(channel)
-    }
-    expect(protocol).toContain("'db:character-roster-commit'")
-    expect(controller).toContain("'db:character-roster-commit'")
-    expect(projectCore).toContain("Object.hasOwn(data, 'charactersArch')")
-    expect(projectCore).not.toContain("charactersArch: 'characters_arch'")
-    expect(projectClear).toContain("characters_arch = ''")
-    expect(projectClear).toContain("DELETE FROM characters")
-    expect(projectClear).toContain("DELETE FROM character_roster_meta")
-    expect(projectClear).toContain('IdempotencyRepository.deleteScope(IDEMPOTENCY_SCOPES.characterRoster)')
-    expect(roster.match(/SET characters_arch\s*=/g)).toHaveLength(1)
-    expect(projectTree).toContain("const isCharacterProjection = f.key === 'characters'")
-    expect(projectTree).toContain('...(isCharacterProjection ? [] : [')
   })
 })

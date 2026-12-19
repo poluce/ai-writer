@@ -140,6 +140,9 @@ export function createFinalizeWorkflow(
   const projectSession = workflowProjectSession(projectPath, sourceProjectSession, uiLocale)
   const retry = 'retryPostProcess' in params ? params.retryPostProcess : undefined
   const common = {
+    // 同一章的再次定稿（包括正文已定稿后继续未完成的后处理）复用同一个运行标识，
+    // 因此在任务面板中只保留一条定稿记录，而不是另起一条修复记录。
+    runId: `finalize-${projectSession.projectId}-chapter-${chapterNumber}`,
     type: 'chapter_finalize' as const,
     projectPath,
     projectSession,
