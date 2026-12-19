@@ -69,7 +69,7 @@ export interface ConfinedExecutionEnvOptions {
  */
 export class ConfinedExecutionEnv implements ExecutionEnv {
   private readonly roots: readonly string[]
-  /** 允许根的真实路径（junction / 8.3 短名等别名归一）；与 roots 交叉比较。 */
+  /** 允许根的真实路径（junction / Windows 短文件名（如 USER~1）等别名归一）；与 roots 交叉比较。 */
   private readonly canonicalRoots: readonly string[]
   private readonly protectedPaths: readonly string[]
   private readonly canonicalProtectedPaths: readonly string[]

@@ -1,4 +1,4 @@
-﻿param(
+param(
   [string]$ControlPath,
   [string]$StatusPath,
   [string]$EvidencePath,
@@ -79,7 +79,7 @@ namespace AiNovelReleaseGate {
     }
   }
 
-  // QueryFullProcessImageName can preserve an 8.3 alias such as
+  // QueryFullProcessImageName can preserve a legacy short filename alias such as
   // C:\\Users\\RUNNER~1 even though the monitor's TEMP root uses the long
   // profile name. Keep that translation narrowly available to the PowerShell
   // classifier; a failed lookup deliberately leaves the classifier fail-closed.
@@ -1240,7 +1240,7 @@ function Resolve-AiNovelGateCanonicalExistingPath {
   }
   try {
     $fullPath = [System.IO.Path]::GetFullPath($Path)
-    # Do not accept a path merely because its textual 8.3 spelling happens to
+    # Do not accept a path merely because its textual short-filename spelling happens to
     # resemble TEMP. When the file still exists (as the NSIS helper does while
     # its probes run), expand the alias through kernel32. If expansion fails,
     # retain the absolute spelling and let the strict TEMP containment test

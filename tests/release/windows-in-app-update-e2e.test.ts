@@ -656,7 +656,9 @@ catch {
     })
   })
 
-  windowsPowerShellIt('fingerprints an installed app root supplied through its Windows 8.3 path', () => {
+  // Windows 短文件名是长路径的兼容别名：例如 C:\Users\LONGUS~1 指向 C:\Users\LongUserName。
+  // 这里不要求用户改名或开启任何功能，只验证更新安装校验收到这种等价路径时仍能正常读取和生成指纹。
+  windowsPowerShellIt('安装目录经 Windows 短文件名别名（把长用户名缩写为 USER~1）传入时，仍能读取目录并生成安装指纹', () => {
     const root = temporaryRoot()
     const output = runWindowsE2ePowerShellFunctions([
       'Assert-E2eCondition',

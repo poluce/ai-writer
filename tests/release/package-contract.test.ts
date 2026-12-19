@@ -192,7 +192,7 @@ describe('release dependency contract', () => {
 
     expect(
       createHash('sha256').update(releaseMonitor).digest('hex'),
-    ).toBe('259d9f1fb28eb37dbc70efd00249a972a355e8070ba44a0df40a9af63200d18c')
+    ).toBe('b4d72054018d40ed18142bccca44248af90849cf18ab5871ceced1c9d3c6f75a')
   })
 
   it('blocks direct Windows artifact builds outside the release gate', () => {
