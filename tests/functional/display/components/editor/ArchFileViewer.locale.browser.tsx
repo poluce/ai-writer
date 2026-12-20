@@ -1,5 +1,4 @@
 import { act } from 'react'
-import { EditorView } from '@codemirror/view'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -88,17 +87,9 @@ describe('ArchFileViewer locale', () => {
       expect(container.querySelector('textarea')).toBeNull()
       expect(container.textContent).toContain('暂无角色名单。')
       expect(container.querySelector('[title="保存（Cmd+S）"]')).toBeNull()
-    } else if (key === 'premise') {
-      const mdBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent?.includes('Markdown'))
-      if (mdBtn) {
-        await act(async () => mdBtn.click())
-      }
-      const view = EditorView.findFromDOM(container.querySelector('.cm-editor') as HTMLElement)!
-      expect(view.state.readOnly).toBe(false)
-      await act(async () => view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'Tab', code: 'Tab', bubbles: true, cancelable: true,
-      })))
-      expect(view.state.doc.toString()).toBe('  ')
+    } else if (key === 'premise' || key === 'worldbuilding') {
+      expect(container.querySelector('.cm-editor')).toBeNull()
+      expect(Array.from(container.querySelectorAll('button')).some(button => button.textContent?.includes('Markdown'))).toBe(false)
     }
   })
 

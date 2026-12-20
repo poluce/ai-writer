@@ -71,7 +71,6 @@ interface Props {
   projectKey: string
   content: string
   savedContent: string
-  initialViewMode?: 'cards' | 'markdown'
 }
 
 /**
@@ -95,8 +94,7 @@ function ArchFileViewerSession({
   filePath,
   projectKey,
   content: initialContent,
-  savedContent: initialSavedContent,
-  initialViewMode}: Props) {
+  savedContent: initialSavedContent}: Props) {
   const stepKey = detectStepKey(filePath)
   const isCharacterProjection = stepKey === 'characters'
   const isStructuredStep = stepKey === 'premise' || stepKey === 'worldbuilding'
@@ -118,11 +116,8 @@ function ArchFileViewerSession({
   // 传给 CodeMirrorEditor 的初始内容（只有『外部重载』时才更新，不随用户键入变化）
   const [editorContent, setEditorContent] = useState(initialContent)
 
-  // 结构化卡片视图与 Markdown 源码视图切换（前提概要与环境默认卡片模式）
+  // 前提概要与环境是结构化文档，只提供按小节渲染和编辑的文档视图。
   const defaultStepTitle = meta ? text(meta.label, meta.labelEn) : text('正文', 'Document')
-  const [viewMode, setViewMode] = useState<'cards' | 'markdown'>(
-    initialViewMode ?? (isStructuredStep ? 'cards' : 'markdown'),
-  )
   const [documentTitle, setDocumentTitle] = useState<string | undefined>(() =>
     isStructuredStep ? parseDynamicArchSections(defaultStepTitle, initialContent).documentTitle : undefined,
   )
@@ -216,20 +211,6 @@ function ArchFileViewerSession({
   const handleClearSection = useCallback((id: string) => {
     handleSectionChange(id, '')
   }, [handleSectionChange])
-
-  const handleSwitchToCards = useCallback(() => {
-    if (isStructuredStep) {
-      const parsed = parseDynamicArchSections(defaultStepTitle, currentContentRef.current)
-      setDocumentTitle(parsed.documentTitle)
-      setSections(parsed.sections)
-    }
-    setViewMode('cards')
-  }, [defaultStepTitle, isStructuredStep])
-
-  const handleSwitchToMarkdown = useCallback(() => {
-    setEditorContent(currentContentRef.current)
-    setViewMode('markdown')
-  }, [])
 
   /** 保存（统一走 vela://core/ DB 路径） */
   const handleSave = useCallback(async (md: string, propagateFailure = false) => {
@@ -421,14 +402,14 @@ function ArchFileViewerSession({
     writeArchEditState(useEditorStore.getState(), tabId, projection, 'sync-saved')
   }, [initialSavedContent, isCharacterProjection, rosterSnapshot?.renderedMarkdown, tabId])
 
-  const activeCharCount = isStructuredStep && viewMode === 'cards'
+  const activeCharCount = isStructuredStep
     ? sections.reduce((acc, s) => acc + s.content.replace(/\s/g, '').length, 0)
     : charCount
   const displayedCharCount = isCharacterProjection
     ? editorContent.replace(/\s/g, '').length
     : charCount
 
-  if (isStructuredStep && viewMode === 'cards') {
+  if (isStructuredStep) {
     return (
       <div className="h-full overflow-y-auto">
         <div className="w-full px-8 py-6">
@@ -457,24 +438,6 @@ function ArchFileViewerSession({
               {isDirty && !saving && (
                 <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 mr-1" style={{ backgroundColor: 'var(--color-warning)' }} title={text('有未保存的修改', 'Unsaved changes')} />
               )}
-
-              {/* 模式切换：卡片模式 / Markdown 源码 */}
-              <div className="flex items-center rounded-lg border p-0.5" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-sidebar)' }}>
-                <button
-                  type="button"
-                  className="px-2.5 py-1 text-xs rounded-md transition-colors bg-[var(--color-bg)] font-medium text-[var(--color-text)] shadow-xs"
-                  onClick={handleSwitchToCards}
-                >
-                  {text('卡片模式', 'Card view')}
-                </button>
-                <button
-                  type="button"
-                  className="px-2.5 py-1 text-xs rounded-md transition-colors text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-                  onClick={handleSwitchToMarkdown}
-                >
-                  {text('Markdown 源码', 'Markdown source')}
-                </button>
-              </div>
 
               {/* 刷新按钮 */}
               <Button
@@ -619,26 +582,6 @@ function ArchFileViewerSession({
           )}
           {isDirty && !saving && (
             <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: 'var(--color-warning)' }} title={text('有未保存的修改', 'Unsaved changes')} />
-          )}
-
-          {/* 模式切换：卡片模式 / Markdown 源码 */}
-          {isStructuredStep && (
-            <div className="flex items-center rounded-lg border p-0.5" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-sidebar)' }}>
-              <button
-                type="button"
-                className="px-2 py-0.5 text-xs rounded-md transition-colors text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-                onClick={handleSwitchToCards}
-              >
-                {text('卡片模式', 'Card view')}
-              </button>
-              <button
-                type="button"
-                className="px-2 py-0.5 text-xs rounded-md transition-colors bg-[var(--color-bg)] font-medium text-[var(--color-text)] shadow-xs"
-                onClick={handleSwitchToMarkdown}
-              >
-                {text('Markdown 源码', 'Markdown source')}
-              </button>
-            </div>
           )}
 
           {/* 刷新按钮 */}

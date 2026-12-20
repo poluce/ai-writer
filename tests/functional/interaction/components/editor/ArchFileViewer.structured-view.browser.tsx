@@ -1,0 +1,111 @@
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { setActiveProjectSessionContext } from '../../../../../src/shared/project-session-context'
+import type { ProjectData } from '../../../../../src/shared/ipc-channels'
+import { useLocaleStore } from '../../../../../src/stores/locale-store'
+import { useProjectStore } from '../../../../../src/stores/project-store'
+import { useEditorStore } from '../../../../../src/stores/editor-store'
+import ArchFileViewer from '../../../../../src/components/editor/ArchFileViewer'
+
+;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const PROJECT_PATH = 'C:\\novels\\arch-structured-view'
+const project: ProjectData = {
+  id: 'arch-structured-project',
+  name: 'Arch structured',
+  path: PROJECT_PATH,
+  novelConfig: {
+    genre: '', subGenre: '', targetAudience: '', totalChapters: 4, wordsPerChapter: 2500,
+    plotStructure: 'three_act', narrativePOV: 'third_limited', coreOutline: '', worldSetting: '',
+    goldenFinger: '', protagonistProfile: '', globalGuidance: '',
+  },
+  characterStates: '',
+  createdAt: '',
+  updatedAt: '',
+}
+const PREMISE = [
+  '# 故事前提',
+  '',
+  '## 核心冲突',
+  '',
+  '主角必须在 **宗门大比** 中守住山门。',
+  '- 第一条压力',
+  '- 第二条压力',
+  '',
+  '## 金手指定位',
+  '',
+  '能够读取古卷残页。',
+].join('\n')
+
+const originalLocaleState = useLocaleStore.getState()
+const originalProjectState = useProjectStore.getState()
+const originalEditorState = useEditorStore.getState()
+
+let container: HTMLDivElement
+let root: Root
+
+beforeEach(() => {
+  useLocaleStore.setState({ locale: 'zh-CN', initialized: true })
+  useProjectStore.setState({ currentProject: project, fileTree: [], loading: false })
+  setActiveProjectSessionContext({ projectId: project.id, projectPath: PROJECT_PATH })
+  Object.defineProperty(window, 'velaAPI', {
+    configurable: true,
+    value: {
+      invoke: vi.fn().mockResolvedValue({ success: true }),
+      on: vi.fn(() => () => {}),
+      once: vi.fn(),
+      send: vi.fn(),
+    },
+  })
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  container.remove()
+  Reflect.deleteProperty(window, 'velaAPI')
+  setActiveProjectSessionContext(null)
+  useLocaleStore.setState(originalLocaleState)
+  useProjectStore.setState(originalProjectState)
+  useEditorStore.setState(originalEditorState)
+  vi.restoreAllMocks()
+})
+
+describe.each([
+  ['premise', '前提概要'],
+  ['worldbuilding', '环境'],
+])('ArchFileViewer structured view (%s)', (key, label) => {
+  it('renders premise and setting as Markdown cards without exposing a raw Markdown source mode', async () => {
+    await act(async () => root.render(
+      <ArchFileViewer
+        tabId={`arch-${key}`}
+        filePath={`vela://core/${key}`}
+        projectKey={PROJECT_PATH}
+        content={PREMISE}
+        savedContent={PREMISE}
+      />,
+    ))
+
+    expect(container.textContent).toContain(label)
+    expect(container.querySelector('.cm-editor')).toBeNull()
+    expect(container.querySelectorAll('textarea')).toHaveLength(0)
+    expect(container.textContent).toContain('核心冲突')
+    expect(container.textContent).toContain('金手指定位')
+    expect(container.querySelectorAll('.assistant-content strong').length).toBeGreaterThan(0)
+    expect([...container.querySelectorAll('.assistant-content strong')].map(node => node.textContent))
+      .toContain('宗门大比')
+    expect(container.textContent).not.toContain('**宗门大比**')
+    expect(container.textContent).not.toContain('卡片模式')
+    expect(container.textContent).not.toContain('Markdown 源码')
+
+    const editButton = container.querySelector<HTMLButtonElement>('button[title="编辑小节内容"]')
+    if (!editButton) throw new Error('Missing section edit button')
+    await act(async () => editButton.click())
+    const editor = container.querySelector<HTMLTextAreaElement>('textarea')
+    expect(editor?.value).toContain('**宗门大比**')
+  })
+})
