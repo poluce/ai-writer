@@ -424,6 +424,9 @@ function ArchFileViewerSession({
   const activeCharCount = isStructuredStep && viewMode === 'cards'
     ? sections.reduce((acc, s) => acc + s.content.replace(/\s/g, '').length, 0)
     : charCount
+  const displayedCharCount = isCharacterProjection
+    ? editorContent.replace(/\s/g, '').length
+    : charCount
 
   if (isStructuredStep && viewMode === 'cards') {
     return (
@@ -604,9 +607,9 @@ function ArchFileViewerSession({
         {/* 右侧：字数 + 状态 + 操作按钮 */}
         <div className="flex items-center gap-2 flex-shrink-0">
           {/* 字数 */}
-          {charCount > 0 && (
+          {displayedCharCount > 0 && (
             <span className="text-xs tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
-              {charCount.toLocaleString()} {text('字', 'characters')}
+              {displayedCharCount.toLocaleString()} {text('字', 'characters')}
             </span>
           )}
 
@@ -729,23 +732,38 @@ function ArchFileViewerSession({
         </div>
       )}
 
-      {/* CodeMirrorEditor document 模式，隐藏底部栏（信息已整合到上方工具栏） */}
-      <div className="flex-1 overflow-hidden">
-        <CodeMirrorEditor
-          mode="document"
-          content={editorContent}
-          filePath={filePath}
-          editable={!isCharacterProjection}
-          onChange={isCharacterProjection ? undefined : handleChange}
-          onSave={isCharacterProjection ? undefined : handleSave}
-          onCharCountChange={setCharCount}
-          hideStatusBar
-          placeholder={text(
-            '尚未填写内容，点击右上角「AI 构思」或直接在此编辑...',
-            'No content yet. Click “AI plan” in the top-right or start editing here...',
-          )}
-        />
-      </div>
+      {isCharacterProjection ? (
+        <div className="flex-1 overflow-y-auto">
+          <div className="w-full px-8 py-6">
+            <SettingDocument>
+              <MarkdownDocumentBody
+                value={editorContent}
+                onChange={() => {}}
+                readOnly
+                placeholder={text('暂无角色名单。', 'No character roster yet.')}
+              />
+            </SettingDocument>
+          </div>
+        </div>
+      ) : (
+        /* CodeMirrorEditor document 模式，隐藏底部栏（信息已整合到上方工具栏） */
+        <div className="flex-1 overflow-hidden">
+          <CodeMirrorEditor
+            mode="document"
+            content={editorContent}
+            filePath={filePath}
+            editable
+            onChange={handleChange}
+            onSave={handleSave}
+            onCharCountChange={setCharCount}
+            hideStatusBar
+            placeholder={text(
+              '尚未填写内容，点击右上角「AI 构思」或直接在此编辑...',
+              'No content yet. Click “AI plan” in the top-right or start editing here...',
+            )}
+          />
+        </div>
+      )}
     </div>
   )
 }

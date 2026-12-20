@@ -84,14 +84,9 @@ describe('ArchFileViewer locale', () => {
     expect(container.querySelector(`[title="${actionTitle}"]`)).not.toBeNull()
     if (key === 'characters') {
       expect(container.textContent).not.toContain('只读展示')
-      expect(container.querySelector('.cm-content')?.getAttribute('contenteditable')).toBe('false')
-      const editor = container.querySelector('.cm-editor') as HTMLElement
-      const view = EditorView.findFromDOM(editor)!
-      expect(view.state.readOnly).toBe(true)
-      await act(async () => view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'Tab', code: 'Tab', bubbles: true, cancelable: true,
-      })))
-      expect(view.state.doc.toString()).toBe('')
+      expect(container.querySelector('.cm-editor')).toBeNull()
+      expect(container.querySelector('textarea')).toBeNull()
+      expect(container.textContent).toContain('暂无角色名单。')
       expect(container.querySelector('[title="保存（Cmd+S）"]')).toBeNull()
     } else if (key === 'premise') {
       const mdBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent?.includes('Markdown'))
