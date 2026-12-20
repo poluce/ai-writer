@@ -4,6 +4,7 @@
  */
 
 import type { VerifiedReasoningMapping } from './reasoning-types'
+import type { ModelProtocol } from './model-protocols'
 
 /** 单个模型的预设 — name + 该模型的输出 token 上限 */
 export interface ModelPreset {
@@ -47,8 +48,8 @@ export interface ProviderPreset {
   displayName?: string
   /** 默认 API 地址 */
   baseUrl: string
-  /** 默认调用协议：openai 兼容 或 gemini 原生 */
-  protocol: string
+  /** 默认调用协议，取值见 shared/model-protocols.ts */
+  protocol: ModelProtocol
   /** 支持的生成模型列表（含各自的 maxTokens） */
   models: ModelPreset[]
   /** 支持的向量模型列表（embedding 模型不需要 maxTokens） */
@@ -67,7 +68,7 @@ export function createProviderCatalog(): ProviderPreset[] {
   {
     provider: 'openai',
     displayName: 'OpenAI',
-    baseUrl: 'https://api.openai.com',
+    baseUrl: 'https://api.openai.com/v1',
     protocol: 'openai',
     models: [
       { name: 'gpt-4o', maxTokens: 16384 },
@@ -218,6 +219,51 @@ export function createProviderCatalog(): ProviderPreset[] {
     embeddingModels: ['text-embedding-004'],
   },
   {
+    provider: 'anthropic',
+    displayName: 'Anthropic',
+    baseUrl: 'https://api.anthropic.com',
+    protocol: 'anthropic',
+    models: [
+      {
+        name: 'claude-sonnet-5-5',
+        maxTokens: 128_000,
+        capabilities: {
+          contextWindowTokens: 1_000_000,
+          maxOutputTokens: 128_000,
+          reasoning: true,
+          structuredOutput: true,
+          usage: true,
+          toolCalling: true,
+        },
+      },
+      {
+        name: 'claude-opus-5-5',
+        maxTokens: 128_000,
+        capabilities: {
+          contextWindowTokens: 1_000_000,
+          maxOutputTokens: 128_000,
+          reasoning: true,
+          structuredOutput: true,
+          usage: true,
+          toolCalling: true,
+        },
+      },
+      {
+        name: 'claude-haiku-5-5',
+        maxTokens: 128_000,
+        capabilities: {
+          contextWindowTokens: 1_000_000,
+          maxOutputTokens: 128_000,
+          reasoning: true,
+          structuredOutput: true,
+          usage: true,
+          toolCalling: true,
+        },
+      },
+    ],
+    embeddingModels: [],
+  },
+  {
     provider: 'ollama',
     displayName: 'Ollama（本地）',
     baseUrl: 'http://localhost:11434/v1',
@@ -333,8 +379,8 @@ export function resolveModelProfileReasoningMapping(
         providerValues: { off: 0, low: 1024, medium: 8192, high: 24576 },
       }
     }
-    if (protocol === 'openai') {
-      if (provider === 'deepseek') {
+    if (protocol === 'openai' || protocol === 'openai-responses') {
+      if (protocol === 'openai' && provider === 'deepseek') {
         return {
           adapter: 'deepseek-v4-thinking',
           supportedEfforts: ['off', 'low', 'high', 'max'],

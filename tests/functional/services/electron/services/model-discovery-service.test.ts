@@ -127,6 +127,81 @@ describe('ModelDiscoveryService', () => {
     expect(JSON.stringify(result)).not.toContain(credential)
   })
 
+  it('discovers Anthropic models through the Messages version endpoint and sends the key only in x-api-key', async () => {
+    const credential = crypto.randomUUID()
+    let requestUrl = ''
+    let apiKeyHeader = ''
+    let anthropicVersion = ''
+    let authorization = ''
+    const baseUrl = await listen(createServer((request, response) => {
+      requestUrl = request.url ?? ''
+      apiKeyHeader = String(request.headers['x-api-key'] ?? '')
+      anthropicVersion = String(request.headers['anthropic-version'] ?? '')
+      authorization = String(request.headers.authorization ?? '')
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify({
+        data: [
+          { id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5' },
+          { id: 'claude-haiku-5-5' },
+        ],
+      }))
+    }))
+    const saved = profile({
+      id: 'saved-anthropic',
+      provider: 'anthropic',
+      protocol: 'anthropic',
+      apiKey: credential,
+      baseUrl: `${baseUrl}/v1`,
+    })
+
+    const result = await new ModelDiscoveryService().discoverModels(saved)
+
+    expect(requestUrl).toBe('/v1/models')
+    expect(apiKeyHeader).toBe(credential)
+    expect(anthropicVersion).toBe('2023-06-01')
+    expect(authorization).toBe('')
+    expect(result).toEqual({
+      success: true,
+      models: [
+        { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', value: 'claude-sonnet-5-5' },
+        { id: 'claude-haiku-5-5', name: 'claude-haiku-5-5', value: 'claude-haiku-5-5' },
+      ],
+    })
+    expect(JSON.stringify(result)).not.toContain(credential)
+  })
+
+  it('discovers OpenAI Responses models from the shared OpenAI models endpoint', async () => {
+    const credential = crypto.randomUUID()
+    let requestUrl = ''
+    let authorization = ''
+    const baseUrl = await listen(createServer((request, response) => {
+      requestUrl = request.url ?? ''
+      authorization = String(request.headers.authorization ?? '')
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify({ data: [{ id: 'gpt-5' }, { id: 'gpt-5-mini' }] }))
+    }))
+    const saved = profile({
+      id: 'saved-responses',
+      provider: 'openai',
+      protocol: 'openai-responses',
+      apiKey: credential,
+      baseUrl: `${baseUrl}/v1`,
+    })
+
+    const result = await new ModelDiscoveryService().discoverModels(saved)
+
+    expect(requestUrl).toBe('/v1/models')
+    expect(authorization).toBe(`Bearer ${credential}`)
+    expect(result).toEqual({
+      success: true,
+      models: [
+        { id: 'gpt-5', name: 'gpt-5', value: 'gpt-5' },
+        { id: 'gpt-5-mini', name: 'gpt-5-mini', value: 'gpt-5-mini' },
+      ],
+    })
+    expect(JSON.stringify(result)).not.toContain(credential)
+  })
+
   it.each([
     { protocol: 'openai' as const, provider: 'custom' as const },
     { protocol: 'gemini' as const, provider: 'gemini' as const },

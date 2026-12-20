@@ -46,7 +46,7 @@ export function applyProviderSelection(
   return {
     ...model,
     provider,
-    protocol: (preset?.protocol ?? 'openai') as 'openai' | 'gemini',
+    protocol: preset?.protocol ?? 'openai',
     baseUrl: preset?.baseUrl ?? '',
     modelName: defaultModelName,
     maxTokens: capabilities?.maxOutputTokens ?? firstModel?.maxTokens ?? 4096,

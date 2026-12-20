@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { createPiModels, resolveGeminiBaseUrl } from '../../../../../electron/pi/pi-models'
+import {
+  createPiModels,
+  resolveAnthropicBaseUrl,
+  resolveGeminiBaseUrl,
+} from '../../../../../electron/pi/pi-models'
 
 import type { ModelProfile } from '../../../../../src/shared/ipc-channels'
 
@@ -28,6 +32,18 @@ describe('resolveGeminiBaseUrl', () => {
   })
 })
 
+describe('resolveAnthropicBaseUrl', () => {
+  it('keeps the service root because the Anthropic SDK appends /v1/messages itself', () => {
+    expect(resolveAnthropicBaseUrl('https://api.anthropic.com/')).toBe('https://api.anthropic.com')
+    expect(resolveAnthropicBaseUrl('https://proxy.example/anthropic')).toBe('https://proxy.example/anthropic')
+  })
+
+  it('removes a trailing /v1 so the request never becomes /v1/v1/messages', () => {
+    expect(resolveAnthropicBaseUrl('https://api.anthropic.com/v1')).toBe('https://api.anthropic.com')
+    expect(resolveAnthropicBaseUrl('https://proxy.example/anthropic/v1/')).toBe('https://proxy.example/anthropic')
+  })
+})
+
 describe('createPiModels', () => {
   it('maps a gemini profile to the google-generative-ai API with a /v1beta base URL', () => {
     const { model, models } = createPiModels(profile())
@@ -49,6 +65,34 @@ describe('createPiModels', () => {
     expect(model.api).toBe('openai-completions')
     expect(model.baseUrl).toBe('https://api.openai.com')
     expect(model.provider).toBe('openai')
+  })
+
+  it('maps an openai-responses profile to the Responses adapter without changing its base URL', () => {
+    const { model, models } = createPiModels(profile({
+      provider: 'openai',
+      protocol: 'openai-responses',
+      modelName: 'gpt-5',
+      baseUrl: 'https://api.openai.com/v1',
+    }))
+
+    expect(model.api).toBe('openai-responses')
+    expect(model.baseUrl).toBe('https://api.openai.com/v1')
+    expect(model.provider).toBe('openai')
+    expect(models.getModel('openai', 'gpt-5')?.api).toBe('openai-responses')
+  })
+
+  it('maps an anthropic profile to the Anthropic Messages adapter at the service root', () => {
+    const { model, models } = createPiModels(profile({
+      provider: 'anthropic',
+      protocol: 'anthropic',
+      modelName: 'claude-sonnet-5-5',
+      baseUrl: 'https://api.anthropic.com/v1/',
+    }))
+
+    expect(model.api).toBe('anthropic-messages')
+    expect(model.baseUrl).toBe('https://api.anthropic.com')
+    expect(model.provider).toBe('anthropic')
+    expect(models.getModel('anthropic', 'claude-sonnet-5-5')?.api).toBe('anthropic-messages')
   })
 
   it('strips a trailing slash before appending /v1beta for gemini', () => {

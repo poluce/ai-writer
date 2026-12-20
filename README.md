@@ -110,12 +110,14 @@ flowchart LR
 
 ## 模型配置
 
-目前支持两类调用协议：
+添加模型渠道时，可在「调用协议」中选择四种请求格式：
 
-- **OpenAI-compatible**：适用于 OpenAI、DeepSeek、Ollama 及其他兼容 Chat Completions 的服务。
-- **Gemini 原生协议**：适用于 Google Gemini 兼容端点。
+- **OpenAI 兼容（Chat Completions）**：适用于 OpenAI、DeepSeek、Ollama 及其他兼容 Chat Completions 的服务。Base URL 填写 API 基础地址，通常包含 `/v1`，例如 `https://api.openai.com/v1`。
+- **OpenAI Responses**：使用 OpenAI 的 `/responses` 接口，同样填写包含 `/v1` 的基础地址，例如 `https://api.openai.com/v1`，不要填完整端点路径。
+- **Anthropic Messages**：适用于 Anthropic 官方接口及兼容 Messages 协议的中转。Base URL 填写服务根地址，不要带 `/v1`，例如 `https://api.anthropic.com`；应用会自行请求 `/v1/messages`。
+- **Gemini 原生协议**：适用于 Google Gemini 兼容端点。可填写根地址或带版本路径的地址，应用会在需要时补全 `/v1beta`。
 
-“自定义 API”指的是在上述协议范围内自定义地址、模型标识和凭据；它不是任意 HTTP 协议或可执行脚本编辑器。Anthropic、Azure、KoboldAI 原生协议等不同接口需要单独的适配器，不能仅靠替换 URL 保证兼容。
+“自定义 API”指的是在上述协议范围内自定义地址、模型标识和凭据；它不是任意 HTTP 协议或可执行脚本编辑器。Azure OpenAI、KoboldAI 原生协议等尚未适配的接口仍需要单独的适配器，不能仅靠替换 URL 保证兼容。
 
 写作生成要求模型支持**原生 function / tool calling**。结构化结果和章节正文通过提交工具一次性返回，不再从模型纯文本里解析 JSON 或 XML。项目文件、模型配置和提示词覆盖的存放位置不变；若旧的自定义提示词仍要求“只输出 JSON”，请在设置中恢复为内置默认。
 

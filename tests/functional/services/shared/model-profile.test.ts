@@ -27,6 +27,55 @@ describe('normalizeModelProfile', () => {
     expect(normalized.name).toBe('gemini-2.5-pro')
   })
 
+  it('preserves the OpenAI Responses and Anthropic Messages protocols after loading', () => {
+    expect(normalizeModelProfile({
+      id: 'prof-responses',
+      provider: 'openai',
+      protocol: 'openai-responses',
+      modelName: 'gpt-5',
+    })).toMatchObject({
+      provider: 'openai',
+      protocol: 'openai-responses',
+      modelName: 'gpt-5',
+    })
+
+    expect(normalizeModelProfile({
+      id: 'prof-anthropic',
+      provider: 'anthropic',
+      protocol: 'anthropic',
+      modelName: 'claude-sonnet-5-5',
+    })).toMatchObject({
+      provider: 'anthropic',
+      protocol: 'anthropic',
+      modelName: 'claude-sonnet-5-5',
+    })
+  })
+
+  it('infers Anthropic Messages and keeps unknown protocols on the safe OpenAI-compatible default', () => {
+    expect(normalizeModelProfile({ provider: 'anthropic', modelName: 'claude-sonnet-5-5' }).protocol)
+      .toBe('anthropic')
+    expect(normalizeModelProfile({ provider: 'custom', protocol: 'unknown-wire-format', modelName: 'm' }).protocol)
+      .toBe('openai')
+  })
+
+  it('migrates the old official OpenAI site root to the versioned API base and preserves custom URLs', () => {
+    const migrated = normalizeModelProfile({
+      provider: 'openai',
+      protocol: 'openai-responses',
+      baseUrl: 'https://api.openai.com/',
+      modelName: 'gpt-5',
+    })
+    expect(migrated.baseUrl).toBe('https://api.openai.com/v1')
+
+    const custom = normalizeModelProfile({
+      provider: 'custom',
+      protocol: 'openai',
+      baseUrl: 'https://gateway.example.com/custom',
+      modelName: 'custom-model',
+    })
+    expect(custom.baseUrl).toBe('https://gateway.example.com/custom')
+  })
+
   it('infers embedding purpose when model name contains embedding or bge', () => {
     const normalized = normalizeModelProfile({
       id: 'prof-emb',

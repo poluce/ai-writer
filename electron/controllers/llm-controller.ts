@@ -18,9 +18,14 @@ import { isSubmitToolName, type SubmitToolName } from '../../src/shared/submit-c
 import { assertGenerationModelSupportsTools } from '../../src/shared/tool-calling-gate'
 import { logFailure } from '../../src/shared/fail-log'
 import { SingleShotAbortedError, streamSingleShot, type StreamSingleShotOptions } from '../pi/pi-single-shot'
-import { patchGoogleSamplingPayload, toPiSamplingParams } from '../pi/pi-stream-options'
+import {
+  patchGoogleSamplingPayload,
+  patchOpenAIResponsesPayload,
+  toPiSamplingParams,
+} from '../pi/pi-stream-options'
 import { createSubmitTool, visibleTextFromSubmitArtifact } from '../pi/submit-tools'
 import { normalizeModelProfiles } from '../../src/shared/model-profile'
+import { embeddingProtocolFor } from '../services/embedding-config'
 
 interface ActiveStream {
   controller: AbortController
@@ -103,11 +108,13 @@ function toStreamSingleShotOptions(
     ...extra,
     maxTokens: params.maxTokens,
     temperature: params.temperature,
-    samplingParams: toPiSamplingParams(params),
+    samplingParams: toPiSamplingParams(params, model.protocol),
   }
-  // Gemini 适配器不读 samplingParams，温度与思考预算只能打进请求体。
+  // 各协议只在对应适配器支持的字段上接收产品侧采样参数。
   if (model.protocol === 'gemini') {
     options.payloadPatch = (payload: unknown) => patchGoogleSamplingPayload(payload, params)
+  } else if (model.protocol === 'openai-responses') {
+    options.payloadPatch = (payload: unknown) => patchOpenAIResponsesPayload(payload, params)
   }
   return options
 }
@@ -379,8 +386,15 @@ export function registerLLMController(): void {
     try {
       applyProxyConfig()
       if (model.purposes?.includes('embedding')) {
+        const embeddingProtocol = embeddingProtocolFor(model)
+        if (!embeddingProtocol) {
+          return {
+            success: false,
+            error: 'Anthropic Messages 不支持嵌入模型，请改用 OpenAI 兼容或 Gemini 协议的嵌入模型。',
+          }
+        }
         const { generateEmbeddings } = await import('../embedding')
-        await generateEmbeddings(['hello'], model.protocol, model)
+        await generateEmbeddings(['hello'], embeddingProtocol, model)
         return { success: true, error: undefined }
       }
       const result = await completeSingleShot(

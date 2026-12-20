@@ -6,6 +6,8 @@ import {
 } from '@earendil-works/pi-ai'
 import { googleGenerativeAIApi } from '@earendil-works/pi-ai/api/google-generative-ai.lazy'
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
+import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy'
+import { anthropicMessagesApi } from '@earendil-works/pi-ai/api/anthropic-messages.lazy'
 
 import type { ModelProfile } from '../../src/shared/ipc-channels'
 import { assertGenerationModelSupportsTools } from '../../src/shared/tool-calling-gate'
@@ -16,14 +18,32 @@ export function resolveGeminiBaseUrl(baseUrl: string): string {
   return `${trimmed}/v1beta`
 }
 
+/**
+ * Anthropic SDK 会在 baseURL 后追加 /v1/messages；用户填写带 /v1 的地址时
+ * 去掉尾部版本路径，避免请求变成 /v1/v1/messages。
+ */
+export function resolveAnthropicBaseUrl(baseUrl: string): string {
+  return baseUrl.trim().replace(/\/+$/u, '').replace(/\/v1$/iu, '')
+}
+
 /** Zeroed cost table — the app keeps its own `llm_calls` accounting. */
 const ZERO_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 
 /**
- * The two pi-ai chat APIs this app streams through. Kept as a union instead of
+ * The pi-ai chat APIs this app streams through. Kept as a union instead of
  * `Model<string>` so a runtime can only be built for an API the app supports.
  */
-export type PiChatModel = Model<'google-generative-ai'> | Model<'openai-completions'>
+export type PiChatApi =
+  | 'google-generative-ai'
+  | 'openai-completions'
+  | 'openai-responses'
+  | 'anthropic-messages'
+
+export type PiChatModel =
+  | Model<'google-generative-ai'>
+  | Model<'openai-completions'>
+  | Model<'openai-responses'>
+  | Model<'anthropic-messages'>
 
 export interface PiModelRuntime {
   /** Provider collection holding exactly the one runtime model. */
@@ -38,7 +58,11 @@ export interface PiModelRuntime {
  * P0 findings baked in:
  * - Gemini: the Google adapter clears `@google/genai` `apiVersion` whenever
  *   `model.baseUrl` is set, so the base URL must already end in `/v1beta`.
- * - OpenAI-compatible: straight passthrough of the profile base URL.
+ * - OpenAI-compatible and OpenAI Responses: straight passthrough of the profile
+ *   base URL. The stored URL is the API base (for official OpenAI it includes
+ *   `/v1`), and each adapter appends its own endpoint path.
+ * - Anthropic Messages: the SDK appends `/v1/messages`, so a trailing `/v1`
+ *   on the stored base URL is removed before handing it to the adapter.
  *
  * The API key is supplied through the provider's `apiKey.resolve()` so the
  * renderer never touches it; the profile stays the sole key source.
@@ -46,28 +70,42 @@ export interface PiModelRuntime {
  */
 export function createPiModels(profile: ModelProfile): PiModelRuntime {
   assertGenerationModelSupportsTools(profile)
-  const isGemini = profile.protocol === 'gemini'
-  const baseUrl = isGemini ? resolveGeminiBaseUrl(profile.baseUrl) : profile.baseUrl
-
-  const model = (isGemini
-    ? {
-        api: 'google-generative-ai',
-        baseUrl,
-      }
-    : {
-        api: 'openai-completions',
-        baseUrl,
-      }) as {
-    api: 'google-generative-ai' | 'openai-completions'
-    baseUrl: string
-  }
+  const protocol = (() => {
+    switch (profile.protocol) {
+      case 'gemini':
+        return {
+          api: 'google-generative-ai' as const,
+          baseUrl: resolveGeminiBaseUrl(profile.baseUrl),
+          streams: googleGenerativeAIApi(),
+        }
+      case 'anthropic':
+        return {
+          api: 'anthropic-messages' as const,
+          baseUrl: resolveAnthropicBaseUrl(profile.baseUrl),
+          streams: anthropicMessagesApi(),
+        }
+      case 'openai-responses':
+        return {
+          api: 'openai-responses' as const,
+          baseUrl: profile.baseUrl,
+          streams: openAIResponsesApi(),
+        }
+      case 'openai':
+      default:
+        return {
+          api: 'openai-completions' as const,
+          baseUrl: profile.baseUrl,
+          streams: openAICompletionsApi(),
+        }
+    }
+  })()
 
   const piModel: PiChatModel = {
     id: profile.modelName,
     name: profile.modelName,
-    api: model.api,
+    api: protocol.api,
     provider: profile.provider,
-    baseUrl: model.baseUrl,
+    baseUrl: protocol.baseUrl,
     reasoning: profile.capabilities?.reasoning ?? false,
     input: ['text'],
     cost: ZERO_COST,
@@ -77,7 +115,7 @@ export function createPiModels(profile: ModelProfile): PiModelRuntime {
 
   const provider = createProvider({
     id: profile.provider,
-    baseUrl,
+    baseUrl: protocol.baseUrl,
     auth: {
       apiKey: {
         name: `${profile.provider} API key`,
@@ -85,7 +123,7 @@ export function createPiModels(profile: ModelProfile): PiModelRuntime {
       },
     },
     models: [piModel],
-    api: isGemini ? googleGenerativeAIApi() : openAICompletionsApi(),
+    api: protocol.streams,
   })
 
   const models = createModels()

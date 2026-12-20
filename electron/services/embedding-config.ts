@@ -15,6 +15,7 @@ import type { GlobalConfig } from '../../src/shared/ipc-channels'
 import type { EmbeddingOptions } from '../../src/shared/embedding-options'
 
 import { normalizeModelProfiles } from '../../src/shared/model-profile'
+import type { ModelProfile } from '../../src/shared/ipc-channels'
 
 export interface EmbeddingConfig {
   protocol: 'openai' | 'gemini'
@@ -26,6 +27,13 @@ export interface EmbeddingConfig {
   }
 }
 
+/** OpenAI Responses 与 Chat Completions 共用同一套 embeddings 端点；Anthropic 不提供 embeddings。 */
+export function embeddingProtocolFor(model: Pick<ModelProfile, 'protocol'>): EmbeddingConfig['protocol'] | null {
+  if (model.protocol === 'gemini') return 'gemini'
+  if (model.protocol === 'openai' || model.protocol === 'openai-responses') return 'openai'
+  return null
+}
+
 export function getEmbeddingConfig(): EmbeddingConfig | null {
   const config = readJsonFile<GlobalConfig>(GLOBAL_CONFIG_PATH, DEFAULT_GLOBAL_CONFIG)
   const targetModelId = config.defaultEmbeddingModelId || config.defaultModelId
@@ -34,8 +42,10 @@ export function getEmbeddingConfig(): EmbeddingConfig | null {
   const models = normalizeModelProfiles(readJsonFile<unknown[]>(MODELS_CONFIG_PATH, []))
   const model = models.find(candidate => candidate.id === targetModelId)
   if (!model) return null
+  const protocol = embeddingProtocolFor(model)
+  if (!protocol) return null
   return {
-    protocol: model.protocol as 'openai' | 'gemini',
+    protocol,
     model: {
       baseUrl: model.baseUrl,
       apiKey: model.apiKey,

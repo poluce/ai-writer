@@ -56,7 +56,7 @@ export function AboutSection() {
         </div>
         <div className="rounded-xl p-3" style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-panel)' }}>
           <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text)' }}>{text('模型连接', 'Model connections')}</div>
-          <p className="text-xs leading-relaxed">{text('支持 OpenAI 兼容接口、Ollama、本地与自定义供应商。', 'Supports OpenAI-compatible APIs, Ollama, local models, and custom providers.')}</p>
+          <p className="text-xs leading-relaxed">{text('支持 OpenAI 兼容、OpenAI Responses、Anthropic Messages、Gemini 原生，以及 Ollama 与自定义供应商。', 'Supports OpenAI-compatible, OpenAI Responses, Anthropic Messages, native Gemini, Ollama, and custom providers.')}</p>
         </div>
       </div>
     </div>

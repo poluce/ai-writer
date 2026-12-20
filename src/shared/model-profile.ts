@@ -1,5 +1,6 @@
 import type { ModelProfile } from './ipc-channels'
 import { REASONING_EFFORTS, type ReasoningOverride } from './reasoning-types'
+import { isModelProtocol, defaultModelProtocolForProvider } from './model-protocols'
 
 /**
  * 权威模型档案归一化函数：
@@ -26,6 +27,7 @@ export function normalizeModelProfile(raw: unknown): ModelProfile {
   const validProviders = new Set([
     'openai',
     'gemini',
+    'anthropic',
     'deepseek',
     'ollama',
     'bigmodel',
@@ -35,13 +37,21 @@ export function normalizeModelProfile(raw: unknown): ModelProfile {
   ])
   const finalProvider = (validProviders.has(provider) ? provider : 'custom') as ModelProfile['provider']
 
-  let protocol: ModelProfile['protocol'] = finalProvider === 'gemini' ? 'gemini' : 'openai'
-  if (obj.protocol === 'gemini' || obj.protocol === 'openai') {
-    protocol = obj.protocol
-  }
+  const protocol: ModelProfile['protocol'] = isModelProtocol(obj.protocol)
+    ? obj.protocol
+    : defaultModelProtocolForProvider(finalProvider)
 
   const apiKey = typeof obj.apiKey === 'string' ? obj.apiKey : ''
-  const baseUrl = typeof obj.baseUrl === 'string' ? obj.baseUrl : ''
+  let baseUrl = typeof obj.baseUrl === 'string' ? obj.baseUrl : ''
+  // 早期内置 OpenAI 预设保存的是站点根地址；OpenAI SDK 不会自动补 /v1，
+  // 这里只迁移这一条已知旧默认值，保留用户填写的其他地址。
+  if (
+    finalProvider === 'openai'
+    && (protocol === 'openai' || protocol === 'openai-responses')
+    && /^https:\/\/api\.openai\.com\/+$/iu.test(baseUrl.trim())
+  ) {
+    baseUrl = 'https://api.openai.com/v1'
+  }
   const temperature = typeof obj.temperature === 'number' && Number.isFinite(obj.temperature)
     ? obj.temperature
     : 0.7

@@ -1,15 +1,18 @@
 import type { ResolvedGenerationParameters } from '../llm/generation-parameter-policy'
+import type { ModelProtocol } from '../../src/shared/model-protocols'
 
 /**
  * Map product generation parameters onto pi-ai `StreamOptions.samplingParams`.
  *
- * Only the OpenAI-compatible adapters merge `samplingParams` into the request
- * body (last, so they override the named fields); the Google adapter never
- * reads them — see `patchGoogleSamplingPayload` for that side.
+ * Only the OpenAI Chat Completions adapter receives product sampling fields
+ * through `samplingParams`; Gemini and OpenAI Responses use their protocol
+ * specific payload patches, and Anthropic reads named options only.
  */
 export function toPiSamplingParams(
   params: ResolvedGenerationParameters,
+  protocol: ModelProtocol = 'openai',
 ): Record<string, unknown> | undefined {
+  if (protocol !== 'openai') return undefined
   const sampling: Record<string, unknown> = {}
   if (params.responseFormat) sampling.response_format = params.responseFormat
   if (params.reasoning?.adapter === 'openai-reasoning-effort') {
@@ -23,6 +26,32 @@ export function toPiSamplingParams(
     sampling.thinkingConfig = { thinkingBudget: params.reasoning.thinkingBudget }
   }
   return Object.keys(sampling).length > 0 ? sampling : undefined
+}
+
+/**
+ * OpenAI Responses uses structured request fields instead of Chat Completions
+ * names. Translate only the product settings that have a Responses equivalent;
+ * never leak `response_format` or `reasoning_effort` into this payload.
+ */
+export function patchOpenAIResponsesPayload(
+  payload: unknown,
+  params: ResolvedGenerationParameters,
+): unknown {
+  if (!payload || typeof payload !== 'object') return payload
+  const request = payload as Record<string, unknown>
+  if (params.reasoning?.adapter === 'openai-reasoning-effort') {
+    const existing = request.reasoning && typeof request.reasoning === 'object'
+      ? request.reasoning as Record<string, unknown>
+      : {}
+    request.reasoning = { ...existing, effort: params.reasoning.reasoningEffort }
+  }
+  if (params.responseFormat?.type === 'json_object') {
+    const existingText = request.text && typeof request.text === 'object'
+      ? request.text as Record<string, unknown>
+      : {}
+    request.text = { ...existingText, format: { type: 'json_object' } }
+  }
+  return request
 }
 
 /**

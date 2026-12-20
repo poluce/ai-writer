@@ -337,6 +337,100 @@ describe('llm generation parameter policy controller integration', () => {
     expect(mocks.streamSingleShot).not.toHaveBeenCalled()
     await expect(handler('llm:cancel')({}, requestId)).resolves.toEqual({ success: false })
   })
+
+  it('sends Responses reasoning and JSON format through a native Responses payload patch', async () => {
+    const responsesModel: ModelProfile = {
+      ...deepSeekModel,
+      id: 'responses-model',
+      provider: 'openai',
+      protocol: 'openai-responses',
+      modelName: 'gpt-5',
+      baseUrl: 'https://api.openai.com/v1',
+      reasoningOverride: 'high',
+      capabilities: {
+        contextWindowTokens: 400_000,
+        maxOutputTokens: 128_000,
+        reasoning: true,
+        structuredOutput: true,
+        usage: true,
+        toolCalling: true,
+      },
+    }
+    mocks.models = [responsesModel]
+
+    await handler('llm:generate-stream')({ sender: {} }, 'responses-stream', {
+      modelId: responsesModel.id,
+      messages: [{ role: 'user', content: 'write' }],
+      responseFormat: { type: 'json_object' },
+    })
+
+    expect(mocks.streamSingleShot).toHaveBeenCalledWith(
+      responsesModel,
+      '',
+      'write',
+      expect.objectContaining({ name: 'submit_text' }),
+      expect.objectContaining({ temperature: 0.7 }),
+    )
+    const options = mocks.streamSingleShot.mock.calls[0]?.[4] as {
+      samplingParams?: unknown
+      payloadPatch?: (payload: unknown) => unknown
+    }
+    expect(options.samplingParams).toBeUndefined()
+    expect(options.payloadPatch).toEqual(expect.any(Function))
+    const payload = options.payloadPatch?.({
+      model: 'gpt-5',
+      input: [],
+      reasoning: { effort: 'none', summary: 'auto' },
+    }) as Record<string, unknown>
+    expect(payload).toEqual({
+      model: 'gpt-5',
+      input: [],
+      reasoning: { effort: 'high', summary: 'auto' },
+      text: { format: { type: 'json_object' } },
+    })
+    expect(payload).not.toHaveProperty('response_format')
+    expect(payload).not.toHaveProperty('reasoning_effort')
+    await handler('llm:cancel')({}, 'responses-stream')
+  })
+
+  it('does not attach OpenAI sampling fields to Anthropic Messages requests', async () => {
+    const anthropicModel: ModelProfile = {
+      ...deepSeekModel,
+      id: 'anthropic-model',
+      provider: 'anthropic',
+      protocol: 'anthropic',
+      modelName: 'claude-sonnet-5-5',
+      baseUrl: 'https://api.anthropic.com',
+      reasoningOverride: 'high',
+      capabilities: {
+        contextWindowTokens: 1_000_000,
+        maxOutputTokens: 128_000,
+        reasoning: true,
+        structuredOutput: true,
+        usage: true,
+        toolCalling: true,
+      },
+    }
+    mocks.models = [anthropicModel]
+
+    await handler('llm:generate-stream')({ sender: {} }, 'anthropic-stream', {
+      modelId: anthropicModel.id,
+      messages: [{ role: 'user', content: 'write' }],
+      responseFormat: { type: 'json_object' },
+    })
+
+    expect(mocks.streamSingleShot).toHaveBeenCalledWith(
+      anthropicModel,
+      '',
+      'write',
+      expect.objectContaining({ name: 'submit_text' }),
+      expect.objectContaining({ temperature: 0.7 }),
+    )
+    const options = mocks.streamSingleShot.mock.calls[0]?.[4] as Record<string, unknown>
+    expect(options.samplingParams).toBeUndefined()
+    expect(options.payloadPatch).toBeUndefined()
+    await handler('llm:cancel')({}, 'anthropic-stream')
+  })
 })
 
 describe('llm generate-stream model lookup', () => {

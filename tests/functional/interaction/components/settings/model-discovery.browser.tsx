@@ -145,7 +145,7 @@ describe('model discovery settings flow', () => {
     const editedBaseUrl = 'https://edited-provider.invalid/v1'
     const editedApiKey = `edited-${crypto.randomUUID()}`
     const baseUrlInput = Array.from(document.querySelectorAll('input'))
-      .find(candidate => candidate.value === 'https://api.openai.com')
+      .find(candidate => candidate.value === 'https://api.openai.com/v1')
     const apiKeyInput = document.querySelector('input[placeholder="sk-..."]')
     if (!(baseUrlInput instanceof HTMLInputElement)) throw new Error('Missing base URL input')
     if (!(apiKeyInput instanceof HTMLInputElement)) throw new Error('Missing API key input')

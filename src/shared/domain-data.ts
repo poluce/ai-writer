@@ -15,6 +15,7 @@ import type {
 import type { SubmitToolName } from './submit-contract'
 import type { EmbeddingOptions } from './embedding-options'
 import type { ModelCapabilities } from './provider-presets'
+import type { ModelProtocol } from './model-protocols'
 import type { WritingLanguage } from './writing-language'
 
 // ===== 创作环节调度 =====
@@ -173,8 +174,8 @@ export interface ModelProfile {
   name: string
   /** 所属渠道名称（如 hajimi / 自定义中转），同一个渠道下的模型共享该名称 */
   channelName?: string
-  provider: 'openai' | 'gemini' | 'deepseek' | 'ollama' | 'bigmodel' | 'xai' | 'siliconflow' | 'custom'
-  protocol: 'openai' | 'gemini'
+  provider: 'openai' | 'gemini' | 'anthropic' | 'deepseek' | 'ollama' | 'bigmodel' | 'xai' | 'siliconflow' | 'custom'
+  protocol: ModelProtocol
   modelName: string
   apiKey: string
   baseUrl: string

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   patchGoogleSamplingPayload,
+  patchOpenAIResponsesPayload,
   toPiSamplingParams,
 } from '../../../../../electron/pi/pi-stream-options'
 
@@ -33,6 +34,59 @@ describe('toPiSamplingParams', () => {
 
   it('omits samplingParams when nothing extra is set', () => {
     expect(toPiSamplingParams({ temperature: 1, maxTokens: 256 })).toBeUndefined()
+  })
+
+  it('only maps Chat Completions fields when the channel uses the OpenAI-compatible protocol', () => {
+    const params = {
+      temperature: 0.7,
+      maxTokens: 512,
+      responseFormat: { type: 'json_object' as const },
+      reasoning: { adapter: 'openai-reasoning-effort' as const, reasoningEffort: 'medium' as const },
+    }
+    expect(toPiSamplingParams(params, 'openai')).toEqual({
+      response_format: { type: 'json_object' },
+      reasoning_effort: 'medium',
+    })
+    expect(toPiSamplingParams(params, 'openai-responses')).toBeUndefined()
+    expect(toPiSamplingParams(params, 'anthropic')).toBeUndefined()
+    expect(toPiSamplingParams(params, 'gemini')).toBeUndefined()
+  })
+})
+
+describe('patchOpenAIResponsesPayload', () => {
+  it('writes Responses reasoning effort and JSON output format using native field names', () => {
+    const payload = {
+      model: 'gpt-5',
+      input: [],
+      reasoning: { effort: 'none', summary: 'auto' },
+    }
+    const patched = patchOpenAIResponsesPayload(payload, {
+      temperature: 0.4,
+      maxTokens: 4096,
+      responseFormat: { type: 'json_object' },
+      reasoning: { adapter: 'openai-reasoning-effort', reasoningEffort: 'high' },
+    })
+
+    expect(patched).toBe(payload)
+    expect(payload).toEqual({
+      model: 'gpt-5',
+      input: [],
+      reasoning: { effort: 'high', summary: 'auto' },
+      text: { format: { type: 'json_object' } },
+    })
+    expect(payload).not.toHaveProperty('response_format')
+    expect(payload).not.toHaveProperty('reasoning_effort')
+  })
+
+  it('does not translate reasoning directives that belong to another provider', () => {
+    const payload = { model: 'gpt-5', input: [], text: { verbosity: 'low' } }
+    patchOpenAIResponsesPayload(payload, {
+      temperature: 0.4,
+      maxTokens: 4096,
+      reasoning: { adapter: 'deepseek-v4-thinking', thinking: 'enabled', reasoningEffort: 'high' },
+    })
+
+    expect(payload).toEqual({ model: 'gpt-5', input: [], text: { verbosity: 'low' } })
   })
 })
 

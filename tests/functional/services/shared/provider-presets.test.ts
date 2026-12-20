@@ -6,6 +6,28 @@ import {
 } from '../../../../src/shared/provider-presets'
 
 describe('provider catalog', () => {
+  it('publishes the official OpenAI API base including /v1 and the Anthropic Messages preset', () => {
+    const catalog = createProviderCatalog()
+    expect(catalog.find((preset) => preset.provider === 'openai')).toMatchObject({
+      baseUrl: 'https://api.openai.com/v1',
+      protocol: 'openai',
+    })
+    const anthropic = catalog.find((preset) => preset.provider === 'anthropic')
+    expect(anthropic).toMatchObject({
+      displayName: 'Anthropic',
+      baseUrl: 'https://api.anthropic.com',
+      protocol: 'anthropic',
+    })
+    expect(anthropic?.models).toContainEqual(expect.objectContaining({
+      name: 'claude-sonnet-5-5',
+      maxTokens: 128_000,
+      capabilities: expect.objectContaining({
+        reasoning: true,
+        toolCalling: true,
+      }),
+    }))
+  })
+
   it('exposes xAI Grok through its documented OpenAI-compatible preset', () => {
     const xai = createProviderCatalog().find((preset) => preset.provider === 'xai')
 

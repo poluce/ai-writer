@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import type { ModelProfile } from '../../../shared/ipc-channels'
 import type { ProviderPreset } from '../../../shared/provider-presets'
+import { MODEL_PROTOCOL_OPTIONS } from '../../../shared/model-protocols'
 import { Input } from '../../ui/Input'
 import { Label } from '../../ui/Label'
 import { NativeSelect } from '../../ui/NativeSelect'
@@ -30,6 +31,8 @@ export function ChannelConnectionFields({
 }) {
   const { text } = useI18n()
   const [showKey, setShowKey] = useState(false)
+  const protocolOption = MODEL_PROTOCOL_OPTIONS.find(option => option.value === model.protocol)
+    ?? MODEL_PROTOCOL_OPTIONS[0]
 
   return (
     <>
@@ -58,6 +61,7 @@ export function ChannelConnectionFields({
             ) : (
               <>
                 <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic</option>
                 <option value="deepseek">DeepSeek</option>
                 <option value="gemini">Google Gemini</option>
                 <option value="xai">xAI</option>
@@ -75,11 +79,13 @@ export function ChannelConnectionFields({
           <Label>{text('调用协议', 'Protocol')}</Label>
           <NativeSelect
             value={model.protocol}
-            onChange={(e) => onFieldChange('protocol', e.target.value as 'openai' | 'gemini')}
+            onChange={(e) => onFieldChange('protocol', e.target.value as ModelProfile['protocol'])}
           >
-            <option value="openai">OpenAI</option>
-            <option value="gemini">Gemini</option>
-            <option value="anthropic">Anthropic</option>
+            {MODEL_PROTOCOL_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>
+                {text(option.labelZh, option.labelEn)}
+              </option>
+            ))}
           </NativeSelect>
         </div>
       </div>
@@ -89,8 +95,11 @@ export function ChannelConnectionFields({
         <Input
           value={model.baseUrl}
           onChange={(e) => onFieldChange('baseUrl', e.target.value)}
-          placeholder="https://api.openai.com"
+          placeholder={protocolOption.baseUrlPlaceholder}
         />
+        <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
+          {text(protocolOption.baseUrlHintZh, protocolOption.baseUrlHintEn)}
+        </p>
         {model.provider !== 'custom' && (
           <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
             {text(`已自动填入 ${model.provider} 官方地址，如使用中转地址可手动修改`, `The official ${model.provider} URL was filled automatically. Edit it when using a gateway.`)}

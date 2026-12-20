@@ -124,12 +124,14 @@ When generating a plot outline, you can enter an explicit chapter range in “Ge
 
 ## Model configuration
 
-The app currently supports two request protocols:
+When adding a model channel, choose one of four request protocols:
 
-- **OpenAI-compatible** — for OpenAI, DeepSeek, Ollama, and other compatible Chat Completions services.
-- **Native Gemini** — for Google Gemini-compatible endpoints.
+- **OpenAI-compatible (Chat Completions)** — for OpenAI, DeepSeek, Ollama, and other compatible Chat Completions services. Enter the API base URL, usually including `/v1`, such as `https://api.openai.com/v1`.
+- **OpenAI Responses** — uses OpenAI's `/responses` API with the same versioned base URL pattern, such as `https://api.openai.com/v1`. Do not enter the full endpoint path.
+- **Anthropic Messages** — for the official Anthropic API and gateways compatible with the Messages protocol. Enter the service root without `/v1`, such as `https://api.anthropic.com`; the app appends `/v1/messages`.
+- **Native Gemini** — for Google Gemini-compatible endpoints. Enter the root or a versioned base URL; the app adds `/v1beta` when needed.
 
-“Custom API” means a configurable URL, model identifier, and credential within those protocols. It is not an arbitrary HTTP protocol editor or a place to run user-supplied scripts. Protocols such as Anthropic Messages, Azure OpenAI, or native KoboldAI require dedicated adapters rather than a URL swap.
+“Custom API” means a configurable URL, model identifier, and credential within those protocols. It is not an arbitrary HTTP protocol editor or a place to run user-supplied scripts. Azure OpenAI, native KoboldAI, and other protocols without a dedicated adapter cannot be enabled by changing the URL alone.
 
 Writing generation requires **native function / tool calling**. Structured results and chapter prose are submitted once through tools; the app no longer parses JSON or XML out of the model’s visible text. Project files, model profiles, and prompt overlays stay in the same locations. If an old custom prompt still says “output JSON only,” restore the built-in default in Settings.
 

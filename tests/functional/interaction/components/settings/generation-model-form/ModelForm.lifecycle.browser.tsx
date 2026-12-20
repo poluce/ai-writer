@@ -115,7 +115,7 @@ describe('ModelForm explicit save lifecycle', () => {
 
     await act(async () => {
       await page.getByPlaceholder('如：hajimi / 自定义中转').fill('Renamed Channel')
-      await page.getByPlaceholder('https://api.openai.com').fill('https://edited-provider.invalid/v1')
+      await page.getByPlaceholder('https://api.openai.com/v1').fill('https://edited-provider.invalid/v1')
     })
     expect(onSave).not.toHaveBeenCalled()
     expect(onCancel).not.toHaveBeenCalled()
@@ -155,12 +155,12 @@ describe('ModelForm explicit save lifecycle', () => {
     await expect.element(saveButton()).toBeEnabled()
 
     await act(async () => {
-      await page.getByPlaceholder('https://api.openai.com').fill('')
+      await page.getByPlaceholder('https://api.openai.com/v1').fill('')
     })
     await expect.element(saveButton()).toBeDisabled()
 
     await act(async () => {
-      await page.getByPlaceholder('https://api.openai.com').fill('https://restored.invalid/v1')
+      await page.getByPlaceholder('https://api.openai.com/v1').fill('https://restored.invalid/v1')
     })
     await expect.element(saveButton()).toBeEnabled()
 
@@ -176,7 +176,7 @@ describe('ModelForm explicit save lifecycle', () => {
       providerSelect.value = 'ollama'
       providerSelect.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    const baseUrlInput = document.querySelector('input[placeholder="https://api.openai.com"]')
+    const baseUrlInput = document.querySelector('input[placeholder="https://api.openai.com/v1"]')
     expect(baseUrlInput).toBeInstanceOf(HTMLInputElement)
     expect((baseUrlInput as HTMLInputElement).value).toBe('http://localhost:11434/v1')
     await expect.element(saveButton()).toBeEnabled()
@@ -265,5 +265,54 @@ describe('ModelForm connection test feedback', () => {
     })
     await expect.element(page.getByText('连接失败：1/2 可用', { exact: true })).not.toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: '测试连接', exact: true })).toBeEnabled()
+  })
+})
+
+describe('ModelForm protocol choices', () => {
+  it('lists all four wire protocols with clear base URL guidance and saves the chosen protocol', async () => {
+    const onSave = vi.fn(async () => {})
+    await renderForm(
+      <ModelFormHarness
+        initialModel={savedProfile({ id: 'protocol-model', name: 'Protocol model' })}
+        onSave={onSave}
+      />,
+    )
+    const protocolSelect = Array.from(document.querySelectorAll('select'))
+      .find(select => Array.from(select.options).some(option => option.value === 'openai-responses'))
+    if (!(protocolSelect instanceof HTMLSelectElement)) throw new Error('Missing protocol select')
+
+    expect(Array.from(protocolSelect.options).map(option => [option.value, option.textContent])).toEqual([
+      ['openai', 'OpenAI 兼容（Chat Completions）'],
+      ['openai-responses', 'OpenAI Responses'],
+      ['anthropic', 'Anthropic Messages'],
+      ['gemini', 'Gemini 原生'],
+    ])
+    expect(document.body.textContent).toContain('Chat Completions 接口。填写 API 基础地址，通常包含版本路径')
+
+    await act(async () => {
+      protocolSelect.value = 'openai-responses'
+      protocolSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(document.body.textContent).toContain('Responses 接口（/responses）')
+    expect(document.body.textContent).toContain('不要填写完整端点路径')
+
+    await act(async () => {
+      protocolSelect.value = 'anthropic'
+      protocolSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(document.body.textContent).toContain('Messages 接口。填写服务根地址，不要带 /v1')
+    expect(document.querySelector('input[placeholder="https://api.anthropic.com"]')).toBeInstanceOf(HTMLInputElement)
+
+    await act(async () => {
+      await page.getByRole('button', { name: '保存配置', exact: true }).click()
+    })
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    const [profiles] = onSave.mock.calls[0] as unknown as [ModelProfile[], string[]]
+    expect(profiles[0]).toMatchObject({
+      id: 'protocol-model',
+      provider: 'custom',
+      protocol: 'anthropic',
+      baseUrl: 'https://provider.invalid/v1',
+    })
   })
 })

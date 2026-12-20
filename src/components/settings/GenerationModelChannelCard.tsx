@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react'
 import { Settings2, Trash2, Zap, Database, Globe, Cpu, MessageSquare } from 'lucide-react'
 import type { ModelChannelGroup } from '../../shared/agent-runtime'
+import { getModelProtocolOption } from '../../shared/model-protocols'
 import { cn } from '../../lib/utils'
 import { useI18n } from '../i18n/use-i18n'
 
@@ -24,6 +25,7 @@ export function ChannelCard({
   const rep = group.representative
   const channelTitle = group.channelName || rep.channelName || rep.name || group.label
   const hasDefault = group.models.some(m => m.profile.id === defaultModelId)
+  const protocol = getModelProtocolOption(rep.protocol)
 
   return (
     <div
@@ -47,7 +49,7 @@ export function ChannelCard({
             {channelTitle}
           </span>
           <span className="text-[0.68rem] px-1.5 py-0.5 rounded bg-[var(--color-hover)] text-[var(--color-text-muted)] flex-shrink-0 font-mono">
-            {rep.protocol}
+            {protocol ? text(protocol.shortLabelZh, protocol.shortLabelEn) : rep.protocol}
           </span>
         </div>
         <p className="text-xs truncate mt-0.5 font-mono" style={{ color: 'var(--color-text-muted)' }}>

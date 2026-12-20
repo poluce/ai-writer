@@ -32,10 +32,29 @@ function resolveOpenAIModelsUrl(baseUrl: string): string {
     configuredPath = configuredPath.slice(0, -'/chat/completions'.length)
   } else if (configuredPath.endsWith('/chat')) {
     configuredPath = configuredPath.slice(0, -'/chat'.length)
+  } else if (configuredPath.endsWith('/responses')) {
+    configuredPath = configuredPath.slice(0, -'/responses'.length)
   }
   if (!configuredPath) configuredPath = '/v1'
 
   endpoint.pathname = `${configuredPath}/models`
+  endpoint.search = ''
+  endpoint.hash = ''
+  endpoint.username = ''
+  endpoint.password = ''
+  return endpoint.toString()
+}
+
+function resolveAnthropicModelsUrl(baseUrl: string): string {
+  const endpoint = new URL(baseUrl.trim())
+  let configuredPath = endpoint.pathname.replace(/\/+$/u, '')
+
+  if (configuredPath.endsWith('/v1/messages')) {
+    configuredPath = configuredPath.slice(0, -'/v1/messages'.length)
+  } else if (configuredPath.endsWith('/v1')) {
+    configuredPath = configuredPath.slice(0, -'/v1'.length)
+  }
+  endpoint.pathname = `${configuredPath}/v1/models`
   endpoint.search = ''
   endpoint.hash = ''
   endpoint.username = ''
@@ -138,6 +157,29 @@ function parseGeminiModels(payload: unknown, credential: string): DiscoveredMode
   return models
 }
 
+function parseAnthropicModels(payload: unknown, credential: string): DiscoveredModel[] | null {
+  if (!payload || typeof payload !== 'object' || !Array.isArray((payload as { data?: unknown }).data)) {
+    return null
+  }
+
+  const entries = (payload as { data: unknown[] }).data
+  if (entries.length > MAX_DISCOVERED_MODEL_ENTRIES) return null
+  const models: DiscoveredModel[] = []
+  const seenValues = new Set<string>()
+  for (const item of entries) {
+    if (!item || typeof item !== 'object') return null
+    const id = safeProviderText((item as { id?: unknown }).id, credential)
+    if (!id) return null
+    const displayName = (item as { display_name?: unknown }).display_name
+    const name = displayName === undefined ? id : safeProviderText(displayName, credential)
+    if (!name) return null
+    if (seenValues.has(id)) continue
+    seenValues.add(id)
+    models.push({ id, name, value: id })
+  }
+  return models
+}
+
 /**
  * Main-process model discovery boundary. The current form reaches this trusted
  * boundary without being saved, and provider details are reduced to a fixed result.
@@ -154,6 +196,44 @@ export class ModelDiscoveryService {
     const timeout = setTimeout(() => abortController.abort(), timeoutMs)
 
     try {
+      if (model.protocol === 'anthropic') {
+        const requestUrl = resolveAnthropicModelsUrl(model.baseUrl)
+        if (urlContainsCredential(requestUrl, model.apiKey)) {
+          return { success: false, errorCode: 'invalid_response' }
+        }
+        const response = await (this.dependencies.fetchImpl ?? fetch)(
+          requestUrl,
+          {
+            method: 'GET',
+            redirect: 'error',
+            signal: abortController.signal,
+            headers: {
+              Accept: 'application/json',
+              'anthropic-version': '2023-06-01',
+              'x-api-key': model.apiKey,
+            },
+          },
+        )
+        if (!response.ok) return classifyHttpFailure(response.status)
+
+        let payload: unknown
+        try {
+          payload = await response.json()
+        } catch {
+          logFailure('LLM', 'Anthropic model list JSON parse failed', undefined, {
+            provider: model.provider,
+            aborted: abortController.signal.aborted,
+          })
+          return abortController.signal.aborted
+            ? { success: false, errorCode: 'network' }
+            : { success: false, errorCode: 'invalid_response' }
+        }
+        const models = parseAnthropicModels(payload, model.apiKey)
+        if (!models) return { success: false, errorCode: 'invalid_response' }
+        if (models.length === 0) return { success: false, errorCode: 'empty' }
+        return { success: true, models }
+      }
+
       if (model.protocol === 'gemini') {
         const requestUrl = resolveGeminiModelsUrl(model.baseUrl)
         if (urlContainsCredential(requestUrl, model.apiKey)) {
