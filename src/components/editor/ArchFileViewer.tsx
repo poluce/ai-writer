@@ -1,10 +1,11 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { Save, RefreshCw, Sparkles, AlertTriangle, FileText, Pencil, Check } from 'lucide-react'
+import { Save, RefreshCw, Sparkles, AlertTriangle, FileText, Pencil, Check, Plus } from 'lucide-react'
 import { renderIcon } from '../panels/sidebar/sidebar-icons'
 
 import { registerEditorExitSaveHandler, useEditorStore } from '../../stores/editor-store'
 import { Button } from '../ui/Button'
 import { SettingDocument, SettingSection, MarkdownDocumentBody } from './SettingSections'
+import { ArchSectionComposer } from './ArchSectionComposer'
 import {
   parseDynamicArchSections,
   serializeDynamicArchSections,
@@ -126,6 +127,7 @@ function ArchFileViewerSession({
   )
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
   const [editingSectionIds, setEditingSectionIds] = useState<Record<string, boolean>>({})
+  const [addingSection, setAddingSection] = useState(false)
 
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -211,6 +213,29 @@ function ArchFileViewerSession({
   const handleClearSection = useCallback((id: string) => {
     handleSectionChange(id, '')
   }, [handleSectionChange])
+
+  const handleAddSection = useCallback((title: string, content: string) => {
+    const existing = sections.length === 1
+      && !sections[0].hasExplicitHeader
+      && !sections[0].content.trim()
+      ? []
+      : sections
+    const next: ActiveSectionItem[] = [
+      ...existing,
+      {
+        id: `sec_${crypto.randomUUID()}`,
+        title,
+        content,
+        hasExplicitHeader: true,
+        level: 2,
+      },
+    ]
+    const serialized = serializeDynamicArchSections(next, documentTitle)
+    setSections(next)
+    setEditorContent(serialized)
+    handleChange(serialized)
+    setAddingSection(false)
+  }, [documentTitle, handleChange, sections])
 
   /** 保存（统一走 vela://core/ DB 路径） */
   const handleSave = useCallback(async (md: string, propagateFailure = false) => {
@@ -539,6 +564,25 @@ function ArchFileViewerSession({
                 </SettingSection>
               )
             })}
+            {!addingSection ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mt-2 h-auto w-full gap-1.5 border border-dashed border-[var(--color-border)] py-2"
+                title={text('在文档末尾手动新增一个小节', 'Add a section manually at the end of the document')}
+                onClick={() => setAddingSection(true)}
+              >
+                <Plus size={13} />
+                {text('新增小节', 'Add section')}
+              </Button>
+            ) : (
+              <ArchSectionComposer
+                text={text}
+                onAdd={handleAddSection}
+                onCancel={() => setAddingSection(false)}
+              />
+            )}
           </SettingDocument>
         </div>
       </div>
