@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Sparkles, CheckCircle2, Circle, RefreshCw, FileText, BookOpen, FolderTree } from 'lucide-react'
+import { Sparkles, CheckCircle2, Circle, RefreshCw, FileText, BookOpen, FolderTree, Pencil, Check } from 'lucide-react'
 import { useProjectStore } from '../../stores/project-store'
 import { useI18n } from '../i18n/use-i18n'
 
@@ -22,7 +22,7 @@ import {
 } from '../project-session-gate'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { sameProjectSessionContext } from '../../shared/project-session-context'
-import { SettingDocument, SettingSection, DocumentBody } from './SettingSections'
+import { SettingDocument, SettingSection, MarkdownDocumentBody } from './SettingSections'
 import { dbProjectCoreGetWithSession, dbProjectCoreUpdateWithSession } from '../../services/clients/project-data-client'
 
 
@@ -56,6 +56,7 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
   const [wordCounts, setWordCounts] = useState<Record<string, number>>({})
   const [archTexts, setArchTexts] = useState<Record<string, string>>({})
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
+  const [editingSections, setEditingSections] = useState<Record<string, boolean>>({})
   const [loading, setLoading] = useState(true)
   const archStatusRequestGate = useRef(new LatestRequestGate())
   const saveTimerRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
@@ -301,6 +302,8 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
           <SettingDocument>
             {GENERATABLE_STEPS.map(key => {
               const s = sectionProps(key)
+              const editable = key !== 'characters' && projectMatches
+              const isEditing = editable && Boolean(editingSections[key])
               return (
                 <SettingSection
                   key={key}
@@ -310,6 +313,18 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
                   generating={false}
                   generateDisabled={s.disabled}
                   onGenerate={s.disabled ? undefined : () => handleGenerateBlock(key)}
+                  extraActions={editable ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1 text-xs"
+                      onClick={() => setEditingSections(current => ({ ...current, [key]: !current[key] }))}
+                      title={isEditing ? text('完成编辑并渲染', 'Done and render') : text('编辑内容', 'Edit content')}
+                    >
+                      {isEditing ? <Check size={11} /> : <Pencil size={11} />}
+                      {isEditing ? text('完成', 'Done') : text('编辑', 'Edit')}
+                    </Button>
+                  ) : undefined}
                 >
                   <div className="flex items-center justify-between gap-3 pt-1 pb-1">
                     <div className="flex items-center gap-2 min-w-0">
@@ -334,9 +349,12 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
                       </button>
                     </div>
                   </div>
-                  <DocumentBody
+                  <MarkdownDocumentBody
                     value={archTexts[key] ?? ''}
-                    readOnly={key === 'characters' || !projectMatches}
+                    readOnly={!editable}
+                    isEditing={isEditing}
+                    onStartEdit={editable ? () => setEditingSections(current => ({ ...current, [key]: true })) : undefined}
+                    onEndEdit={editable ? () => setEditingSections(current => ({ ...current, [key]: false })) : undefined}
                     placeholder={s.generated
                       ? text('（内容已生成，可直接编辑）', '(Generated — edit directly)')
                       : text(
@@ -351,9 +369,9 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
                             ? 'Click “Plan with architect” to create character profiles'
                             : 'Click “Plan with architect” above or start drafting the premise here',
                       )}
-                    onChange={key === 'characters'
-                      ? () => {}
-                      : (value) => handleArchTextChange(key, value)}
+                    onChange={editable
+                      ? (value) => handleArchTextChange(key as 'premise' | 'worldbuilding', value)
+                      : () => {}}
                   />
                 </SettingSection>
               )
