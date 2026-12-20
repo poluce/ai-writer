@@ -48,7 +48,7 @@ const ARCHITECTURE_STEP_KEYS = ['premise', 'worldbuilding', 'characters'] as con
 
 /** 与 Sidebar / WorldBuildingEditor 保持一致的架构文件元信息 */
 const ARCH_META: Record<ArchStepKey, { iconName: string; label: string; labelEn: string; desc: string; descEn: string }> = {
-  premise: { iconName: 'target', label: '前提概要', labelEn: 'Premise', desc: 'Logline、核心冲突、金手指定位', descEn: 'Logline, central conflict, and story hook' },
+  premise: { iconName: 'target', label: '前提概要', labelEn: 'Premise', desc: '一句话前提、核心冲突、金手指定位', descEn: 'Logline, central conflict, and story hook' },
   characters: { iconName: 'users', label: '人物', labelEn: 'Characters', desc: '角色弧光、关系网、矛盾交织', descEn: 'Character arcs, relationships, and conflicts' },
   worldbuilding: { iconName: 'globe', label: '环境', labelEn: 'Setting', desc: '核心规则、阶层断层、深层危机', descEn: 'Core rules, social divides, and deeper crises' },
   synopsis: { iconName: 'map', label: '情节', labelEn: 'Plot', desc: '三幕式情节骨架', descEn: 'Three-act story structure' }}

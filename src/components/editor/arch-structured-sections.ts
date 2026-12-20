@@ -12,8 +12,24 @@ export interface ParsedArchDocument {
   sections: ActiveSectionItem[]
 }
 
+const CJK_TEXT = /[\u3400-\u9fff]/u
 /**
- * 动态将 Markdown 解析为结构化小节，完全忠于原文：
+ * 标题末尾附带的英文译名，例如「一句话故事前提 (Logline)」。只识别
+ * 中文标题后面的 Title Case 英文括号注释，保留日期、缩写和纯英文标题。
+ */
+const TRAILING_ENGLISH_TRANSLATION = /\s*[（(]\s*[A-Z][a-z]+(?:[ -][A-Z][a-z]+)*\s*[)）]\s*$/u
+
+export function normalizeArchSectionTitle(title: string): string {
+  const trimmed = title.trim()
+  if (!CJK_TEXT.test(trimmed)) return trimmed
+  const match = trimmed.match(TRAILING_ENGLISH_TRANSLATION)
+  if (!match || match.index === undefined) return trimmed
+  const base = trimmed.slice(0, match.index).trimEnd()
+  return base || trimmed
+}
+
+/**
+ * 动态将 Markdown 解析为结构化小节，正文与结构忠于原文（仅清理标题末尾多余的英文译名）：
  * 1. 自动识别并剥离文档首部的一级总标题（Document Title，如 "# 故事前提 (Premise)"），避免其生成空卡片；
  * 2. 智能识别主卡片分块层级（优先以二级大标题 "##" 划分卡片）；
  * 3. 三级标题（"###"）、四级标题（"####"）、列表项及段落完整归属于该大节的正文内容；
@@ -46,15 +62,15 @@ export function parseDynamicArchSections(
     const md = l.match(/^(#{1,4})\s+(.+)$/)
     if (md) {
       const cleanTitle = md[2].trim().replace(/^\*\*|\*\*$/g, '').trim()
-      return { idx, isHeader: true, level: md[1].length, title: cleanTitle, raw: line }
+      return { idx, isHeader: true, level: md[1].length, title: normalizeArchSectionTitle(cleanTitle), raw: line }
     }
     const cnNum = l.match(/^[一二三四五六七八九十]+[、.\s]+(.+)$/)
     if (cnNum && l.length < 60) {
-      return { idx, isHeader: true, level: 2, title: l.replace(/^\*\*|\*\*$/g, '').trim(), raw: line }
+      return { idx, isHeader: true, level: 2, title: normalizeArchSectionTitle(l.replace(/^\*\*|\*\*$/g, '').trim()), raw: line }
     }
     const bracketNum = l.match(/^[0-9]+[、.\s]+【(.+?)】/)
     if (bracketNum && l.length < 60) {
-      return { idx, isHeader: true, level: 2, title: bracketNum[1].trim(), raw: line }
+      return { idx, isHeader: true, level: 2, title: normalizeArchSectionTitle(bracketNum[1].trim()), raw: line }
     }
     return { idx, isHeader: false, level: 99, title: '', raw: line }
   })

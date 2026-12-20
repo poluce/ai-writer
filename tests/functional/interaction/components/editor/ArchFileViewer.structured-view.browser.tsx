@@ -28,7 +28,11 @@ const project: ProjectData = {
 const PREMISE = [
   '# 故事前提',
   '',
-  '## 核心冲突',
+  '## 一句话故事前提 (Logline)',
+  '',
+  '主角必须在宗门大比中守住山门。',
+  '',
+  '## 核心冲突链 (Core Conflict)',
   '',
   '主角必须在 **宗门大比** 中守住山门。',
   '- 第一条压力',
@@ -93,12 +97,15 @@ describe.each([
     expect(container.textContent).toContain(label)
     expect(container.querySelector('.cm-editor')).toBeNull()
     expect(container.querySelectorAll('textarea')).toHaveLength(0)
-    expect(container.textContent).toContain('核心冲突')
+    expect(container.textContent).toContain('一句话故事前提')
+    expect(container.textContent).toContain('核心冲突链')
     expect(container.textContent).toContain('金手指定位')
     expect(container.querySelectorAll('.assistant-content strong').length).toBeGreaterThan(0)
     expect([...container.querySelectorAll('.assistant-content strong')].map(node => node.textContent))
       .toContain('宗门大比')
     expect(container.textContent).not.toContain('**宗门大比**')
+    expect(container.textContent).not.toContain('(Logline)')
+    expect(container.textContent).not.toContain('(Core Conflict)')
     expect(container.textContent).not.toContain('卡片模式')
     expect(container.textContent).not.toContain('Markdown 源码')
 
@@ -106,6 +113,6 @@ describe.each([
     if (!editButton) throw new Error('Missing section edit button')
     await act(async () => editButton.click())
     const editor = container.querySelector<HTMLTextAreaElement>('textarea')
-    expect(editor?.value).toContain('**宗门大比**')
+    expect(editor?.value).toContain('主角必须在宗门大比中守住山门。')
   })
 })
