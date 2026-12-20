@@ -17,7 +17,7 @@ AI 智能体通常具备通用文件操作能力（如 `write_file`、`edit`）�
    * **小说配置**：必须通过 `novel_config`；
    * **故事架构与世界观**：必须通过 `story_architecture`；
    * **章节细纲蓝图**：必须通过 `propose_chapter_blueprint`；
-   * **正文草稿生成**：必须通过 `GenerateDraftCommand` 工作流；
+   * **正文草稿生成**：必须通过 `manage_drafts` 工具写入（`write` 动作）；
 3. **前置校验与事务原子性**：
    * 领域工具必须经过 JSON Schema 强类型校验、领域规则校验（`DomainProposal` 构建）；
    * 校验通过后，在主进程通过原子事务写入 SQLite 权威事实表，并通过 IPC 事件总线统一通知前端刷新，保证视图层、数据库与大模型对“操作成功”达成 100% 一致认知。
