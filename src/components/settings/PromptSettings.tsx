@@ -33,7 +33,6 @@ const SOURCE_CONFIG = {
 type PromptSource = keyof typeof SOURCE_CONFIG
 
 const PROMPT_META_EN: Record<string, { name: string; description: string }> = {
-  generate_novel_config_field: { name: 'Single configuration field', description: 'Complete one novel setting from existing author facts' },
   generate_chapter_notes: { name: 'Chapter notes', description: 'Extract continuity notes from a completed chapter' },
   update_character_cards: { name: 'Character state update', description: 'Update character records from chapter facts' },
 }

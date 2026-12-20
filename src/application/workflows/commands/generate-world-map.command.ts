@@ -11,7 +11,7 @@ import {
 } from '../../../services/workflows/workflow-project-session'
 import { localizeNovelConfigFacts } from '../../../shared/novel-config-localization'
 import { promptLanguageText } from '../../../services/prompt-language'
-import { isGoldenFingerEnabled } from '../../../shared/novel-config-generation'
+import { isGoldenFingerEnabled } from '../../../shared/novel-config-fields'
 import {
   normalizeWorldMapArtifact,
   type WorldMapData,

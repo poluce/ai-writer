@@ -1,6 +1,7 @@
 import type { DraftStatus } from '../../shared/draft-status'
 import type { DraftMeta } from '../../shared/contracts/draft'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
+import { findNovelConfigField, type NovelConfigFieldKey } from '../../shared/novel-config-fields'
 import {
   projectSessionContextFromProject,
   sameProjectPathKey,
@@ -28,6 +29,11 @@ export interface BlueprintHandoffOptions {
   existingCount: number
   nextChapterNumber: number
   totalChapters?: number
+}
+
+export interface NovelConfigHandoffOptions {
+  field: NovelConfigFieldKey
+  regenerate?: boolean
 }
 
 export interface ReviewRevisionHandoffOptions {
@@ -96,6 +102,29 @@ export function handoffToArchitect(options: ArchitectHandoffOptions): void {
 
   useLayoutStore.getState().openRightPanel('architect')
   void useAgentStore.getState().sendMessage(prompt, 'architect')
+}
+
+/**
+ * 把小说设定页的“AI 生成”按钮包装成一次主助手输入并发送。
+ * 按钮只负责提供字段上下文，生成、讨论、写入都由 Pi 主助手与 novel_config 工具完成。
+ */
+export function handoffNovelConfigToMainAssistant(options: NovelConfigHandoffOptions): void {
+  const text = getI18nState().text
+  const definition = findNovelConfigField(options.field)
+  if (!definition) return
+  const label = text(definition.labels[0], definition.labels[1])
+  const prompt = options.regenerate
+    ? text(
+      `请先调用 novel_config 的 read 操作读取当前作品设定，然后检查并优化「${label}」字段（field: ${options.field}）。保留我已经写明的事实和偏好，只重写需要改进的内容；完成后用 novel_config 更新这个字段，不要改动其他字段。`,
+      `Read the current story settings with novel_config (action: "read"), then review and refine the "${label}" field (field: ${options.field}). Preserve the facts and preferences I already wrote and rewrite only what needs improvement; update this field with novel_config when done, without changing other fields.`,
+    )
+    : text(
+      `请先调用 novel_config 的 read 操作读取当前作品设定，结合已有的题材、受众和其他已填写字段，帮我补全「${label}」字段（field: ${options.field}）。完成后用 novel_config 更新这个字段，不要改动其他字段。`,
+      `Read the current story settings with novel_config (action: "read"), then complete the "${label}" field (field: ${options.field}) using the existing genre, audience, and other filled-in fields. Update this field with novel_config when done, without changing other fields.`,
+    )
+
+  useLayoutStore.getState().openRightPanel('agent')
+  void useAgentStore.getState().sendMessage(prompt, 'general')
 }
 
 /**

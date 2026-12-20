@@ -1,7 +1,7 @@
-import type { GeneratableField } from '../../../shared/novel-config-generation'
+import type { NovelConfigFieldKey } from '../../../shared/novel-config-fields'
 
-/** 正文可编辑字段：六个可生成字段加上仅支持手写的参考作品。 */
-export type ProseFieldKey = GeneratableField | 'referenceWorks'
+/** 正文可编辑字段：六个可交给助手生成的字段加上仅支持手填的参考作品。 */
+export type ProseFieldKey = NovelConfigFieldKey | 'referenceWorks'
 
 export const GENRES: readonly string[] = ['玄幻', '仙侠', '都市', '科幻', '历史', '军事', '游戏', '末世', '悬疑', '灵异', '言情', '古言', '现言', '奇幻', '武侠', '轻小说', '同人', '职场']
 

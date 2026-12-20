@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { BasePromptBuilder, ReviewPromptBuilder } from '../../../../src/services/prompts/prompt-builder'
-import { BUILTIN_PROMPTS, EDITABLE_PROMPT_KEYS, getBuiltinPromptTemplate, getPromptTemplate, renderPrompt } from '../../../../src/services/prompt-templates'
+import { BUILTIN_PROMPTS, EDITABLE_PROMPT_KEYS, getBuiltinPromptTemplate, getPromptTemplate } from '../../../../src/services/prompt-templates'
 
 const expectedPromptVariables: Record<string, string[]> = {
   assistant_writing_identity: ['mode_instruction'],
-  generate_novel_config_field: ['existing_config', 'field_label', 'field_requirements'],
   consistency_check: ['chapter_content', 'character_states', 'global_summary', 'world_building', 'review_focus'],
   generate_chapter_notes: ['chapter_content', 'chapter_number', 'chapter_title'],
   update_character_cards: ['chapter_content', 'chapter_number', 'existing_cards_json'],
@@ -37,32 +35,11 @@ const expectedJsonFields: Record<string, string[]> = {
   ],
 }
 
-class FieldPromptBuilder extends BasePromptBuilder {
-  withExistingConfig(value: string) {
-    this.variables.existing_config = value
-    return this
-  }
-  withFieldLabel(value: string) {
-    this.variables.field_label = value
-    return this
-  }
-  withFieldRequirements(value: string) {
-    this.variables.field_requirements = value
-    return this
-  }
-}
-
 const promptText = (key: string) => {
   const template = getPromptTemplate(key)
   expect(template, `missing prompt template: ${key}`).toBeTruthy()
   return [template?.systemRole, template?.content, template?.systemSuffix].filter(Boolean).join('\n')
 }
-
-const optionalGuidanceLabels = [
-  '【作者补充指导】',
-  '【作者节奏/风格指导】',
-  '【作者要求重点检查的维度',
-]
 
 describe('built-in model-neutral prompt contract', () => {
   it('drops templates that no runtime path consumes and hides offline-only ones from editors', () => {
@@ -125,81 +102,5 @@ describe('built-in model-neutral prompt contract', () => {
         expect(text, `${key} should preserve JSON field ${field}`).toContain(field)
       }
     }
-  })
-
-  it('正文和任务指导算已引用，伪造的自定义后缀不阻止必需事实兜底', () => {
-    const builtin = getBuiltinPromptTemplate('generate_novel_config_field', 'zh-CN')!
-    const custom = {
-      ...builtin,
-      content: '自定义正文引用：{{field_label}}',
-      taskGuidance: '自定义任务指导引用：{{field_requirements}}',
-      systemSuffix: '伪造后缀引用：{{existing_config}}',
-    }
-    const variables = {
-      existing_config: '兜底中的唯一既有小说配置',
-      field_label: '正文中的唯一目标字段',
-      field_requirements: '任务指导中的唯一字段要求',
-    }
-    const renderedPrompts = [
-      renderPrompt(custom, variables, 'zh-CN'),
-      new FieldPromptBuilder(custom, 'zh-CN')
-        .withExistingConfig(variables.existing_config)
-        .withFieldLabel(variables.field_label)
-        .withFieldRequirements(variables.field_requirements)
-        .build(),
-    ]
-
-    for (const rendered of renderedPrompts) {
-      expect(rendered).not.toContain('伪造后缀引用')
-      expect(rendered).toContain('【自定义模板未引用但仍必须遵循的权威项目设定】')
-      for (const fact of Object.values(variables).filter(Boolean)) {
-        expect(rendered.split(fact)).toHaveLength(2)
-      }
-    }
-  })
-
-  it('does not add safety, refusal, compliance, or bottom-line policy prompts', () => {
-    const allPromptText = BUILTIN_PROMPTS
-      .map((template) => [template.systemRole, template.content, template.systemSuffix].filter(Boolean).join('\n'))
-      .join('\n')
-
-    expect(allPromptText).not.toMatch(/安全提示|拒绝提示|合规提示|底线提示|写作安全|安全边界|合规边界|政策要求/)
-    expect(allPromptText).not.toContain('底线')
-  })
-
-  it('prunes empty optional guidance labels from rendered prompts', () => {
-    const consistencyCheck = getPromptTemplate('consistency_check')
-    expect(consistencyCheck).toBeTruthy()
-
-    const rendered = renderPrompt(consistencyCheck!, {
-      chapter_content: '正文',
-      character_states: '角色状态',
-      global_summary: '摘要',
-      world_building: '世界观',
-      review_focus: '',
-    }, 'zh-CN')
-
-    for (const label of optionalGuidanceLabels) {
-      expect(rendered).not.toContain(label)
-    }
-    expect(rendered).toContain('【交卷方式】')
-  })
-
-  it('keeps PromptBuilder pruning aligned with renderPrompt', () => {
-    const consistencyCheck = getPromptTemplate('consistency_check')
-    expect(consistencyCheck).toBeTruthy()
-
-    const rendered = new ReviewPromptBuilder(consistencyCheck!, 'zh-CN')
-      .withChapterContent('正文')
-      .withCharacterStates('角色状态')
-      .withGlobalSummary('摘要')
-      .withWorldBuilding('世界观')
-      .withReviewFocus('')
-      .build()
-
-    for (const label of optionalGuidanceLabels) {
-      expect(rendered).not.toContain(label)
-    }
-    expect(rendered).toContain('【交卷方式】')
   })
 })

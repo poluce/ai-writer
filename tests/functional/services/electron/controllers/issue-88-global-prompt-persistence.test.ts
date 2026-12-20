@@ -47,7 +47,7 @@ describe('global prompt app-data persistence', () => {
 
   it('全局保存的提示词模板经公开的进程间通信边界保存后能原样读回', async () => {
     const template = {
-      key: 'generate_novel_config_field',
+      key: 'generate_chapter_notes',
       content: 'persisted global prompt',
     }
 

@@ -10,8 +10,6 @@ export interface BuiltinPromptStructure {
   readonly key: string
   /** 插值变量名 → 设置页展示给作者的说明。 */
   readonly variables: Readonly<Record<string, string>>
-  /** 自定义正文删掉占位符后，Builder 仍必须追加的权威上下文变量。 */
-  readonly requiredContextVariables?: readonly string[]
 }
 
 export const BUILTIN_PROMPT_STRUCTURES: readonly BuiltinPromptStructure[] = [
@@ -20,15 +18,6 @@ export const BUILTIN_PROMPT_STRUCTURES: readonly BuiltinPromptStructure[] = [
     variables: {
       "mode_instruction": "当前助手工作模式说明",
     },
-  },
-  {
-    key: "generate_novel_config_field",
-    variables: {
-      "existing_config": "已有小说配置",
-      "field_label": "要生成的字段",
-      "field_requirements": "该字段的具体要求",
-    },
-    requiredContextVariables: ["existing_config"],
   },
   {
     key: "consistency_check",
@@ -108,7 +97,6 @@ export const BUILTIN_PROMPT_STRUCTURES: readonly BuiltinPromptStructure[] = [
 
 /** 允许用户自定义编辑的模板 Key 列表（其余为系统模板，不可编辑） */
 export const EDITABLE_PROMPT_KEYS: readonly string[] = [
-  "generate_novel_config_field",
   "generate_chapter_notes",
   "update_character_cards",
 ]
@@ -119,7 +107,6 @@ export const EDITABLE_PROMPT_KEYS: readonly string[] = [
  * the historical Chinese template for an English project.
  */
 export const CORE_LOCALIZED_BUILTIN_PROMPT_KEYS: readonly string[] = [
-  "generate_novel_config_field",
   "consistency_check",
   "generate_chapter_notes",
   "update_character_cards",

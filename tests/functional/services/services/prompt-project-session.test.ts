@@ -318,11 +318,6 @@ describe('project custom prompt session ownership', () => {
     }
 
     expect(getPromptVariableDescription(
-      BUILTIN_PROMPTS.find((template) => template.key === 'generate_novel_config_field')!,
-      'existing_config',
-      'en-US',
-    )).toBe('Existing author-confirmed novel configuration')
-    expect(getPromptVariableDescription(
       BUILTIN_PROMPTS.find((template) => template.key === 'update_character_cards')!,
       'existing_cards_json',
       'en-US',

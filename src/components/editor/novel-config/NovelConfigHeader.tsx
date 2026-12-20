@@ -17,7 +17,6 @@ export interface NovelConfigHeaderProps {
   taggedContext: readonly string[]
   progress: NovelConfigProgress
   autoSaveState: AutoSaveState
-  generating: boolean
   coordinatesOpen: boolean
   onToggleCoordinates: () => void
   onGenerateNext: () => void
@@ -29,7 +28,6 @@ export function NovelConfigHeader({
   taggedContext,
   progress,
   autoSaveState,
-  generating,
   coordinatesOpen,
   onToggleCoordinates,
   onGenerateNext,
@@ -58,7 +56,6 @@ export function NovelConfigHeader({
           <Button
             className="h-[33px] px-3.5 rounded-lg text-[12.5px]"
             onClick={onGenerateNext}
-            disabled={generating}
           >
             {text('补齐设定', 'Fill gaps')}
           </Button>

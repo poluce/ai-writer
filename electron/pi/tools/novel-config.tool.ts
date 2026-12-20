@@ -9,7 +9,7 @@ import {
   type ProposalText,
 } from '../../../src/shared/domain-proposals'
 import type { NovelConfig } from '../../../src/shared/ipc-channels'
-import { isGoldenFingerEnabled } from '../../../src/shared/novel-config-generation'
+import { isGoldenFingerEnabled } from '../../../src/shared/novel-config-fields'
 import {
   writingLanguageText,
   type WritingLanguage,

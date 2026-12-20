@@ -9,6 +9,7 @@ import { useProjectStore } from '../../../../../src/stores/project-store'
 import { ipc } from '../../../../../src/services/ipc-client'
 import {
   handoffConfirmedReviewToWriter,
+  handoffNovelConfigToMainAssistant,
   handoffToArchitect,
   handoffToBlueprint,
   openChapterWritingWorkspace,
@@ -71,6 +72,22 @@ describe('assistant handoff', () => {
     expect(useLayoutStore.getState()).toMatchObject({ aiPanelOpen: true, rightView: 'blueprint' })
     expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining('已有 4 章蓝图'), 'blueprint')
     expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining('第 5 章'), 'blueprint')
+  })
+
+  it('sends a novel-config field as a main assistant input without opening another assistant', () => {
+    useLayoutStore.setState({ aiPanelOpen: false, rightView: 'architect' })
+
+    handoffNovelConfigToMainAssistant({ field: 'worldSetting', regenerate: false })
+
+    expect(useLayoutStore.getState()).toMatchObject({ aiPanelOpen: true, rightView: 'agent' })
+    expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining('novel_config'), 'general')
+    expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining('worldSetting'), 'general')
+    expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining('世界观 / 初始设定'), 'general')
+
+    useLocaleStore.setState({ locale: 'en-US' })
+    handoffNovelConfigToMainAssistant({ field: 'writingStyle', regenerate: true })
+    expect(sendMessage).toHaveBeenLastCalledWith(expect.stringContaining('Writing style'), 'general')
+    expect(sendMessage).toHaveBeenLastCalledWith(expect.stringContaining('review and refine'), 'general')
   })
 
   it('hands off confirmed review checklist brief to the writer assistant', () => {

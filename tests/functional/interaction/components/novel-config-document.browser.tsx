@@ -5,6 +5,8 @@ import { createRoot, type Root } from 'react-dom/client'
 
 import type { NovelConfig, ProjectData } from '../../../../src/shared/ipc-channels'
 import { setActiveProjectSessionContext } from '../../../../src/shared/project-session-context'
+import { useAgentStore } from '../../../../src/stores/agent-store'
+import { useLayoutStore } from '../../../../src/stores/layout-store'
 import { useLocaleStore } from '../../../../src/stores/locale-store'
 import { useProjectStore } from '../../../../src/stores/project-store'
 import NovelConfigEditor from '../../../../src/components/editor/NovelConfigEditor'
@@ -13,6 +15,8 @@ import NovelConfigEditor from '../../../../src/components/editor/NovelConfigEdit
 
 const originalLocaleState = useLocaleStore.getState()
 const originalProjectState = useProjectStore.getState()
+const originalLayoutState = useLayoutStore.getState()
+const originalAgentState = useAgentStore.getState()
 
 let root: Root | undefined
 let container: HTMLDivElement | undefined
@@ -70,6 +74,8 @@ afterEach(async () => {
   container = undefined
   useLocaleStore.setState(originalLocaleState)
   useProjectStore.setState(originalProjectState)
+  useLayoutStore.setState(originalLayoutState)
+  useAgentStore.setState(originalAgentState)
   setActiveProjectSessionContext(null)
 })
 
@@ -95,6 +101,22 @@ describe('novel config as a document', () => {
 
     await act(async () => page.getByRole('button', { name: '手动填写', exact: true }).first().click())
     await expect.element(page.getByRole('button', { name: '生成核心大纲', exact: true })).toBeVisible()
+  })
+
+  it('sends an empty core outline request to the main assistant input instead of generating in the page', async () => {
+    const projectData = project()
+    projectData.novelConfig.coreOutline = ''
+    const sendMessage = vi.fn(async () => {})
+    useAgentStore.setState({ sendMessage: sendMessage as never })
+    useLayoutStore.setState({ aiPanelOpen: false, rightView: 'architect' })
+    await mount(projectData)
+
+    await act(async () => page.getByRole('button', { name: '生成核心大纲', exact: true }).click())
+
+    expect(useLayoutStore.getState()).toMatchObject({ aiPanelOpen: true, rightView: 'agent' })
+    expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining('novel_config'), 'general')
+    expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining('coreOutline'), 'general')
+    expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining('核心大纲'), 'general')
   })
 
   it('keeps project coordinates closed until the author asks for them', async () => {

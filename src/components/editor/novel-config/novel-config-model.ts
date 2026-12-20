@@ -1,6 +1,6 @@
 import type { NovelConfig } from '../../../shared/ipc-channels'
 import { AUDIENCE_EN, localizeNovelConfigFacts } from '../../../shared/novel-config-localization'
-import { isGoldenFingerEnabled } from '../../../shared/novel-config-generation'
+import { isGoldenFingerEnabled } from '../../../shared/novel-config-fields'
 import { resolveNarrativeThreadDormantThreshold } from '../../../shared/narrative-thread'
 import { resolveWritingLanguage, type WritingLanguage } from '../../../shared/writing-language'
 import type { I18nLocale, I18nText } from '../../i18n/use-i18n'

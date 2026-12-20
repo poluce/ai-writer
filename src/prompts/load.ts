@@ -87,9 +87,6 @@ function readTemplate(structure: (typeof BUILTIN_PROMPT_STRUCTURES)[number]): Pr
   if (sections.systemRole !== undefined) template.systemRole = sections.systemRole
   if (sections.systemSuffix !== undefined) template.systemSuffix = sections.systemSuffix
   if (sections.taskGuidance !== undefined) template.taskGuidance = sections.taskGuidance
-  if (structure.requiredContextVariables) {
-    template.requiredContextVariables = [...structure.requiredContextVariables]
-  }
   return template
 }
 

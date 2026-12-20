@@ -19,9 +19,6 @@ import type { PromptLanguageOverlay, PromptTemplate } from '../prompts/types'
  * 以变量名集中索引，便于自动检查所有可编辑模板是否都有英文 UI 文案。
  */
 export const PROMPT_VARIABLE_DESCRIPTIONS_EN: Readonly<Record<string, string>> = Object.freeze({
-  existing_config: 'Existing author-confirmed novel configuration',
-  field_label: 'Requested configuration field',
-  field_requirements: 'Field-specific guidance',
   world_building: 'World setting',
   global_summary: 'Chapter timeline summary',
   character_states: 'Character states',
@@ -111,33 +108,6 @@ export function getBuiltinPromptTemplate(
   return translated ? { ...builtin, ...translated } : builtin
 }
 
-/** Appends only authoritative values that a custom prompt body omitted. */
-export function appendRequiredPromptContext(
-  content: string,
-  template: PromptTemplate,
-  variables: Record<string, string>,
-  writingLanguage: WritingLanguage,
-): string {
-  const builtinTemplate = getBuiltinPromptTemplate(template.key, writingLanguage)
-  const referencedSources = [
-    template.content,
-    template.taskGuidance ?? '',
-    builtinTemplate?.systemSuffix ?? '',
-  ]
-  const requiredContext = (builtinTemplate?.requiredContextVariables ?? [])
-    .filter(key => !referencedSources.some(source => source.includes(`{{${key}}}`)))
-    .flatMap((key) => {
-      const value = variables[key]?.trim()
-      if (!value || !builtinTemplate) return []
-      return [`${getPromptVariableDescription(builtinTemplate, key, writingLanguage)}:\n${value}`]
-    })
-  if (requiredContext.length === 0) return content
-  const heading = writingLanguage === 'en-US'
-    ? '[Authoritative project context omitted by the custom template — must still be followed]'
-    : '【自定义模板未引用但仍必须遵循的权威项目设定】'
-  return `${content}\n\n${heading}\n${requiredContext.join('\n\n')}`
-}
-
 /** Render only the editable creative guidance, without the template body or hidden output suffix. */
 export function renderPromptTaskGuidance(
   template: Pick<PromptTemplate, 'taskGuidance'>,
@@ -180,7 +150,5 @@ export function renderPrompt(
     content = content + '\n\n' + renderedSuffix
   }
 
-  return pruneEmptyOptionalPromptSections(
-    appendRequiredPromptContext(content, template, variables, writingLanguage),
-  )
+  return pruneEmptyOptionalPromptSections(content)
 }

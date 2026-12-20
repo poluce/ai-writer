@@ -1,4 +1,5 @@
 import { useProjectStore } from '../../stores/project-store'
+import { handoffNovelConfigToMainAssistant } from '../../application/agent/assistant-handoff'
 import {
   captureProjectSession,
   isProjectSessionCurrent,
@@ -12,7 +13,7 @@ import { NovelConfigDocument } from './novel-config/NovelConfigDocument'
 import { NovelConfigHeader } from './novel-config/NovelConfigHeader'
 import { NovelConfigNavigation } from './novel-config/NovelConfigNavigation'
 import { NOVEL_CONFIG_FIELD_IDS, type ProseFieldKey } from './novel-config/novel-config-content'
-import { resolveFillGapsAction } from './novel-config/novel-config-generation'
+import { resolveFillGapsAction } from './novel-config/novel-config-handoff'
 import {
   buildTaggedContext,
   resolveDormantThreshold,
@@ -21,7 +22,6 @@ import {
 } from './novel-config/novel-config-model'
 import { useNovelConfigAutoSave } from './novel-config/use-novel-config-autosave'
 import { useNovelConfigDraft } from './novel-config/use-novel-config-draft'
-import { useNovelConfigGeneration } from './novel-config/use-novel-config-generation'
 import { useNovelConfigProject } from './novel-config/use-novel-config-project'
 import { useNovelConfigViewState } from './novel-config/use-novel-config-view-state'
 
@@ -38,8 +38,8 @@ export default function NovelConfigEditor({ projectKey }: { projectKey: string }
 
 /**
  * 设定文档协调器：只负责会话/项目装配、跨 hook 的动作编排和布局组合。
- * 数据加载、草稿更新、自动保存、生成生命周期与视图状态分别在
- * `novel-config/` 下的专用 hook；正文、目录、坐标表单与头部是独立展示组件。
+ * 数据加载、草稿更新、自动保存与视图状态分别在 `novel-config/` 下的专用
+ * hook；字段生成按钮只负责把上下文发送给主助手；正文、目录、坐标表单与头部是独立展示组件。
  */
 function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
   const { text, locale } = useI18n()
@@ -51,37 +51,43 @@ function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
     coordinatesOpen,
     setCoordinatesOpen,
     activeSection,
-    setActiveSection,
     pageRef,
     scrollToSection,
     handlePageScroll,
     startEditing,
   } = useNovelConfigViewState(goldenFingerEnabled)
-  const { autoSaveState, scheduleAutoSave, markSaved } = useNovelConfigAutoSave(projectKey)
+  const { autoSaveState, scheduleAutoSave } = useNovelConfigAutoSave(projectKey)
   const { update } = useNovelConfigDraft(projectKey, currentProject, config, scheduleAutoSave)
-  const { generatingField, handleFieldGenerate } = useNovelConfigGeneration({
-    projectKey,
-    currentProject,
-    locale,
-    text,
-    setEditingField,
-    setActiveSection,
-    markSaved,
-  })
 
   const progress = summarizeNovelConfigProgress(config)
   const taggedContext = buildTaggedContext(config, locale, text)
   const dormantThreshold = resolveDormantThreshold(config)
 
+  /** 设定生成按钮只负责携带字段与现有设定上下文，发送给主助手执行。 */
+  const handleFieldAskAssistant = (fieldKey: ProseFieldKey) => {
+    const projectSession = captureProjectSession(currentProject)
+    if (
+      !projectMatches
+      || !projectSession
+      || !isProjectSessionPath(projectSession, projectKey)
+      || !isProjectSessionCurrent(projectSession)
+      || fieldKey === 'referenceWorks'
+    ) return
+    handoffNovelConfigToMainAssistant({
+      field: fieldKey,
+      regenerate: Boolean(config?.[fieldKey]?.trim()),
+    })
+  }
+
   const handleGenerateNext = () => {
     if (!config) return
     const action = resolveFillGapsAction(config)
-    if (action.kind === 'generate') {
-      void handleFieldGenerate(action.field)
+    if (action.kind === 'handoff') {
+      handleFieldAskAssistant(action.field)
       return
     }
     if (action.kind === 'manual-reference') {
-      toast.info(text('参考作品需要手动填写，不适合由 AI 生成。', 'Reference works are best written manually; AI generation does not cover them.'))
+      toast.info(text('参考作品需要手动填写。', 'Reference works are best written manually.'))
       scrollToSection(NOVEL_CONFIG_FIELD_IDS.referenceWorks)
       return
     }
@@ -129,7 +135,6 @@ function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
           taggedContext={taggedContext}
           progress={progress}
           autoSaveState={autoSaveState}
-          generating={generatingField != null}
           coordinatesOpen={coordinatesOpen}
           onToggleCoordinates={() => setCoordinatesOpen(open => !open)}
           onGenerateNext={handleGenerateNext}
@@ -160,11 +165,10 @@ function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
             locale={locale}
             goldenFingerEnabled={goldenFingerEnabled}
             editingField={editingField}
-            generatingField={generatingField}
             startEditing={startEditing}
             setEditingField={setEditingField}
             update={update}
-            handleFieldGenerate={handleFieldGenerate}
+            onAskAssistant={handleFieldAskAssistant}
             handleFieldClear={handleFieldClear}
           />
         </div>

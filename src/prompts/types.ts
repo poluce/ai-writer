@@ -4,8 +4,7 @@ import type { WritingLanguage } from '../shared/writing-language'
  * 一条提示词模板的完整形状。
  *
  * 散文字段（name / description / systemRole / taskGuidance / content /
- * systemSuffix）来自 ./zh-CN/*.md；结构字段（key / variables /
- * requiredContextVariables）来自 ./manifest.ts。
+ * systemSuffix）来自 ./zh-CN/*.md；结构字段（key / variables）来自 ./manifest.ts。
  */
 export interface PromptTemplate {
   /** 模板唯一标识 */
@@ -26,8 +25,6 @@ export interface PromptTemplate {
   taskGuidance?: string
   /** 可用变量列表 */
   variables: Record<string, string>
-  /** 自定义正文即使删掉占位符，也必须由 Builder 追加的权威上下文变量。 */
-  requiredContextVariables?: readonly string[]
 }
 
 /**

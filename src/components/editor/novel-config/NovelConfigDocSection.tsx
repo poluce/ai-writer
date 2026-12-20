@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Loader2, PenLine, RefreshCw, Trash2 } from 'lucide-react'
+import { PenLine, RefreshCw, Trash2 } from 'lucide-react'
 import type { I18nText } from '../../i18n/use-i18n'
 import { Button } from '../../ui/Button'
 import { formatFieldSize, hasFieldContent } from './novel-config-model'
@@ -9,7 +9,6 @@ export interface NovelConfigDocSectionProps {
   title: string
   value: string | undefined
   editing: boolean
-  generating: boolean
   placeholder: string
   emptyTitle: string
   emptyCopy: string
@@ -25,13 +24,12 @@ export interface NovelConfigDocSectionProps {
   sub?: boolean
 }
 
-/** 单段正文的文档视图：展示、就地编辑、生成/重新生成与清除操作。 */
+/** 单段正文的文档视图：展示、就地编辑、交给助手生成/重新生成与清除操作。 */
 export function NovelConfigDocSection({
   id,
   title,
   value,
   editing,
-  generating,
   placeholder,
   emptyTitle,
   emptyCopy,
@@ -66,16 +64,11 @@ export function NovelConfigDocSection({
               type="button"
               className="novel-settings-action"
               onClick={onGenerate}
-              disabled={generating}
             >
-              {generating
-                ? <Loader2 size={12} className="animate-spin" />
-                : <RefreshCw size={12} />}
-              {generating
-                ? text('生成中…', 'Generating…')
-                : hasContent
-                  ? text('重新生成', 'Regenerate')
-                  : (emptyGenerateLabel ?? text('生成', 'Generate'))}
+              <RefreshCw size={12} />
+              {hasContent
+                ? text('重新生成', 'Regenerate')
+                : (emptyGenerateLabel ?? text('生成', 'Generate'))}
             </button>
           )}
           <button type="button" className="novel-settings-action" onClick={editing ? onDone : onEdit}>
@@ -85,12 +78,7 @@ export function NovelConfigDocSection({
         </div>
       </div>
 
-      {generating && !hasContent ? (
-        <p className="novel-settings-empty-copy" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Loader2 size={13} className="animate-spin" />
-          {text('正在生成…', 'Generating…')}
-        </p>
-      ) : editing ? (
+      {editing ? (
         <>
           <AutoGrowTextarea
             value={content}

@@ -6,7 +6,7 @@ import { localizeNovelConfigFacts } from '../../src/shared/novel-config-localiza
 import {
   goldenFingerForPrompt,
   isGoldenFingerEnabled,
-} from '../../src/shared/novel-config-generation'
+} from '../../src/shared/novel-config-fields'
 import { writingLanguageText, type WritingLanguage } from '../../src/shared/writing-language'
 import type { ProjectCoreData } from '../repositories/project-core-repository'
 
