@@ -112,12 +112,6 @@ function blueprintSchema() {
   })
 }
 
-function fieldSchema() {
-  return Type.Object({
-    value: Type.String(),
-  })
-}
-
 function styleSchema() {
   return Type.Object({
     analysis: Type.String(),
@@ -127,37 +121,6 @@ function styleSchema() {
 function textSchema() {
   return Type.Object({
     text: Type.String(),
-  })
-}
-
-function novelConfigSchema() {
-  return Type.Object({
-    genre: Type.String(),
-    targetAudience: Type.String(),
-    subGenre: Type.String(),
-    plotStructure: Type.Union([
-      Type.Literal('three_act'),
-      Type.Literal('heros_journey'),
-      Type.Literal('save_the_cat'),
-      Type.Literal('kishotenketsu'),
-      Type.Literal('multi_thread'),
-      Type.Literal('freeform'),
-    ]),
-    narrativePOV: Type.Union([
-      Type.Literal('third_limited'),
-      Type.Literal('first_person'),
-      Type.Literal('third_omniscient'),
-      Type.Literal('multi_pov'),
-    ]),
-    coreOutline: Type.String(),
-    worldSetting: Type.String(),
-    goldenFinger: Type.String(),
-    protagonistProfile: Type.String(),
-    globalGuidance: Type.String(),
-    writingStyle: Type.String(),
-    totalChapters: Type.Optional(Type.Integer()),
-    wordsPerChapter: Type.Optional(Type.Integer()),
-    referenceWorks: Type.Optional(Type.String()),
   })
 }
 
@@ -227,16 +190,6 @@ function jsonSchema() {
   return Type.Unknown()
 }
 
-/** Full novel configuration artifact. */
-export function submitNovelConfigTool(): AgentTool<ReturnType<typeof novelConfigSchema>> {
-  return buildSubmitTool(
-    'submit_novel_config',
-    'Submit Novel Config',
-    'Submit the verified full novel configuration artifact.',
-    novelConfigSchema(),
-  )
-}
-
 /** Draft / revision: title + full body. */
 export function submitDraftTool(): AgentTool<ReturnType<typeof draftSchema>> {
   return buildSubmitTool(
@@ -297,16 +250,6 @@ export function submitBlueprintTool(): AgentTool<ReturnType<typeof blueprintSche
   )
 }
 
-/** Single generated field (goldfinger / world / protagonist archive). */
-export function submitFieldTool(): AgentTool<ReturnType<typeof fieldSchema>> {
-  return buildSubmitTool(
-    'submit_field',
-    'Submit Field',
-    'Submit the generated field value as the artifact.',
-    fieldSchema(),
-  )
-}
-
 /** Style analysis prose. */
 export function submitStyleAnalysisTool(): AgentTool<ReturnType<typeof styleSchema>> {
   return buildSubmitTool(
@@ -355,11 +298,9 @@ export function createSubmitTool(name: SubmitToolName): AnyAgentTool {
     case 'submit_review': return submitReviewTool()
     case 'submit_outline': return submitOutlineTool()
     case 'submit_blueprint': return submitBlueprintTool()
-    case 'submit_field': return submitFieldTool()
     case 'submit_style_analysis': return submitStyleAnalysisTool()
     case 'submit_text': return submitTextTool()
     case 'submit_json': return submitJsonTool()
-    case 'submit_novel_config': return submitNovelConfigTool()
     case 'submit_world_map': return submitWorldMapTool()
   }
 }
@@ -371,7 +312,6 @@ export function visibleTextFromSubmitArtifact(
   text: string,
 ): string {
   if (!artifact) return text
-  if (name === 'submit_field' && typeof artifact.value === 'string') return artifact.value
   if (name === 'submit_text' && typeof artifact.text === 'string') return artifact.text
   if (name === 'submit_style_analysis' && typeof artifact.analysis === 'string') return artifact.analysis
   if ((name === 'submit_draft' || name === 'submit_revision' || name === 'submit_finalization')

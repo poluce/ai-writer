@@ -571,7 +571,7 @@ describe('llm project statistics', () => {
     const handler = mocks.handlers.get('llm:generate-stream')
     if (!handler) throw new Error('Missing llm:generate-stream handler')
     mocks.streamSingleShot.mockResolvedValue({
-      artifact: { value: '金手指内容' },
+      artifact: { value: '定稿后处理内容' },
       text: '',
       finishReason: 'stop',
     })
@@ -580,10 +580,10 @@ describe('llm project statistics', () => {
       modelId: deepSeekModel.id,
       messages: [
         { role: 'system', content: 'sys' },
-        { role: 'user', content: '生成金手指' },
+        { role: 'user', content: '生成定稿后处理内容' },
       ],
-      purpose: 'generate-field-goldenFinger',
-      submitTool: 'submit_field',
+      purpose: 'finalize-post-process',
+      submitTool: 'submit_json',
     })).resolves.toEqual({ requestId: 'field-stream', started: true })
 
     await mocks.streamSingleShot.mock.results[0]?.value
@@ -592,9 +592,9 @@ describe('llm project statistics', () => {
     expect(mocks.streamSingleShot).toHaveBeenCalledOnce()
     expect(mocks.send).toHaveBeenCalledWith('llm:stream-done', {
       requestId: 'field-stream',
-      fullText: '金手指内容',
+      fullText: '{"value":"定稿后处理内容"}',
       finishReason: 'stop',
-      artifact: { value: '金手指内容' },
+      artifact: { value: '定稿后处理内容' },
     })
   })
 

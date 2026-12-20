@@ -6,11 +6,9 @@ export const SUBMIT_TOOL_NAMES = [
   'submit_review',
   'submit_outline',
   'submit_blueprint',
-  'submit_field',
   'submit_style_analysis',
   'submit_text',
   'submit_json',
-  'submit_novel_config',
   'submit_world_map',
 ] as const
 

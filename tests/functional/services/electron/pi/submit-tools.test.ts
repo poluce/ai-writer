@@ -4,7 +4,6 @@ import {
   createSubmitTool,
   submitBlueprintTool,
   submitDraftTool,
-  submitFieldTool,
   submitFinalizationTool,
   submitOutlineTool,
   submitReviewTool,
@@ -24,7 +23,6 @@ describe('submit contract tools', () => {
     expect(submitReviewTool().name).toBe('submit_review')
     expect(submitOutlineTool().name).toBe('submit_outline')
     expect(submitBlueprintTool().name).toBe('submit_blueprint')
-    expect(submitFieldTool().name).toBe('submit_field')
     expect(submitStyleAnalysisTool().name).toBe('submit_style_analysis')
     expect(submitTextTool().name).toBe('submit_text')
     expect(submitJsonTool().name).toBe('submit_json')
@@ -60,14 +58,8 @@ describe('submit contract tools', () => {
     expect(schema.properties).toHaveProperty('realms')
   })
 
-  it('resolves submit_field by name', () => {
-    expect(createSubmitTool('submit_field').name).toBe('submit_field')
+  it('resolves submit_json by name', () => {
     expect(createSubmitTool('submit_json').name).toBe('submit_json')
-  })
-
-  it('prefers the field artifact value over visible text', () => {
-    expect(visibleTextFromSubmitArtifact('submit_field', { value: '金手指' }, '旁白')).toBe('金手指')
-    expect(visibleTextFromSubmitArtifact('submit_field', undefined, '旁白')).toBe('旁白')
   })
 
   it('maps style analysis and visible-text artifacts', () => {
