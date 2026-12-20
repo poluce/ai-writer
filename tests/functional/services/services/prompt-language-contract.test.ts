@@ -7,7 +7,6 @@ import {
 } from '../../../../src/services/prompt-language'
 
 const REQUIRED_CORE_KEYS = [
-  'consistency_check',
   'generate_chapter_notes',
   'update_character_cards',
   'assistant_hard_rules',

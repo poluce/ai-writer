@@ -4,7 +4,6 @@ import { BUILTIN_PROMPTS, EDITABLE_PROMPT_KEYS, getBuiltinPromptTemplate, getPro
 
 const expectedPromptVariables: Record<string, string[]> = {
   assistant_writing_identity: ['mode_instruction'],
-  consistency_check: ['chapter_content', 'character_states', 'global_summary', 'world_building', 'review_focus'],
   generate_chapter_notes: ['chapter_content', 'chapter_number', 'chapter_title'],
   update_character_cards: ['chapter_content', 'chapter_number', 'existing_cards_json'],
   assistant_hard_rules: [],
@@ -20,7 +19,6 @@ const expectedPromptVariables: Record<string, string[]> = {
 }
 
 const expectedJsonFields: Record<string, string[]> = {
-  consistency_check: ['items', 'category', 'severity', 'quote', 'description', 'summary'],
   update_character_cards: [
     'updates',
     'newCharacters',
@@ -58,14 +56,12 @@ describe('built-in model-neutral prompt contract', () => {
       'next_chapter_draft',
       'refine_chapter',
       'refine_from_review',
+      'consistency_check',
     ]
     for (const key of retiredKeys) {
       expect(builtinKeys, `${key} must not be registered without a production consumer`).not.toContain(key)
       expect(EDITABLE_PROMPT_KEYS, `${key} must not stay editable`).not.toContain(key)
     }
-    // consistency_check 只服务离线续写校准脚本，不再向用户暴露编辑入口
-    expect(builtinKeys).toContain('consistency_check')
-    expect(EDITABLE_PROMPT_KEYS).not.toContain('consistency_check')
   })
 
   it('keeps system roles free of overclaiming slogan identities', () => {

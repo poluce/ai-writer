@@ -322,10 +322,5 @@ describe('project custom prompt session ownership', () => {
       'existing_cards_json',
       'en-US',
     )).toBe('Existing character records as JSON')
-    expect(getPromptVariableDescription(
-      BUILTIN_PROMPTS.find((template) => template.key === 'consistency_check')!,
-      'review_focus',
-      'en-US',
-    )).toBe('Review areas requested by the author (optional)')
   })
 })

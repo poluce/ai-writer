@@ -67,37 +67,6 @@ export class BasePromptBuilder {
 }
 
 /**
- * 审稿/校准专用 Builder
- */
-export class ReviewPromptBuilder extends BasePromptBuilder {
-  withChapterContent(content: string) {
-    this.variables.chapter_content = content;
-    return this;
-  }
-
-  withCharacterStates(states: string) {
-    this.variables.character_states = states;
-    return this;
-  }
-
-  withGlobalSummary(summary: string) {
-    this.variables.global_summary = summary;
-    return this;
-  }
-
-  withWorldBuilding(world: string) {
-    this.variables.world_building = world;
-    return this;
-  }
-
-  /** 审稿维度侧重点（角色一致性/世界观合理性/剧情逻辑等） */
-  withReviewFocus(focus: string) {
-    this.variables.review_focus = focus;
-    return this;
-  }
-}
-
-/**
  * 定稿后处理专项 Builder
  */
 export class PostProcessPromptBuilder extends BasePromptBuilder {

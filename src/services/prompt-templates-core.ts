@@ -19,11 +19,7 @@ import type { PromptLanguageOverlay, PromptTemplate } from '../prompts/types'
  * 以变量名集中索引，便于自动检查所有可编辑模板是否都有英文 UI 文案。
  */
 export const PROMPT_VARIABLE_DESCRIPTIONS_EN: Readonly<Record<string, string>> = Object.freeze({
-  world_building: 'World setting',
-  global_summary: 'Chapter timeline summary',
-  character_states: 'Character states',
   chapter_content: 'Chapter content',
-  review_focus: 'Review areas requested by the author (optional)',
   sample_text: 'Writing sample (3–5 chapters)',
   chapter_number: 'Chapter number',
   chapter_title: 'Chapter title',

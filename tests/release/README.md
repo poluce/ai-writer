@@ -18,7 +18,6 @@
 | 更新交互安全 | `update-section.interaction.test.ts`、`browser-fixtures/update-section-harness.*` | 真实浏览器验证：有未保存修改或正在运行的工作流时阻止更新重启，必须明确保存或放弃后才继续。 |
 | 最终发布闸门 | `release-win-verify.test.ts` | 发布验证编排、进程监控器启动与清理、结果证据，以及超时/失败闭环。 |
 | 工程与持续集成工具 | `check-i18n-coverage.test.ts`、`native-abi.test.ts`、`prepare-native-for-electron.test.ts`、`renderer-public-asset-paths.test.ts`、`renderer-surface-e2e.test.ts` | 国际化覆盖检查、原生模块二进制兼容性准备与校验、公共资源路径、界面渲染结果检查运行器的外围约定。 |
-| 校准工具 | `continuity-calibration.node-test.mjs`、`continuity-calibration-runner.node-test.mjs` | 连续性校准消息构造、结果解析/汇总，以及运行器拒绝非法标准答案输入且不写输出目录；旧的一次性源码基线冻结不再作为可重复测试。 |
 | 仓库与文档卫生 | `gitignore-worktree-hygiene.test.ts`、`public-repository-hygiene.test.ts`、`readme-localization.test.ts`、`source-contract.test.ts` | gitignore 与工作副本卫生、公开仓库卫生、README 双语一致性、源文件换行规范化辅助函数。 |
 | 测试基础设施约定 | `setup-locale.test.ts`、`test-placement-contract.test.ts` | 测试语言环境隔离、测试集中放置/命名/目录归属规则。 |
 
@@ -28,7 +27,7 @@
 pnpm run test:release
 ```
 
-该命令先运行 `tests/release/**/*.test.ts`（Vitest，含更新交互与测试基础设施约定），再运行 `tests/release/*.node-test.mjs`（构建产物保留与连续性校准工具）。
+该命令先运行 `tests/release/**/*.test.ts`（Vitest，含更新交互与测试基础设施约定），再运行 `tests/release/*.node-test.mjs`（构建产物保留工具）。
 
 ## 变更规则
 

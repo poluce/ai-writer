@@ -173,8 +173,6 @@ describe('centralized test placement contract', () => {
     expect(browserTests.length).toBeGreaterThan(0)
     expect(browserTests.every(file => file.startsWith('tests/functional/'))).toBe(true)
     expect(nodeTests.sort()).toEqual([
-      'tests/release/continuity-calibration-runner.node-test.mjs',
-      'tests/release/continuity-calibration.node-test.mjs',
       'tests/release/release-artifact-retention.node-test.mjs',
     ])
     const unexpected = testFiles.filter(file => ![

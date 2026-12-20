@@ -29,7 +29,7 @@
 
 * 全部测试和测试辅助文件统一放在仓库根 `tests/`；`src/`、`electron/`、`scripts/`、`.release/` 下不得新增 `__tests__`、共置测试文件或测试夹具；旧根 `test/` 不再使用。
 * `tests/architecture/` 专门放架构测试（系统整体与模块边界），不再散落在其他目录。其 `system/` 守护全局分层/耦合，`modules/` 守护各模块依赖方向，`helpers/` 只放依赖图等架构测试支持代码。
-* `tests/release/` 集中放发布测试与工程/CI 合同：发布策略/证据/资格/打包/更新 workflow、构建与原生 ABI 工具、校准工具、仓库/README 卫生、更新交互安全，以及测试基础设施合同（locale setup、测试放置契约、source 换行 helper 测试）。`tests/scripts/` 不再保留测试；对应浏览器夹具与 node:test 同在本目录（`browser-fixtures/`、`*.node-test.mjs`）。
+* `tests/release/` 集中放发布测试与工程/CI 合同：发布策略/证据/资格/打包/更新 workflow、构建与原生 ABI 工具、仓库/README 卫生、更新交互安全，以及测试基础设施合同（locale setup、测试放置契约、source 换行 helper 测试）。`tests/scripts/` 不再保留测试；对应浏览器夹具与 node:test 同在本目录（`browser-fixtures/`、`*.node-test.mjs`）。
 * `tests/` 根只保留共享基础设施：`setup-*.ts`（含 `setup-renderer-services.ts`）、`setup-locale.ts`、`source-contract.ts`、`helpers/` 等被其他测试引用的支持代码，不放测试文件。
 * **只保留以下测试目录**：产品功能测试只放 `tests/functional/<interaction|display|services|flows>/`；工程/CI、发布、仓库卫生和测试基础设施合同放 `tests/release/`；架构边界测试放 `tests/architecture/`。原 `tests/src/**`、`tests/electron/**`、`tests/scripts/**` 的功能/工程测试已全部迁入新目录并删除旧树，禁止重建旧目录或新增并行测试位置。
 * 功能模块内的历史迁移测试保留 `src/`、`electron/` 等原相对子目录（如 `tests/functional/services/services/**`、`tests/functional/services/electron/**`、`tests/functional/interaction/components/**`、`tests/functional/display/components/**`），新增行为用例放模块根。`tests/release/test-placement-contract.test.ts` 强制所有测试只属于三类目录并守护命名边界。
@@ -40,7 +40,7 @@
 * **测试分三类用途，不能混用**：
   1. **架构测试**（`tests/architecture/**`）：只检查模块边界、依赖方向、进程隔离、数据所有权、运行时无环与耦合 ratchet。用 AST/依赖图检查，不检查业务行为、界面文案、函数命名、调用字符串或 JSX 写法。**架构测试通过代表当前架构不变量成立**。
   2. **功能测试**（全部位于 `tests/functional/<interaction|display|services|flows>/`；原 `tests/src/**`、`tests/electron/**` 的测试已迁入并删除旧目录）：按目的分为 **界面交互功能**（点击/输入/键盘/拖拽/确认/取消/保存/加载/禁用/错误等交互与状态变化）、**界面显示功能**（布局、响应式、溢出/截断、主题/对比度、图标、双语字体排版、空/加载/错误态显示等可观察渲染结果）、**后台服务功能**（领域/应用服务、工作流、生成运行时、Pi 业务、SQLite 仓库/迁移、取消/错误/并发/恢复）、**跨层流程功能**（关键 UI/store/client→IPC→controller/handler→service/repository→结果/状态的全链路）。这些测试应断言可观察的外部结果，避免依赖内部实现；历史迁入测试中的源码字符串断言应随修改逐步迁移，不得新增。各模块的 `README.md` 说明边界、运行方式和已知限制；不设覆盖率硬门槛。
-  3. **发布与工程/CI 测试**（`tests/release/**`）：独立于产品功能与架构测试的发布工程验证，覆盖发布 profile/版本/清理路径、云构建与晋级 workflow 合同、发布证据与资格收据（含旧资格收据最终打包）、Windows 打包/安装 smoke/更新产物校验与发布闸门脚本；并承接原先散落的工程/CI 测试：i18n 覆盖检查、README/仓库卫生、原生 ABI 准备、校准工具、渲染层 E2E runner 合同、更新交互安全，以及 locale setup/测试放置/source helper 等测试基础设施契约。真实的 Windows 安装包构建、签名观测和更新端到端验收由 GitHub Actions qualification workflow 执行；本套件以 fixture/假命令/受控浏览器验证这些流程的确定性合同，不替代真实云端验收。发布或工程契约有意改变时，同一变更同步更新对应测试、release profile/ADR 或工程规范，并说明差异；不得为过测试削弱签名披露、证据绑定、固定 SHA、artifact 保留或更新完整性检查。
+  3. **发布与工程/CI 测试**（`tests/release/**`）：独立于产品功能与架构测试的发布工程验证，覆盖发布 profile/版本/清理路径、云构建与晋级 workflow 合同、发布证据与资格收据（含旧资格收据最终打包）、Windows 打包/安装 smoke/更新产物校验与发布闸门脚本；并承接原先散落的工程/CI 测试：i18n 覆盖检查、README/仓库卫生、原生 ABI 准备、渲染层 E2E runner 合同、更新交互安全，以及 locale setup/测试放置/source helper 等测试基础设施契约。真实的 Windows 安装包构建、签名观测和更新端到端验收由 GitHub Actions qualification workflow 执行；本套件以 fixture/假命令/受控浏览器验证这些流程的确定性合同，不替代真实云端验收。发布或工程契约有意改变时，同一变更同步更新对应测试、release profile/ADR 或工程规范，并说明差异；不得为过测试削弱签名披露、证据绑定、固定 SHA、artifact 保留或更新完整性检查。
 * **开发方向**：功能开发默认在现有架构边界内增加/修改功能，只新增或更新对应功能测试，**不修改架构测试**。架构测试失败先判断是否越过了既定边界：越界应调整功能实现；确属产品需要改变架构时，先更新 ADR 与本文件，再显式修改架构规则/登记项，禁止为了单个功能偷偷放宽规则或向 ratchet 基线添加条目。
 * **功能测试跟随产品需求，不反过来决定产品**：需求未变且测试抓到真回归 → 修产品；需求已变 → 同一改动内更新验收条件与测试，并写清原因；流程/功能已删除 → 删除对应测试，只把仍有效的承诺迁到新链路。禁止用 `it.skip`、已知失败基线、永久 no-op 兼容 shim 或固定旧数值预算维持过时测试。不要新增依赖源码字符串的测试；存量源码字符串契约应随重构逐步迁为行为测试或架构依赖规则。
 * **不设覆盖率硬门槛**：覆盖率只作参考。测试重点由风险决定：数据丢失、权限绕过、不可恢复写入、项目/会话串数据、错误恢复和关键用户流程；不得以覆盖率为由限制产品重构或新增功能。
@@ -278,7 +278,7 @@ pnpm dev                                   # 开发服务器；vite-plugin-elect
 
 * 直接运行单个 node:test 文件：
   ```powershell
-  node --test tests/release/continuity-calibration.node-test.mjs
+  node --test tests/release/release-artifact-retention.node-test.mjs
   ```
 * `pnpm dev` 的端口/资源约束与主进程热重载由 `scripts/dev.mjs` 和 Vite 配置决定；不要另起未托管的开发服务器。
 * 全量 Node、显式 node:test 与浏览器套件必须全部通过，没有允许保留的已知失败项；不得用跳过测试、删除断言或把失败归为环境问题来掩盖回归。

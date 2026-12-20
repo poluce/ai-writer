@@ -5,7 +5,7 @@
  * `scripts/generate-prompt-modules.mjs` 把它们编译成 ./generated/*.ts 的纯字符串
  * 模块——等价于 Qt 的 rcc 把 .qrc 编译成代码：
  *   - 运行时零文件系统依赖，打包后随 bundle 走；
- *   - 生成的模块是普通 TS，Vite 与 esbuild（发布资格/校准脚本）都能打包。
+ *   - 生成的模块是普通 TS，Vite 与 esbuild（发布资格脚本）都能打包。
  * 不要直接用 import.meta.glob：那是 Vite 专有 API，esbuild 打包的产品代码会崩。
  *
  * 文件格式契约（与生成 md 的脚本一致）：

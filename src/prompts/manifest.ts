@@ -20,16 +20,6 @@ export const BUILTIN_PROMPT_STRUCTURES: readonly BuiltinPromptStructure[] = [
     },
   },
   {
-    key: "consistency_check",
-    variables: {
-      "chapter_content": "章节内容",
-      "character_states": "角色状态",
-      "global_summary": "上下文检索结果",
-      "world_building": "世界观设定",
-      "review_focus": "审稿维度侧重点（可选）",
-    },
-  },
-  {
     key: "generate_chapter_notes",
     variables: {
       "chapter_content": "章节正文内容",
@@ -107,7 +97,6 @@ export const EDITABLE_PROMPT_KEYS: readonly string[] = [
  * the historical Chinese template for an English project.
  */
 export const CORE_LOCALIZED_BUILTIN_PROMPT_KEYS: readonly string[] = [
-  "consistency_check",
   "generate_chapter_notes",
   "update_character_cards",
   "assistant_hard_rules",
