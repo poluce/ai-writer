@@ -22,30 +22,30 @@ const originalEditorState = useEditorStore.getState()
 let root: Root | undefined
 let container: HTMLDivElement | undefined
 
-function failedChapterDraft(): WorkflowRun {
+function failedChapterFinalize(): WorkflowRun {
   return {
-    id: 'failed-chapter-draft',
-    projectPath: 'C:\\novels\\failed-chapter-draft',
+    id: 'failed-chapter-finalize',
+    projectPath: 'C:\\novels\\failed-chapter-finalize',
     projectSession: {
-      projectId: 'failed-chapter-draft',
-      projectPath: 'C:\\novels\\failed-chapter-draft',
+      projectId: 'failed-chapter-finalize',
+      projectPath: 'C:\\novels\\failed-chapter-finalize',
     },
     writingLanguage: 'zh-CN',
     uiLocale: 'zh-CN',
     type: 'chapter_finalize',
-    title: '写稿 - 第 1 章：初入魔窟',
+    title: '定稿 — 第 1 章：初入魔窟',
     status: 'failed',
     currentStepIndex: 0,
     createdAt: '2026-08-22T12:00:00.000Z',
     completedAt: '2026-08-22T12:00:02.000Z',
-    error: 'AI 输出因内容限制而未完成，结果未被保存。',
+    error: '模型的内容安全策略拦截了本次生成。',
     failureCode: 'content_filter',
     steps: [{
-      id: 'chapter-draft-step',
-      name: '写稿',
-      description: '根据章节蓝图生成正文',
+      id: 'chapter-finalize-step',
+      name: '定稿',
+      description: '提交定稿并更新章节要点、连续性事实和角色状态',
       status: 'failed',
-      error: 'AI 输出因内容限制而未完成，结果未被保存。',
+      error: '模型的内容安全策略拦截了本次生成。',
       failureCode: 'content_filter',
       logs: [],
     }],
@@ -86,7 +86,7 @@ beforeEach(() => {
   })
   useWorkflowStore.setState({
     activeRuns: [],
-    history: [failedChapterDraft()],
+    history: [failedChapterFinalize()],
     globalLogs: [],
     waitingRuns: {},
     currentRun: null,
@@ -168,7 +168,7 @@ describe('BottomPanel unified task and output view', () => {
       ...activeEnglishBlueprintRun(),
       id: 'completed-english-draft',
       type: 'chapter_finalize',
-      title: 'Draft — Chapter 1 First Day',
+      title: 'Finalize — Chapter 1 First Day',
       status: 'completed',
       createdAt: '2026-09-04T13:05:00.000Z',
       completedAt: '2026-09-04T13:06:00.000Z',
@@ -203,7 +203,7 @@ describe('BottomPanel unified task and output view', () => {
     expect(container?.textContent).not.toMatch(/思考中|思考过程/u)
   })
 
-  it('explains a failed generation and confirms that no draft or manuscript was saved', async () => {
+  it('explains a content-filter failure without claiming the chapter was saved or unsaved', async () => {
     await act(async () => {
       root?.render(<BottomPanel />)
     })
@@ -214,22 +214,24 @@ describe('BottomPanel unified task and output view', () => {
 
     await act(async () => failedRun?.click())
 
-    expect(container?.textContent).toContain('模型的内容安全策略拦截了这次输出。')
-    expect(container?.textContent).toContain('本次未保存草稿或正文章节')
+    expect(container?.textContent).toContain('定稿未完成')
+    expect(container?.textContent).toContain('模型的内容安全策略拦截了这次生成。')
+    expect(container?.textContent).not.toContain('未保存草稿或正文章节')
+    expect(container?.textContent).not.toContain('正文生成被内容策略拦截')
   })
 
-  it('uses the draft run structure to explain an unsaved English generation failure', async () => {
-    const run = failedChapterDraft()
-    run.id = 'failed-english-chapter-draft'
+  it('shows an English finalization failure without old draft-save wording', async () => {
+    const run = failedChapterFinalize()
+    run.id = 'failed-english-chapter-finalize'
     run.writingLanguage = 'en-US'
     run.uiLocale = 'en-US'
-    run.title = 'Draft — Chapter 1 · First Day'
-    run.error = 'Generation stopped before the draft completed.'
+    run.title = 'Finalize — Chapter 1 First Day'
+    run.error = 'Finalization stopped before the chapter was completed.'
     run.failureCode = undefined
     run.steps = [{
       ...run.steps[0],
-      name: 'Draft chapter',
-      description: 'Generate the chapter draft',
+      name: 'Finalize chapter',
+      description: 'Commit the chapter and update continuity',
       error: run.error,
       failureCode: undefined,
     }]
@@ -241,9 +243,11 @@ describe('BottomPanel unified task and output view', () => {
     })
 
     const failedRun = Array.from(container?.querySelectorAll('button') ?? [])
-      .find(button => button.textContent?.includes('Chapter 1 · First Day'))
+      .find(button => button.textContent?.includes('Chapter 1 First Day'))
     await act(async () => failedRun?.click())
 
-    expect(container?.textContent).toContain('This attempt did not save a draft or manuscript chapter.')
+    expect(container?.textContent).toContain('Finalization did not finish')
+    expect(container?.textContent).toContain('Finalization stopped before the chapter was completed.')
+    expect(container?.textContent).not.toContain('did not save a draft or manuscript chapter')
   })
 })

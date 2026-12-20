@@ -8,14 +8,11 @@ export function WorkflowFailureNotice({ run }: { run: WorkflowRun }) {
   const failedStep = run.steps.find(step => step.status === 'failed')
   const failureCode = run.failureCode ?? failedStep?.failureCode ?? currentStep?.failureCode
   const error = run.error || failedStep?.error || currentStep?.error
-  const isUnpersistedChapterDraft = run.type === 'chapter_finalize'
-    && run.steps.every(step => step.status !== 'completed')
 
   const presentation = presentWorkflowFailure(
     failureCode,
     error,
     locale,
-    isUnpersistedChapterDraft,
   )
 
   return (
@@ -32,7 +29,6 @@ export function WorkflowFailureNotice({ run }: { run: WorkflowRun }) {
       <div className="min-w-0">
         <p className="font-medium m-0">{presentation.heading}</p>
         <p className="m-0 mt-0.5 break-words">{presentation.reason}</p>
-        {presentation.persistence && <p className="m-0 mt-1">{presentation.persistence}</p>}
       </div>
     </div>
   )
