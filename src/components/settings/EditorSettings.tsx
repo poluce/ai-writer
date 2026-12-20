@@ -183,7 +183,7 @@ export function EditorSection() {
   }
 
   return (
-    <div className="max-w-md space-y-5">
+    <div className="w-full space-y-5">
       <div className="space-y-1.5">
         <div>
           <p className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>

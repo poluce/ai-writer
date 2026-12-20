@@ -137,14 +137,16 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
 
       <main className="settings-page-main">
         <header className="settings-page-header">
-          <div className="settings-page-heading">
-            <h1 ref={titleRef} tabIndex={-1} className="settings-page-title">{sectionTitle}</h1>
-            <p className="settings-page-description">{sectionDescription}</p>
+          <div className="settings-page-header-inner">
+            <div className="settings-page-heading">
+              <h1 ref={titleRef} tabIndex={-1} className="settings-page-title">{sectionTitle}</h1>
+              <p className="settings-page-description">{sectionDescription}</p>
+            </div>
+            <button type="button" className="settings-back-button" onClick={onBack}>
+              <ArrowLeft size={14} aria-hidden="true" />
+              {text('返回工作台', 'Back to workspace')}
+            </button>
           </div>
-          <button type="button" className="settings-back-button" onClick={onBack}>
-            <ArrowLeft size={14} aria-hidden="true" />
-            {text('返回工作台', 'Back to workspace')}
-          </button>
         </header>
 
         <div className="settings-page-scroll">

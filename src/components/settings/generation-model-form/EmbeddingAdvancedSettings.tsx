@@ -22,7 +22,7 @@ export function EmbeddingAdvancedSettings({
 
   return (
     <div className="space-y-3 rounded-lg p-3" style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-hover)' }}>
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Label className="mb-0">{text('向量化高级参数', 'Embedding advanced settings')}</Label>
           <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
@@ -33,7 +33,7 @@ export function EmbeddingAdvancedSettings({
           {text('应用低显存推荐', 'Use low-VRAM preset')}
         </Button>
       </div>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <div>
           <Label>{text('分块字符数', 'Chunk characters')}</Label>
           <Input

@@ -67,7 +67,7 @@ export function ProxySection() {
   }
 
   return (
-    <div className="max-w-[480px] space-y-5">
+    <div className="w-full space-y-5">
       <div
         className="flex items-center justify-between p-4 rounded-xl"
         style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-panel)' }}
@@ -100,7 +100,7 @@ export function ProxySection() {
               <option value="socks5">SOCKS5</option>
             </NativeSelect>
           </div>
-          <div className="grid grid-cols-[1fr_120px] gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
             <div>
               <Label>{text('主机地址', 'Host')}</Label>
               <Input

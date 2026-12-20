@@ -98,15 +98,15 @@ export default function SystemPromptPreview({
       onClick={onClose}
     >
       <div
-        className="flex flex-col w-[760px] max-h-[620px] rounded-xl overflow-hidden"
+        className="flex flex-col w-[min(760px,calc(100vw-32px))] max-h-[min(620px,calc(100vh-32px))] rounded-xl overflow-hidden"
         style={{ backgroundColor: 'var(--color-editor-bg)', border: '1px solid var(--color-border)' }}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: '1px solid var(--color-border)' }}>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3" style={{ borderBottom: '1px solid var(--color-border)' }}>
           <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
             {text('最终系统提示词', 'Final system prompt')}
           </span>
-          <div className="flex bg-[var(--color-hover)] rounded-lg p-0.5 ml-2">
+          <div className="flex flex-wrap bg-[var(--color-hover)] rounded-lg p-0.5 ml-2">
             {ASSISTANT_TYPES.map((item) => (
               <button
                 key={item}

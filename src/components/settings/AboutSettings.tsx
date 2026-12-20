@@ -5,7 +5,7 @@ import { UpdateSection } from '../updates/UpdateSection'
 export function AboutSection() {
   const { text } = useI18n()
   return (
-    <div className="space-y-6 max-w-[600px] p-2">
+    <div className="w-full space-y-6">
       <div
         className="flex flex-col items-center justify-center py-8 rounded-xl space-y-2.5"
         style={{ backgroundColor: 'var(--color-sidebar)', border: '1px solid var(--color-border)' }}
@@ -47,7 +47,7 @@ export function AboutSection() {
       </div>
 
       <div
-        className="grid grid-cols-2 gap-3 pt-2"
+        className="grid grid-cols-1 gap-3 pt-2 lg:grid-cols-2"
         style={{ color: 'var(--color-text-muted)' }}
       >
         <div className="rounded-xl p-3" style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-panel)' }}>

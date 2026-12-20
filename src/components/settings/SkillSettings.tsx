@@ -269,7 +269,7 @@ export default function SkillSettings() {
       </section>
 
       <Dialog open={!!selectedSkill} onOpenChange={open => !open && setSelectedSkill(null)}>
-        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0">
+        <DialogContent className="w-[min(672px,calc(100vw-32px))] max-w-none max-h-[min(85vh,calc(100vh-32px))] flex flex-col p-0">
           <DialogHeader className="px-6 py-4 border-b border-[var(--color-border)]">
             <div className="flex items-center gap-2">
               <DialogTitle className="text-base font-semibold text-[var(--color-text)]">
@@ -306,14 +306,14 @@ export default function SkillSettings() {
             </div>
           )}
 
-          <DialogFooter className="px-6 py-3 border-t border-[var(--color-border)] flex items-center justify-between">
+          <DialogFooter className="px-6 py-3 border-t border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3">
             <span className="text-[0.7rem] text-[var(--color-text-muted)]">
               {text(
                 '在助手对话中可通过 /' + (selectedSkill?.metadata.name ?? '') + ' 调用，或由助手根据任务自动加载',
                 'Can be invoked in chat via /' + (selectedSkill?.metadata.name ?? '') + ' or loaded automatically on demand',
               )}
             </span>
-            <Button variant="outline" size="sm" onClick={() => setSelectedSkill(null)}>
+            <Button variant="outline" size="sm" className="ml-auto flex-shrink-0" onClick={() => setSelectedSkill(null)}>
               {text('关闭', 'Close')}
             </Button>
           </DialogFooter>

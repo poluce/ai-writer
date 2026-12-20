@@ -48,17 +48,17 @@ export function ChannelModelRowEditor({
 
   return (
     <div className="rounded-md bg-[var(--color-bg)] border border-[var(--color-border)] p-2 transition-all">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Input
           value={row.modelName}
           placeholder={text('模型 ID (如 gemini-3.8-flash-high)', 'Model ID (e.g. gemini-3.8-flash-high)')}
-          className="flex-1 text-xs"
+          className="min-w-[150px] flex-1 text-xs"
           onChange={(e) => onModelNameChange(e.target.value)}
         />
         <Input
           value={row.name}
           placeholder={text('模型别名 (可选，留空同模型 ID)', 'Model alias (optional, defaults to model ID)')}
-          className="flex-1 text-xs"
+          className="min-w-[150px] flex-1 text-xs"
           onChange={(e) => onAliasChange(e.target.value)}
         />
 

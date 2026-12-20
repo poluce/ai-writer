@@ -20,16 +20,16 @@ export function ChannelFormFooter({
   const { text } = useI18n()
 
   return (
-    <div className="flex items-center gap-2 pt-1">
+    <div className="settings-form-footer">
+      <Button variant="ghost" onClick={onCancel}>{text('取消', 'Cancel')}</Button>
       <Button
-        className="flex-1"
+        className="settings-form-primary"
         onClick={onSubmit}
         disabled={saveDisabled}
       >
         <Save size={13} />
         {busyActionLabel(saving, text, '保存中...', 'Saving...', '保存配置', 'Save configuration')}
       </Button>
-      <Button variant="ghost" onClick={onCancel}>{text('取消', 'Cancel')}</Button>
     </div>
   )
 }

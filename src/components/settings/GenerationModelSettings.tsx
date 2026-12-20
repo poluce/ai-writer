@@ -132,7 +132,7 @@ export function LLMSection({
         <>
           {isEmbeddingSection && (
             <div
-              className="flex items-center justify-between gap-4 rounded-xl px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3"
               style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-panel)' }}
             >
               <div className="min-w-0">

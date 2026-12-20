@@ -167,6 +167,20 @@ describe('external tool protocol (MCP) server settings management', () => {
     await expect.element(page.getByLabelText('SSE 服务器 URL')).toHaveValue('https://api.anysearch.com/mcp')
   })
 
+  it('hides the recommended plugin list while editing and restores it after cancel', async () => {
+    await act(async () => root?.render(<MCPSettings />))
+
+    const recommended = page.getByText('推荐创作插件模版')
+    await expect.element(recommended).toBeVisible()
+    await act(async () => page.getByRole('button', { name: '添加服务器' }).click())
+
+    expect(page.getByText('推荐创作插件模版').query()).toBeNull()
+    await expect.element(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
+
+    await act(async () => page.getByRole('button', { name: '取消', exact: true }).click())
+    await expect.element(page.getByText('推荐创作插件模版')).toBeVisible()
+  })
+
   it('inspects tools by toggling the tools drawer', async () => {
     useMCPStore.setState({
       tools: [

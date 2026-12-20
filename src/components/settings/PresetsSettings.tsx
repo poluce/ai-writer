@@ -213,7 +213,7 @@ export default function PresetsSettings(): ReactElement {
 
   return (
     <div className="space-y-4 text-sm">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]">
+      <div className="flex flex-col gap-3 border-b border-[var(--color-border)] pb-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h3 className="text-base font-semibold text-[var(--color-text)] flex items-center gap-2">
             <Sliders size={18} style={{ color: 'var(--color-accent)' }} />
@@ -227,7 +227,7 @@ export default function PresetsSettings(): ReactElement {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0 flex-wrap">
+        <div className="flex items-center gap-2.5 self-start shrink-0 flex-wrap lg:self-auto">
           <div className="flex items-center gap-2 text-xs bg-[var(--color-hover)]/50 px-2.5 py-1 rounded-lg border border-[var(--color-border)]">
             <span className="font-semibold text-[var(--color-text)] whitespace-nowrap">{text('全局默认:', 'Global Default:')}</span>
             <div className="flex items-center gap-1">

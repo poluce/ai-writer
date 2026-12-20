@@ -233,20 +233,24 @@ export default function MCPSettings() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0 flex-1">
           <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
             {text(
-              'MCP（Model Context Protocol）服务器为项目助手提供外部工具。此处可以添加、修改、删除服务器；连接成功后，助手会以 mcp__<服务器>__<工具名> 的形式获得对应工具。',
-              'MCP (Model Context Protocol) servers give the project assistant external tools. Add, edit, or delete servers here; once connected, the assistant gains their tools as mcp__<server>__<tool>.',
+              'MCP（Model Context Protocol）服务器为项目助手提供外部工具。此处可以添加、修改、删除服务器；连接成功后，助手会以 ',
+              'MCP (Model Context Protocol) servers give the project assistant external tools. Add, edit, or delete servers here; once connected, the assistant gains their tools as ',
             )}
+            <code className="whitespace-nowrap font-mono text-[0.72rem]">
+              {text('mcp__<服务器>__<工具名>', 'mcp__<server>__<tool>')}
+            </code>
+            {text(' 的形式获得对应工具。', '.')}
           </p>
-          <p className="text-[0.68rem] mt-1 truncate" style={{ color: 'var(--color-text-muted)' }}>
+          <p className="text-[0.68rem] mt-1 break-all" style={{ color: 'var(--color-text-muted)' }}>
             {text('配置文件：', 'Config file: ')}
             <code className="font-mono">{configPath ?? text('加载中…', 'loading…')}</code>
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex flex-shrink-0 flex-wrap items-center gap-2 lg:justify-end">
           <Button variant="outline" size="sm" onClick={() => void handleReload()} title={text('重新加载配置并重连', 'Reload configuration and reconnect')}>
             <RefreshCw size={12} />
             {text('重新加载', 'Reload')}
@@ -258,65 +262,67 @@ export default function MCPSettings() {
         </div>
       </div>
 
-      <div
-        className="rounded-xl p-3"
-        style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg-secondary)' }}
-      >
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-1.5">
-            <Layers size={13} style={{ color: 'var(--color-accent)' }} />
-            <span className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
-              {text('推荐创作插件模版', 'Recommended Creative Plugins')}
+      {editor === null && (
+        <div
+          className="rounded-xl p-3"
+          style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg-secondary)' }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-1.5">
+              <Layers size={13} style={{ color: 'var(--color-accent)' }} />
+              <span className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
+                {text('推荐创作插件模版', 'Recommended Creative Plugins')}
+              </span>
+            </div>
+            <span className="text-[0.68rem]" style={{ color: 'var(--color-text-muted)' }}>
+              {text('点击一键预填标准配置', 'Click to pre-fill configuration')}
             </span>
           </div>
-          <span className="text-[0.68rem]" style={{ color: 'var(--color-text-muted)' }}>
-            {text('点击一键预填标准配置', 'Click to pre-fill configuration')}
-          </span>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {MCP_TEMPLATES.map(tpl => {
-            const isAdded = configs.some(c => c.id === tpl.id)
-            return (
-              <div
-                key={tpl.id}
-                className="flex flex-col justify-between p-2.5 rounded-lg"
-                style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-panel)' }}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="text-xs font-semibold truncate" style={{ color: 'var(--color-text)' }}>
-                      {text(tpl.name, tpl.nameEn)}
-                    </span>
-                    <span
-                      className="text-[0.62rem] px-1.5 py-0.2 rounded font-mono shrink-0"
-                      style={{ backgroundColor: 'var(--color-hover)', color: 'var(--color-text-secondary)' }}
-                    >
-                      {tpl.transport === 'stdio' ? 'stdio' : 'HTTP/SSE'}
-                    </span>
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+            {MCP_TEMPLATES.map(tpl => {
+              const isAdded = configs.some(c => c.id === tpl.id)
+              return (
+                <div
+                  key={tpl.id}
+                  className="flex min-w-0 flex-col justify-between p-2.5 rounded-lg"
+                  style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-panel)' }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <span className="text-xs font-semibold truncate" style={{ color: 'var(--color-text)' }}>
+                        {text(tpl.name, tpl.nameEn)}
+                      </span>
+                      <span
+                        className="text-[0.62rem] px-1.5 py-0.2 rounded font-mono shrink-0"
+                        style={{ backgroundColor: 'var(--color-hover)', color: 'var(--color-text-secondary)' }}
+                      >
+                        {tpl.transport === 'stdio' ? 'stdio' : 'HTTP/SSE'}
+                      </span>
+                    </div>
+                    <p className="text-[0.68rem] leading-relaxed line-clamp-2" style={{ color: 'var(--color-text-muted)' }}>
+                      {text(tpl.description, tpl.descriptionEn)}
+                    </p>
                   </div>
-                  <p className="text-[0.68rem] leading-relaxed line-clamp-2" style={{ color: 'var(--color-text-muted)' }}>
-                    {text(tpl.description, tpl.descriptionEn)}
-                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[0.62rem] font-mono opacity-60 truncate" style={{ color: 'var(--color-text-muted)' }}>
+                      ID: {tpl.id}
+                    </span>
+                    <Button
+                      variant={isAdded ? 'ghost' : 'outline'}
+                      size="sm"
+                      className="h-6 text-[0.68rem] px-2"
+                      onClick={() => applyTemplate(tpl)}
+                      disabled={editor !== null}
+                    >
+                      {isAdded ? text('已配置(覆盖)', 'Configured') : text('快速添加', 'Quick add')}
+                    </Button>
+                  </div>
                 </div>
-                <div className="mt-2 flex items-center justify-between pt-1">
-                  <span className="text-[0.62rem] font-mono opacity-60" style={{ color: 'var(--color-text-muted)' }}>
-                    ID: {tpl.id}
-                  </span>
-                  <Button
-                    variant={isAdded ? 'ghost' : 'outline'}
-                    size="sm"
-                    className="h-6 text-[0.68rem] px-2"
-                    onClick={() => applyTemplate(tpl)}
-                    disabled={editor !== null}
-                  >
-                    {isAdded ? text('已配置(覆盖)', 'Configured') : text('快速添加', 'Quick add')}
-                  </Button>
-                </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {editor !== null && (
         <div
@@ -330,7 +336,7 @@ export default function MCPSettings() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label className="text-xs" htmlFor="mcp-id">{text('服务器 ID', 'Server ID')}</Label>
               <Input
@@ -378,7 +384,7 @@ export default function MCPSettings() {
                   onChange={event => setEditor({ ...editor, args: event.target.value })}
                   placeholder={text('例如\n-y\n@modelcontextprotocol/server-filesystem\nC:\\novels', 'e.g.\n-y\n@modelcontextprotocol/server-filesystem\nC:\\novels')}
                   className="font-mono"
-                  style={{ minHeight: '64px' }}
+                  style={{ minHeight: '88px' }}
                   spellCheck={false}
                 />
               </div>
@@ -411,12 +417,12 @@ export default function MCPSettings() {
             </div>
           )}
 
-          <div className="flex items-center gap-2 pt-1">
-            <Button size="sm" onClick={() => void handleSave()} disabled={saving}>
-              {saving ? text('保存中…', 'Saving…') : text('保存', 'Save')}
-            </Button>
+          <div className="settings-form-footer">
             <Button variant="outline" size="sm" onClick={() => { setEditor(null); setEditingId(null) }}>
               {text('取消', 'Cancel')}
+            </Button>
+            <Button size="sm" className="settings-form-primary" onClick={() => void handleSave()} disabled={saving}>
+              {saving ? text('保存中…', 'Saving…') : text('保存', 'Save')}
             </Button>
           </div>
         </div>
@@ -425,10 +431,10 @@ export default function MCPSettings() {
       <div className="space-y-2">
         {configs.length === 0 && editor === null && (
           <div
-            className="flex flex-col items-center justify-center gap-2 rounded-xl py-10"
+            className="flex min-h-[188px] flex-col items-center justify-center gap-3 rounded-xl py-10"
             style={{ border: '1px dashed var(--color-border)' }}
           >
-            <Terminal size={22} style={{ color: 'var(--color-text-muted)', opacity: 0.6 }} />
+            <Terminal size={26} style={{ color: 'var(--color-text-muted)', opacity: 0.6 }} />
             <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
               {text('还没有配置任何 MCP 服务器', 'No MCP servers configured yet')}
             </p>
@@ -452,7 +458,7 @@ export default function MCPSettings() {
                 opacity: isDisabled ? 0.78 : 1,
               }}
             >
-              <div className="flex items-center gap-3 px-3 py-2.5">
+              <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
                 <span
                   className="w-2 h-2 rounded-full flex-shrink-0"
                   style={{ backgroundColor: isDisabled ? 'var(--color-text-muted)' : statusColor(status) }}
@@ -497,7 +503,7 @@ export default function MCPSettings() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-1.5 flex-shrink-0 ml-auto">
                   <Button
                     variant="outline"
                     size="sm"

@@ -89,7 +89,7 @@ export default function AppearanceSettings() {
   const customPreview = backgroundUrl ?? undefined
 
   return (
-    <section className="appearance-settings max-w-3xl space-y-7" aria-label={t('appearance.section')}>
+    <section className="appearance-settings w-full space-y-7" aria-label={t('appearance.section')}>
       <div className="space-y-1.5">
         <div className="flex items-center gap-2">
           <Palette size={16} aria-hidden="true" style={{ color: 'var(--color-accent)' }} />
@@ -236,7 +236,30 @@ function SkinCard({
           className={cn('appearance-skin-preview', previewClassName)}
           style={previewUrl ? { backgroundImage: `url("${previewUrl}")` } : undefined}
           aria-hidden="true"
-        />
+        >
+          {!previewUrl && skinId === 'classic' && (
+            <span className="appearance-skin-preview-mock">
+              <span className="appearance-skin-preview-mock-bar">
+                <span className="appearance-skin-preview-mock-dot" />
+                <span className="appearance-skin-preview-mock-dot" />
+                <span className="appearance-skin-preview-mock-dot" />
+              </span>
+              <span className="appearance-skin-preview-mock-body">
+                <span className="appearance-skin-preview-mock-nav" />
+                <span className="appearance-skin-preview-mock-lines">
+                  <span className="appearance-skin-preview-line" />
+                  <span className="appearance-skin-preview-line appearance-skin-preview-line--short" />
+                  <span className="appearance-skin-preview-line appearance-skin-preview-line--accent" />
+                </span>
+              </span>
+            </span>
+          )}
+          {!previewUrl && skinId === 'custom' && (
+            <span className="appearance-skin-preview-placeholder">
+              <Image size={20} aria-hidden="true" />
+            </span>
+          )}
+        </span>
         <span className="appearance-skin-copy">
           <span className="flex items-center gap-1.5">
             <strong>{title}</strong>

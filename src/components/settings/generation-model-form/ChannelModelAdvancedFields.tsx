@@ -28,7 +28,7 @@ export function ChannelModelAdvancedFields({
 
   return (
     <div className="mt-2.5 pt-2.5 border-t border-[var(--color-border)] space-y-2.5" data-model-advanced-settings>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-3">
         <div>
           <Label className="text-[0.72rem] mb-1">{text('上下文窗口', 'Context window')}</Label>
           <Input
