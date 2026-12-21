@@ -7,6 +7,7 @@
     {
       "name": "角色名",
       "role": "protagonist | antagonist | supporting | minor",
+      "stance": "aligned | opposed",
       "gender": "性别或（待确认）",
       "age": "年龄或年龄段",
       "appearance": "标志性外貌",
@@ -29,4 +30,4 @@
     }
   ]
 }
-约束：entries 不能为空；name 全部唯一；role 只能使用上述四个英文值；每个 relationships.target 必须是 entries 中另一角色的精确 name；不能自指关系。
+约束：entries 不能为空；name 全部唯一；role 只能使用上述四个英文值；stance 表示相对主角的站队，aligned 为同侧、opposed 为对立，主角不必是正派；antagonist 表示与主角对立的定位，不是道德反派标签；每个 relationships.target 必须是 entries 中另一角色的精确 name；不能自指关系。

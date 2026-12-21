@@ -16,13 +16,13 @@ const en: LanguageText = (_zhCN, enUS) => enUS
 describe('formatRole', () => {
   it('maps canonical roles to the localized labels with the historical fallback', () => {
     expect(formatRole('protagonist', false)).toBe('主角')
-    expect(formatRole('antagonist', false)).toBe('反派')
+    expect(formatRole('antagonist', false)).toBe('对立')
     expect(formatRole('supporting', false)).toBe('重要配角')
     expect(formatRole('minor', false)).toBe('龙套配角')
     expect(formatRole('unknown', false)).toBe('配角')
 
     expect(formatRole('protagonist', true)).toBe('Protagonist')
-    expect(formatRole('antagonist', true)).toBe('Antagonist')
+    expect(formatRole('antagonist', true)).toBe('Opposed')
     expect(formatRole('supporting', true)).toBe('Supporting')
     expect(formatRole('minor', true)).toBe('Minor')
     expect(formatRole('unknown', true)).toBe('Supporting')
@@ -33,7 +33,7 @@ describe('formatSingleCharacter', () => {
   it('renders the full Chinese profile, relationships and state for scope all', () => {
     const body = formatSingleCharacter(makeEntry(), 'all', false)
     expect(body).toBe([
-      '# 陆舟 [主角]',
+      '# 陆舟 [主角 · 同侧]',
       '- 性别: 男',
       '- 年龄: 20',
       '- 外貌: 身姿挺拔，一袭素白儒衫',
@@ -81,7 +81,7 @@ describe('formatSingleCharacter', () => {
       currentState: makeState({ mentalState: '', recentEvents: '' }),
     })
     const body = formatSingleCharacter(entry, 'all', true)
-    expect(body).toContain('# 陆舟 [Protagonist]')
+    expect(body).toContain('# 陆舟 [Protagonist · Same side]')
     expect(body).toContain('- Appearance: 身姿挺拔，一袭素白儒衫')
     expect(body).toContain('- Abilities: 虚灵剑诀，识微通幽')
     expect(body).not.toContain('- Gender:')
@@ -98,7 +98,7 @@ describe('formatSingleCharacter', () => {
   })
 
   it('renders only the header when scope excludes both profile and state', () => {
-    expect(formatSingleCharacter(makeEntry(), 'none', false)).toBe('# 陆舟 [主角]')
+    expect(formatSingleCharacter(makeEntry(), 'none', false)).toBe('# 陆舟 [主角 · 同侧]')
   })
 })
 
@@ -120,7 +120,7 @@ describe('formatRosterListing', () => {
     expect(body).toBe([
       '### 角色名单（共 2 位角色，展示前 1 位）：',
       '',
-      `- **陆舟** [主角] (男, 20) · 背景: ${'甲'.repeat(40)}...`,
+      `- **陆舟** [主角 · 同侧] (男, 20) · 背景: ${'甲'.repeat(40)}...`,
       '  - 状态 (第 1 章): 位置 [未知] | 境界 [常规] | 身心 [良好]',
     ].join('\n'))
     expect(body).not.toContain('甲'.repeat(41))
@@ -142,7 +142,7 @@ describe('formatRosterListing', () => {
     expect(body).toBe([
       '### Character Roster (1 characters, showing top 1):',
       '',
-      `- **Lu Zhou** [Protagonist] · 背景: ${exactBackground}`,
+      `- **Lu Zhou** [Protagonist · Same side] · 背景: ${exactBackground}`,
     ].join('\n'))
     expect(body).not.toContain('...')
   })
@@ -217,11 +217,11 @@ describe('formatChapterCast', () => {
     }, zh, false)
     expect(body).toBe([
       '### 第 2 章出场角色阵容（共 4 人）：',
-      '- **陆舟** [主角]',
+      '- **陆舟** [主角 · 同侧]',
       '  - 最新状态（第 2 章）: 位置: 外门灵药圃 | 境界: 炼气期九层 | 状态: 健康 | 道具: 锈铁剑',
       '- **未建档者**（未建档角色）',
-      '- **空白状态** [重要配角]',
-      '- **无状态者** [龙套配角]',
+      '- **空白状态** [重要配角 · 同侧]',
+      '- **无状态者** [龙套配角 · 同侧]',
     ].join('\n'))
   })
 
@@ -242,7 +242,7 @@ describe('formatChapterCast', () => {
       rosterEntries: [entry],
     }, en, true)
     expect(body).toContain('### Cast for Chapter 2 (2 characters):')
-    expect(body).toContain('- **Lu Zhou** [Protagonist]')
+    expect(body).toContain('- **Lu Zhou** [Protagonist · Same side]')
     expect(body).toContain('  - 最新状态（第 2 章）: Location: 药园 | Power: 九层 | Items: 铁剑')
     expect(body).not.toContain('State:')
     expect(body).toContain('- **Ghost**（未建档角色）')

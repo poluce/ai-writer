@@ -23,7 +23,7 @@
 
 【任务要求】
 1. 分析并在 `updates` 中提取已有角色（从提供的现有角色卡中找）发生状态变化的信息。
-2. 分析并在 `newCharacters` 中提取本章新出场的重要角色（不要包含路人或已死无后续影响的龙套）。
+2. 分析并在 `newCharacters` 中提取本章新出场的重要角色（不要包含路人或已死无后续影响的龙套）。新角色需给出 role（protagonist、antagonist、supporting、minor）和 stance（aligned 或 opposed）。antagonist 表示与主角对立，不是道德反派；配角和龙套也可以是 opposed。主角不必是正派。
 3. `currentState` 字段说明：
    - location: 当前所在位置/阵营（字符串）
    - powerLevel: 修为境界/能力等级（字符串）

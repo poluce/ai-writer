@@ -15,7 +15,7 @@ Update character state records from this chapter.
 
 [Task]
 1. In updates, include only existing characters whose state materially changed in this chapter.
-2. In newCharacters, include only important newly introduced characters, excluding incidental figures with no continuing effect.
+2. In newCharacters, include only important newly introduced characters, excluding incidental figures with no continuing effect. Give each new character a role (protagonist, antagonist, supporting, or minor) and a stance (aligned or opposed). antagonist means opposed to the protagonist, not a moral villain. Supporting and minor characters may be opposed. The protagonist need not be morally good.
 3. currentState may contain location, powerLevel, physicalState, mentalState, keyItems, recentEvents, and updatedAtChapter. Set updatedAtChapter to {{chapter_number}}.
 4. Preserve every character name exactly as written in the manuscript or existing records.
 

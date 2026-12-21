@@ -19,6 +19,10 @@ import {
   type CharacterRosterRole,
   type CharacterStateFieldProvenance,
 } from '../../../src/shared/character-roster'
+import {
+  normalizeCharacterStance,
+  parseCharacterStance,
+} from '../../../src/shared/character-stance'
 import type { FinalizedSourceIdentity } from '../../../src/shared/finalized-continuity'
 import { canonicalRosterEntries, hashRosterText } from './roster-projection'
 import {
@@ -145,6 +149,11 @@ function normalizeEntry(
   const name = requiredText(value.name, '角色名')
   if (!name) throw new Error('角色名不能为空')
   if (!isRosterRole(value.role)) throw new Error(`角色「${name}」的定位无效`)
+  if (value.stance !== undefined && value.stance !== null && value.stance !== '') {
+    if (typeof value.stance !== 'string' || parseCharacterStance(value.stance) === null) {
+      throw new Error(`角色「${name}」的立场无效`)
+    }
+  }
 
   if (Object.hasOwn(value, 'legacyRelationshipNotes') && !allowLegacyRelationshipNotes) {
     throw new Error('只有手工角色管理可以提交自由文本关系')
@@ -155,6 +164,7 @@ function normalizeEntry(
   return {
     name,
     role: value.role,
+    stance: normalizeCharacterStance(value.stance, value.role),
     gender: requiredText(value.gender, `角色「${name}」的性别`),
     age: requiredTextOrFiniteNumber(value.age, `角色「${name}」的年龄`),
     appearance: requiredText(value.appearance, `角色「${name}」的外貌`),

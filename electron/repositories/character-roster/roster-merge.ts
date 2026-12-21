@@ -53,9 +53,9 @@ export function mergeExistingEntryManualWins(
   const merged = { ...existing, name: existing.name.trim() }
   const fields: Array<keyof Pick<
     CharacterRosterEntry,
-    'role' | 'gender' | 'age' | 'appearance' | 'personality' | 'background' | 'abilities' | 'motivation' | 'arc' | 'notes'
+    'role' | 'stance' | 'gender' | 'age' | 'appearance' | 'personality' | 'background' | 'abilities' | 'motivation' | 'arc' | 'notes'
   >> = [
-    'role', 'gender', 'age', 'appearance', 'personality', 'background', 'abilities', 'motivation', 'arc', 'notes',
+    'role', 'stance', 'gender', 'age', 'appearance', 'personality', 'background', 'abilities', 'motivation', 'arc', 'notes',
   ]
   for (const field of fields) {
     if (!hasManualValue(existing[field]) && hasManualValue(generated[field])) {

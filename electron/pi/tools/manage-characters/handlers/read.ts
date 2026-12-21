@@ -17,6 +17,7 @@ export function handleRead(
   const snapshot = readRosterSnapshot()
   const entries = filterRosterEntries(snapshot.entries, {
     role: params.role,
+    stance: params.stance,
     keyword: params.keyword,
   })
 

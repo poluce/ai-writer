@@ -76,6 +76,7 @@ export function ensureProjectSchema(db: BetterSqlite3.Database) {
     CREATE TABLE IF NOT EXISTS characters (
       name TEXT PRIMARY KEY,                      -- 角色名
       role TEXT DEFAULT 'supporting',             -- protagonist/antagonist/supporting/minor
+      stance TEXT NOT NULL DEFAULT 'aligned',     -- aligned/opposed relative to the protagonist
       gender TEXT DEFAULT '',
       age TEXT DEFAULT '',
       appearance TEXT DEFAULT '',                 -- 外貌
@@ -586,6 +587,11 @@ export function ensureProjectSchema(db: BetterSqlite3.Database) {
   )
   if (!characterStateColumns.has('cs_provenance')) {
     db.exec("ALTER TABLE characters ADD COLUMN cs_provenance TEXT NOT NULL DEFAULT '{}'")
+  }
+  if (!characterStateColumns.has('stance')) {
+    db.exec("ALTER TABLE characters ADD COLUMN stance TEXT NOT NULL DEFAULT 'aligned'")
+    db.exec("UPDATE characters SET stance = 'opposed' WHERE role = 'antagonist'")
+    db.exec("UPDATE characters SET stance = 'aligned' WHERE role = 'protagonist'")
   }
 
   // 兼容旧库：将「无 currentState」的哨兵 0 迁移为 NULL（chapter 0 合法状态不受影响）

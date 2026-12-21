@@ -11,6 +11,7 @@ import type {
   CharacterStateData,
 } from '../shared/contracts/character'
 import { normalizeCharacterRole } from '../shared/character-role'
+import { normalizeCharacterStance } from '../shared/character-stance'
 import {
   characterCardFromRosterEntry,
   characterRosterEntriesFromCards,
@@ -44,7 +45,7 @@ export type CharacterCard = CharacterData
 type CharacterDraftLedger = ProjectEditorDraftLedger<CharacterCard[]>
 
 export const EMPTY_CARD: CharacterCard = {
-  name: '', role: 'supporting', gender: '', age: '',
+  name: '', role: 'supporting', stance: 'aligned', gender: '', age: '',
   appearance: '', personality: '', background: '', abilities: '',
   motivation: '', relationships: '', arc: '', notes: '',
 }
@@ -94,6 +95,7 @@ function normalizeCharacterCards(value: unknown): CharacterCard[] {
       ...card,
       name: card.name as string,
       role: normalizeCharacterRole(card.role),
+      stance: normalizeCharacterStance(card.stance, normalizeCharacterRole(card.role)),
       gender: textField(card, 'gender'),
       age: textField(card, 'age'),
       appearance: textField(card, 'appearance'),

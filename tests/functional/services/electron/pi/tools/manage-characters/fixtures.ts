@@ -24,6 +24,7 @@ export function makeEntry(
   return {
     name: '陆舟',
     role: 'protagonist',
+    stance: 'aligned',
     gender: '男',
     age: '20',
     appearance: '身姿挺拔，一袭素白儒衫',

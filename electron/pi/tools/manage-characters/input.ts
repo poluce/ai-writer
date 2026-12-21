@@ -1,4 +1,5 @@
 import { normalizeCharacterRole } from '../../../../src/shared/character-role'
+import { normalizeCharacterStance, parseCharacterStance } from '../../../../src/shared/character-stance'
 import {
   CHARACTER_STATE_TEXT_FIELDS,
   type CharacterRosterCharacterState,
@@ -57,6 +58,7 @@ export function normalizeEntryPayload(payload: Record<string, unknown>): Charact
   return {
     name,
     role,
+    stance: normalizeCharacterStance(payload.stance, role),
     gender: String(payload.gender || '').trim(),
     age: String(payload.age || '').trim(),
     appearance: String(payload.appearance || '').trim(),
@@ -83,6 +85,7 @@ export interface CharacterStatePatchInput {
 
 export interface CharacterProfileUpdateInput {
   role?: unknown
+  stance?: unknown
   gender?: unknown
   age?: unknown
   appearance?: unknown
@@ -139,6 +142,12 @@ export function applyProfileUpdate(
   const updated: CharacterRosterEntry = { ...existing }
 
   if (input.role) updated.role = normalizeCharacterRole(input.role)
+  if (input.stance !== undefined || input.role) {
+    updated.stance = normalizeCharacterStance(
+      input.stance !== undefined ? input.stance : updated.stance,
+      updated.role,
+    )
+  }
   if (input.gender !== undefined) updated.gender = String(input.gender).trim()
   if (input.age !== undefined) updated.age = String(input.age).trim()
   if (input.appearance !== undefined) updated.appearance = String(input.appearance).trim()
@@ -164,6 +173,7 @@ export function applyProfileUpdate(
 
 export interface RosterReadFilter {
   role?: unknown
+  stance?: unknown
   keyword?: string
 }
 
@@ -177,6 +187,12 @@ export function filterRosterEntries(
   if (filter.role) {
     const role = normalizeCharacterRole(filter.role)
     filtered = filtered.filter((entry) => entry.role === role)
+  }
+  if (filter.stance) {
+    const stance = parseCharacterStance(filter.stance)
+    if (stance) {
+      filtered = filtered.filter((entry) => normalizeCharacterStance(entry.stance, entry.role) === stance)
+    }
   }
 
   if (filter.keyword) {

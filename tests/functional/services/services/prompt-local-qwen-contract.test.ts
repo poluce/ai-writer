@@ -30,6 +30,8 @@ const expectedJsonFields: Record<string, string[]> = {
     'keyItems',
     'recentEvents',
     'updatedAtChapter',
+    'role',
+    'stance',
   ],
 }
 

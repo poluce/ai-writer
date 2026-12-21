@@ -20,6 +20,7 @@ function character(name: string, notes = ''): CharacterData {
   return {
     name,
     role: 'protagonist',
+    stance: 'aligned',
     gender: '',
     age: '',
     appearance: '',
@@ -56,6 +57,7 @@ beforeEach(() => {
     CREATE TABLE characters (
       name TEXT PRIMARY KEY,
       role TEXT DEFAULT 'supporting',
+      stance TEXT NOT NULL DEFAULT 'aligned',
       gender TEXT DEFAULT '',
       age TEXT DEFAULT '',
       appearance TEXT DEFAULT '',

@@ -73,7 +73,23 @@ beforeEach(() => {
       return {
         status: 'ready',
         revision: 1,
-        entries: [],
+        entries: [{
+          name: '林照',
+          role: 'protagonist',
+          gender: '',
+          age: '',
+          appearance: '青衫长袍不应出现在总览',
+          personality: '',
+          background: '',
+          abilities: '',
+          motivation: '查明师门旧案',
+          relationships: [
+            { target: '沈砚', relation: '同门对手' },
+            { target: '沈砚', relation: '再次交手' },
+          ],
+          arc: '',
+          notes: '',
+        }],
         renderedMarkdown: CHARACTERS,
       }
     }
@@ -104,15 +120,22 @@ describe('WorldBuildingEditor overview markdown rendering', () => {
 
     await vi.waitFor(() => expect(container.textContent).toContain('核心冲突是'))
     expect(container.querySelectorAll('textarea')).toHaveLength(0)
-    expect(renderedStrongText()).toEqual(expect.arrayContaining(['宗门', '林照']))
+    expect(renderedStrongText()).toEqual(expect.arrayContaining(['宗门']))
     expect([...container.querySelectorAll('.assistant-content em')].map(node => node.textContent)).toEqual(
       expect.arrayContaining(['王朝']),
     )
     expect(container.querySelector('.assistant-content table')?.textContent).toContain('守山')
     expect(container.textContent).toContain('灵力有限')
     expect(container.textContent).toContain('山门每年开启一次')
+    expect(container.textContent).toContain('林照')
+    expect(container.textContent).toContain('查明师门旧案')
+    expect(container.textContent).not.toContain('沈砚')
+    expect(container.textContent).not.toContain('关系')
+    expect(container.textContent).not.toContain('青衫长袍不应出现在总览')
+    expect(container.textContent).not.toContain('再次交手')
     expect(container.textContent).not.toContain('**宗门**')
     expect(container.textContent).not.toContain('## 世界规则')
+    expect(container.textContent).not.toContain('**林照**')
 
     // 人物是只读投影，不提供编辑按钮；前提概要和环境可以编辑。
     expect(container.querySelectorAll('button[title="编辑内容"]')).toHaveLength(2)

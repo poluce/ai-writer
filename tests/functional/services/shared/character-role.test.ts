@@ -40,6 +40,10 @@ describe('character role domain', () => {
       zhCN: '主角',
       enUS: 'Protagonist',
     })
+    expect(getCharacterRoleLabels('antagonist')).toEqual({
+      zhCN: '对立',
+      enUS: 'Opposed',
+    })
     expect(getCharacterRoleLabels('legacy-custom-role')).toEqual({
       zhCN: '配角',
       enUS: 'Supporting character',

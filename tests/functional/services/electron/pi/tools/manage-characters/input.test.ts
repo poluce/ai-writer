@@ -111,6 +111,7 @@ describe('normalizeEntryPayload', () => {
     expect(entry).toEqual({
       name: '白浅浅',
       role: 'supporting',
+      stance: 'aligned',
       gender: '',
       age: '',
       appearance: '',
@@ -155,6 +156,7 @@ describe('normalizeEntryPayload', () => {
     expect(entry).toEqual({
       name: '白浅浅',
       role: 'antagonist',
+      stance: 'opposed',
       gender: '女',
       age: '16',
       appearance: '白衣',
@@ -402,6 +404,17 @@ describe('filterRosterEntries', () => {
     expect(filterRosterEntries(roster, { role: 'antagonist' }).map(entry => entry.name)).toEqual(['顾岩'])
     expect(filterRosterEntries(roster, { role: 'supporting' }).map(entry => entry.name)).toEqual(['苏绾'])
     expect(filterRosterEntries(roster, { role: 'minor' })).toEqual([])
+  })
+
+  it('filters by stance relative to the protagonist', () => {
+    const withOpposedSupport = [
+      ...roster,
+      makeEntry({ name: '沈青', role: 'supporting', stance: 'opposed' }),
+    ]
+    expect(filterRosterEntries(withOpposedSupport, { stance: 'opposed' }).map(entry => entry.name))
+      .toEqual(['顾岩', '沈青'])
+    expect(filterRosterEntries(withOpposedSupport, { stance: '同侧' }).map(entry => entry.name))
+      .toEqual(['陆舟', '苏绾'])
   })
 
   it('searches keyword across name, personality, background, abilities, motivation and notes only', () => {

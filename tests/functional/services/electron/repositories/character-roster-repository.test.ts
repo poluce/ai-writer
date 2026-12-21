@@ -176,10 +176,11 @@ describe('角色名册数据仓库的公开读取与提交入口', () => {
     })
     const committed = CharacterRosterRepository.commit(request)
     const legacyEntries = committed.snapshot.entries.map((entry) => {
-      if (!entry.currentState) return entry
-      const currentState = { ...entry.currentState }
+      const { stance: _stance, ...withoutStance } = entry
+      if (!withoutStance.currentState) return withoutStance
+      const currentState = { ...withoutStance.currentState }
       delete currentState.provenance
-      return { ...entry, currentState }
+      return { ...withoutStance, currentState }
     })
     const legacyFactHash = createHash('sha256')
       .update(JSON.stringify(legacyEntries), 'utf8')
@@ -290,7 +291,7 @@ describe('角色名册数据仓库的公开读取与提交入口', () => {
         { ...receipt.snapshot.entries[1], name: 'Harbor Clerk', role: 'minor' as const, relationships: [] },
       ],
     })
-    expect(extraRoles.snapshot.renderedMarkdown).toContain('## Antagonist: Rowan Vale')
+    expect(extraRoles.snapshot.renderedMarkdown).toContain('## Opposed: Rowan Vale')
     expect(extraRoles.snapshot.renderedMarkdown).toContain('## Minor character: Harbor Clerk')
   })
 

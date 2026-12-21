@@ -33,7 +33,9 @@ import {
   reassertBlockedArchEdit,
   writeArchEditState} from './arch-file-refresh-policy'
 import { useCharacterRosterSnapshot } from './use-character-roster-snapshot'
+import { CharacterRosterSummary } from './CharacterRosterSummary'
 import { openBuiltinEditor } from '../../application/editor/editor-file-openers'
+import { useLayoutStore } from '../../stores/layout-store'
 import {
   captureProjectSession,
   isProjectSessionCurrent,
@@ -50,7 +52,7 @@ const ARCHITECTURE_STEP_KEYS = ['premise', 'worldbuilding', 'characters'] as con
 /** 与 Sidebar / WorldBuildingEditor 保持一致的架构文件元信息 */
 const ARCH_META: Record<ArchStepKey, { iconName: string; label: string; labelEn: string; desc: string; descEn: string }> = {
   premise: { iconName: 'target', label: '前提概要', labelEn: 'Premise', desc: '一句话前提、核心冲突、金手指定位', descEn: 'Logline, central conflict, and story hook' },
-  characters: { iconName: 'users', label: '人物', labelEn: 'Characters', desc: '角色弧光、关系网、矛盾交织', descEn: 'Character arcs, relationships, and conflicts' },
+  characters: { iconName: 'users', label: '人物', labelEn: 'Characters', desc: '人物格局', descEn: 'Cast overview' },
   worldbuilding: { iconName: 'globe', label: '环境', labelEn: 'Setting', desc: '核心规则、阶层断层、深层危机', descEn: 'Core rules, social divides, and deeper crises' },
   synopsis: { iconName: 'map', label: '情节', labelEn: 'Plot', desc: '三幕式情节骨架', descEn: 'Three-act story structure' }}
 
@@ -431,7 +433,7 @@ function ArchFileViewerSession({
     ? sections.reduce((acc, s) => acc + s.content.replace(/\s/g, '').length, 0)
     : charCount
   const displayedCharCount = isCharacterProjection
-    ? editorContent.replace(/\s/g, '').length
+    ? (rosterSnapshot?.status === 'ready' ? rosterSnapshot.entries.length : 0)
     : charCount
 
   if (isStructuredStep) {
@@ -468,7 +470,10 @@ function ArchFileViewerSession({
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={handleReload}
+                onClick={() => {
+                  void handleReload()
+                  if (isCharacterProjection) void loadCharacterRosterStatus()
+                }}
                 title={text('从磁盘重新加载（AI 生成完成后可点击刷新）', 'Reload from disk (refresh after AI generation completes)')}
                 disabled={loading || !projectMatches}
               >
@@ -616,7 +621,9 @@ function ArchFileViewerSession({
           {/* 字数 */}
           {displayedCharCount > 0 && (
             <span className="text-xs tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
-              {displayedCharCount.toLocaleString()} {text('字', 'characters')}
+              {isCharacterProjection
+                ? text(`${displayedCharCount} 人`, `${displayedCharCount} cast`)
+                : `${displayedCharCount.toLocaleString()} ${text('字', 'characters')}`}
             </span>
           )}
 
@@ -632,7 +639,10 @@ function ArchFileViewerSession({
           <Button
             variant="ghost"
             size="icon"
-            onClick={handleReload}
+            onClick={() => {
+              void handleReload()
+              if (isCharacterProjection) void loadCharacterRosterStatus()
+            }}
             title={text('从磁盘重新加载（AI 生成完成后可点击刷新）', 'Reload from disk (refresh after AI generation completes)')}
             disabled={loading || !projectMatches}
           >
@@ -723,11 +733,10 @@ function ArchFileViewerSession({
         <div className="flex-1 overflow-y-auto">
           <div className="w-full px-8 py-6">
             <SettingDocument>
-              <MarkdownDocumentBody
-                value={editorContent}
-                onChange={() => {}}
-                readOnly
-                placeholder={text('暂无角色名单。', 'No character roster yet.')}
+              <CharacterRosterSummary
+                snapshot={rosterSnapshot}
+                fallbackMarkdown={editorContent}
+                onOpenCast={() => useLayoutStore.getState().setSidebarView('characters')}
               />
             </SettingDocument>
           </div>

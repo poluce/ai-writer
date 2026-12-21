@@ -4,6 +4,7 @@ import type {
   CharacterRosterEntry,
   CharacterRosterRole,
 } from '../../../../../../src/shared/character-roster'
+import { defaultCharacterStance } from '../../../../../../src/shared/character-stance'
 import type { FinalizedSourceIdentity } from '../../../../../../src/shared/finalized-continuity'
 
 export function state(
@@ -28,6 +29,7 @@ export function entry(
   return {
     name,
     role: 'supporting',
+    stance: 'aligned',
     gender: '女',
     age: '二十岁',
     appearance: '青衫',
@@ -43,7 +45,7 @@ export function entry(
 }
 
 export function roleEntry(name: string, role: CharacterRosterRole, overrides: Partial<CharacterRosterEntry> = {}) {
-  return entry(name, { role, ...overrides })
+  return entry(name, { role, stance: defaultCharacterStance(role), ...overrides })
 }
 
 export function commitRequest(

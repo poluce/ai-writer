@@ -46,7 +46,7 @@ import { shouldRefreshBlueprints } from '../../editor/blueprint-refresh'
 
 const ARCH_FILE_EN: Record<string, { label: string; desc: string }> = {
   premise: { label: 'Premise', desc: 'Core premise and conflict' },
-  characters: { label: 'Character graph', desc: 'Read-only projection of the roster: arcs, relationships, and tensions' },
+  characters: { label: 'Character graph', desc: 'Cast overview' },
   worldbuilding: { label: 'Setting', desc: 'World rules and systems' },
 }
 

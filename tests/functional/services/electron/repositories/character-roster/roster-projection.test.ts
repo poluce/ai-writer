@@ -77,7 +77,7 @@ describe('character roster projection helpers', () => {
       relationships: [{ target: 'Alpha', relation: '同伴' }],
     })
     const expected = createHash('sha256')
-      .update(JSON.stringify(canonicalRosterEntries([first, second])), 'utf8')
+      .update(JSON.stringify(canonicalRosterEntries([first, second]).map(({ stance: _stance, ...entry }) => entry)), 'utf8')
       .digest('hex')
 
     expect(rosterFactHash([first, second])).toBe(expected)
@@ -90,6 +90,7 @@ describe('character roster projection helpers', () => {
       .not.toBe(expected)
     expect(rosterFactHash([{ ...first, currentState: state({ location: '港口', updatedAtChapter: 2, provenance: { location: { kind: 'author', chapterNumber: 2 } } }) }, second]))
       .not.toBe(expected)
+    expect(rosterFactHash([{ ...first, stance: 'opposed' }, second])).not.toBe(expected)
   })
 
   it('orders snapshot entries by role then name without mutating the input', () => {
@@ -125,6 +126,7 @@ describe('character roster projection helpers', () => {
     expect(mapped).toEqual({
       name: '林舟',
       role: 'antagonist',
+      stance: 'opposed',
       gender: '男',
       age: '18',
       appearance: '',
@@ -173,6 +175,7 @@ describe('character roster projection helpers', () => {
     expect(characterFromEntry(structured)).toEqual({
       name: '林舟',
       role: 'protagonist',
+      stance: 'aligned',
       gender: '女',
       age: '二十岁',
       appearance: '青衫',

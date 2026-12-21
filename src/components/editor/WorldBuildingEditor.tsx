@@ -23,6 +23,8 @@ import {
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { sameProjectSessionContext } from '../../shared/project-session-context'
 import { SettingDocument, SettingSection, MarkdownDocumentBody } from './SettingSections'
+import { CharacterRosterSummary } from './CharacterRosterSummary'
+import { useLayoutStore } from '../../stores/layout-store'
 import { dbProjectCoreGetWithSession, dbProjectCoreUpdateWithSession } from '../../services/clients/project-data-client'
 
 
@@ -40,7 +42,7 @@ const ARCH_FILES: Array<{
 }> = [
     { key: 'premise', fileName: 'premise.md', labelZh: '前提概要', labelEn: 'Story premise', iconName: 'target', descZh: '故事钩子 · 核心冲突链 · 主角优势 · 悬念骨架', descEn: 'Story hook · core conflict · protagonist edge · suspense structure' },
     { key: 'worldbuilding', fileName: 'worldbuilding.md', labelZh: '环境', labelEn: 'Setting', iconName: 'globe', descZh: '核心规则 · 社会结构 · 深层危机', descEn: 'Core rules · social structure · underlying crisis' },
-    { key: 'characters', fileName: 'characters.md', labelZh: '人物', labelEn: 'Characters', iconName: 'users', descZh: '角色弧光 · 关系网络 · 矛盾交织', descEn: 'Character arcs · relationships · interlocking tensions' },
+    { key: 'characters', fileName: 'characters.md', labelZh: '人物', labelEn: 'Characters', iconName: 'users', descZh: '人物格局', descEn: 'Cast overview' },
   ]
 
 /** 可单块 AI 生成、按顺序解锁的三个步骤。 */
@@ -88,7 +90,7 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
     }
     const counts: Record<string, number> = {
       premise: status.premise ? (core?.premise?.length ?? 0) : 0,
-      characters: status.characters ? (rosterSnapshot?.renderedMarkdown.length ?? 0) : 0,
+      characters: status.characters ? (rosterSnapshot?.entries.length ?? 0) : 0,
       worldbuilding: status.worldbuilding ? (core?.worldbuilding?.length ?? 0) : 0,
     }
     if (
@@ -336,7 +338,9 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
                     <div className="flex items-center gap-2 shrink-0">
                       {s.wordCount > 0 && (
                         <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                          {s.wordCount.toLocaleString()} {text('字符', 'characters')}
+                          {key === 'characters'
+                            ? text(`${s.wordCount} 人`, `${s.wordCount} cast`)
+                            : `${s.wordCount.toLocaleString()} ${text('字符', 'characters')}`}
                         </span>
                       )}
                       <button
@@ -349,30 +353,34 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
                       </button>
                     </div>
                   </div>
-                  <MarkdownDocumentBody
-                    value={archTexts[key] ?? ''}
-                    readOnly={!editable}
-                    isEditing={isEditing}
-                    onStartEdit={editable ? () => setEditingSections(current => ({ ...current, [key]: true })) : undefined}
-                    onEndEdit={editable ? () => setEditingSections(current => ({ ...current, [key]: false })) : undefined}
-                    placeholder={s.generated
-                      ? text('（内容已生成，可直接编辑）', '(Generated — edit directly)')
-                      : text(
-                        key === 'worldbuilding'
-                          ? '点击右上角「架构助手构思」或右侧「AI 生成」一起梳理世界观'
-                          : key === 'characters'
-                            ? '点击「架构助手构思」创建角色档案'
+                  {key === 'characters' ? (
+                    <CharacterRosterSummary
+                      snapshot={rosterSnapshot}
+                      fallbackMarkdown={archTexts.characters ?? ''}
+                      onOpenCast={() => useLayoutStore.getState().setSidebarView('characters')}
+                    />
+                  ) : (
+                    <MarkdownDocumentBody
+                      value={archTexts[key] ?? ''}
+                      readOnly={!editable}
+                      isEditing={isEditing}
+                      onStartEdit={editable ? () => setEditingSections(current => ({ ...current, [key]: true })) : undefined}
+                      onEndEdit={editable ? () => setEditingSections(current => ({ ...current, [key]: false })) : undefined}
+                      placeholder={s.generated
+                        ? text('（内容已生成，可直接编辑）', '(Generated — edit directly)')
+                        : text(
+                          key === 'worldbuilding'
+                            ? '点击右上角「架构助手构思」或右侧「AI 生成」一起梳理世界观'
                             : '点击右上角「架构助手构思」或直接编写前提概要',
-                        key === 'worldbuilding'
-                          ? 'Click “Plan with architect” above or “Generate” to collaborate on worldbuilding'
-                          : key === 'characters'
-                            ? 'Click “Plan with architect” to create character profiles'
+                          key === 'worldbuilding'
+                            ? 'Click “Plan with architect” above or “Generate” to collaborate on worldbuilding'
                             : 'Click “Plan with architect” above or start drafting the premise here',
-                      )}
-                    onChange={editable
-                      ? (value) => handleArchTextChange(key as 'premise' | 'worldbuilding', value)
-                      : () => {}}
-                  />
+                        )}
+                      onChange={editable
+                        ? (value) => handleArchTextChange(key as 'premise' | 'worldbuilding', value)
+                        : () => {}}
+                    />
+                  )}
                 </SettingSection>
               )
             })}

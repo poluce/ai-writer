@@ -404,7 +404,7 @@ export function buildFinalizePostProcessSteps(
         }
         const allChars = roster.entries
         if (context?.cancelled) throw new Error(workflowUiText(context, '工作流已取消', 'Workflow was cancelled.'))
-        const simpleCards = allChars.map((c) => ({ name: c.name, role: c.role }))
+        const simpleCards = allChars.map((c) => ({ name: c.name, role: c.role, stance: c.stance }))
 
         const cardBuilder = new PostProcessPromptBuilder(cardTemplate, writingLanguage)
           .withChapterContent(draftContent.trim())

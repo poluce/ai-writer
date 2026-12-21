@@ -4,6 +4,7 @@ import type {
   CharacterRosterRelationship,
 } from '../shared/character-roster'
 import { normalizeCharacterRole } from '../shared/character-role'
+import { normalizeCharacterStance } from '../shared/character-stance'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -43,6 +44,7 @@ export function characterRosterEntryFromCard(card: CharacterData): CharacterRost
   return {
     name: card.name.trim(),
     role: card.role,
+    stance: normalizeCharacterStance(card.stance, card.role),
     gender: card.gender,
     age: card.age,
     appearance: card.appearance,
@@ -70,6 +72,7 @@ export function characterCardFromRosterEntry(entry: CharacterRosterEntry): Chara
   return {
     name: entry.name,
     role: normalizeCharacterRole(entry.role),
+    stance: normalizeCharacterStance(entry.stance, normalizeCharacterRole(entry.role)),
     gender: entry.gender,
     age: entry.age,
     appearance: entry.appearance,

@@ -1,15 +1,21 @@
 import type { CharacterRosterEntry } from '../../../../src/shared/character-roster'
+import { isOpposedToProtagonist } from '../../../../src/shared/character-stance'
 import type { LanguageText } from './context'
 import { findEntryByName } from './input'
 
 export function formatRole(role: string, isEn: boolean): string {
   switch (role) {
     case 'protagonist': return isEn ? 'Protagonist' : '主角'
-    case 'antagonist': return isEn ? 'Antagonist' : '反派'
+    case 'antagonist': return isEn ? 'Opposed' : '对立'
     case 'supporting': return isEn ? 'Supporting' : '重要配角'
     case 'minor': return isEn ? 'Minor' : '龙套配角'
     default: return isEn ? 'Supporting' : '配角'
   }
+}
+
+function formatStance(entry: CharacterRosterEntry, isEn: boolean): string {
+  if (isOpposedToProtagonist(entry.role, entry.stance)) return isEn ? 'Opposed' : '对立'
+  return isEn ? 'Same side' : '同侧'
 }
 
 function pushLabeled(
@@ -25,7 +31,7 @@ function pushLabeled(
 }
 
 export function formatSingleCharacter(entry: CharacterRosterEntry, scope: string, isEn: boolean): string {
-  const lines: string[] = [`# ${entry.name} [${formatRole(entry.role, isEn)}]`]
+  const lines: string[] = [`# ${entry.name} [${formatRole(entry.role, isEn)} · ${formatStance(entry, isEn)}]`]
 
   if (scope === 'all' || scope === 'profile') {
     pushLabeled(lines, entry.gender, '性别', 'Gender', isEn)
@@ -78,7 +84,7 @@ export function formatRosterListing(
   ]
 
   for (const entry of visible) {
-    let line = `- **${entry.name}** [${formatRole(entry.role, isEn)}]`
+    let line = `- **${entry.name}** [${formatRole(entry.role, isEn)} · ${formatStance(entry, isEn)}]`
     if (entry.gender || entry.age) line += ` (${[entry.gender, entry.age].filter(Boolean).join(', ')})`
     if (entry.background) {
       const preview = entry.background.length > 40
@@ -148,7 +154,7 @@ export function formatChapterCast(
       blocks.push(`- **${name}**（未建档角色）`)
       continue
     }
-    let description = `- **${entry.name}** [${formatRole(entry.role, isEn)}]`
+    let description = `- **${entry.name}** [${formatRole(entry.role, isEn)} · ${formatStance(entry, isEn)}]`
     if (entry.currentState) {
       const state = entry.currentState
       const stateParts: string[] = []

@@ -5,6 +5,7 @@
  */
 import { getProjectDb } from '../database'
 import { normalizeCharacterRole } from '../../src/shared/character-role'
+import { normalizeCharacterStance } from '../../src/shared/character-stance'
 import type {
     CharacterStateFieldProvenance,
     CharacterStateTextField,
@@ -33,6 +34,7 @@ function rowToData(row: Record<string, unknown>): CharacterData {
     const data: CharacterData = {
         name: row.name as string,
         role: normalizeCharacterRole(row.role),
+        stance: normalizeCharacterStance(row.stance, normalizeCharacterRole(row.role)),
         gender: (row.gender as string) || '',
         age: (row.age as string) || '',
         appearance: (row.appearance as string) || '',
@@ -67,7 +69,7 @@ function rowToData(row: Record<string, unknown>): CharacterData {
 }
 
 export class CharacterRepository {
-    /** 获取所有角色（按角色定位排序：主角→配角→反派→龙套） */
+    /** 获取所有角色（按角色定位排序：主角→配角→对立→龙套） */
     static getAll(): CharacterData[] {
         const db = getProjectDb()
         if (!db) return []
@@ -119,14 +121,15 @@ export class CharacterRepository {
         const cs = data.currentState
         db.prepare(`
       INSERT INTO characters (
-        name, role, gender, age, appearance, personality, background,
+        name, role, stance, gender, age, appearance, personality, background,
         abilities, motivation, relationships, arc, notes,
         cs_location, cs_power_level, cs_physical_state, cs_mental_state,
         cs_key_items, cs_recent_events, cs_updated_at_chapter
         , cs_provenance
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(name) DO UPDATE SET
         role = excluded.role,
+        stance = excluded.stance,
         gender = excluded.gender,
         age = excluded.age,
         appearance = excluded.appearance,
@@ -149,6 +152,7 @@ export class CharacterRepository {
     `).run(
             data.name,
             data.role,
+            normalizeCharacterStance(data.stance, data.role),
             data.gender,
             data.age,
             data.appearance,

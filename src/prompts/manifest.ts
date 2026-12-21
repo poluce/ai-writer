@@ -32,7 +32,7 @@ export const BUILTIN_PROMPT_STRUCTURES: readonly BuiltinPromptStructure[] = [
     variables: {
       "chapter_content": "章节正文内容",
       "chapter_number": "章节编号",
-      "existing_cards_json": "现有角色卡 JSON 数组（包含 name/role 等基础信息）",
+      "existing_cards_json": "现有角色卡 JSON 数组（包含 name/role/stance 等基础信息）",
     },
   },
   {

@@ -5,6 +5,7 @@
  * seam 的数据形状，不引入第二份 roster JSON 事实源。
  */
 import { CHARACTER_ROLES, type CharacterRole } from './character-role'
+import type { CharacterStance } from './character-stance'
 import type { FinalizedSourceIdentity } from './finalized-continuity'
 
 export const CHARACTER_ROSTER_SCHEMA_VERSION = 1 as const
@@ -12,6 +13,7 @@ export const CHARACTER_ROSTER_SCHEMA_VERSION = 1 as const
 export const CHARACTER_ROSTER_ROLES = CHARACTER_ROLES
 
 export type CharacterRosterRole = CharacterRole
+export type { CharacterStance }
 
 /** Canonical identity key shared by roster mutation boundaries. */
 export function characterRosterIdentityKey(name: string): string {
@@ -74,6 +76,8 @@ export interface CharacterRosterCharacterState {
 export interface CharacterRosterEntry {
   name: string
   role: CharacterRosterRole
+  /** Missing on pre-stance cards; readers default antagonist to opposed and everyone else to aligned. */
+  stance?: CharacterStance
   gender: string
   age: string
   appearance: string

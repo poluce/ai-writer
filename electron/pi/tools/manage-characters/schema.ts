@@ -5,7 +5,12 @@ import { CHARACTER_ACTIONS } from './actions'
 
 const CharacterRoleSchema = StringEnum(
   ['protagonist', 'antagonist', 'supporting', 'minor'] as const,
-  { description: 'Character role: "protagonist" (main hero), "antagonist" (villain/rival), "supporting" (key ally), or "minor" (extra/passerby).' },
+  { description: 'Character role: "protagonist" (lead), "antagonist" (opposed to the protagonist; not a moral villain label), "supporting" (major supporting cast), or "minor" (minor cast). Role is separate from stance.' },
+)
+
+const CharacterStanceSchema = StringEnum(
+  ['aligned', 'opposed'] as const,
+  { description: 'Stance relative to the protagonist: "aligned" (same side) or "opposed" (opposite side). The protagonist is not assumed to be morally good.' },
 )
 
 const RelationshipItemSchema = Type.Object({
@@ -26,6 +31,7 @@ const StateFieldsSchema = Type.Object({
 const SingleCharacterPayloadSchema = Type.Object({
   name: Type.String({ description: '角色姓名（全书唯一）' }),
   role: Type.Optional(CharacterRoleSchema),
+  stance: Type.Optional(CharacterStanceSchema),
   gender: Type.Optional(Type.String({ description: '性别' })),
   age: Type.Optional(Type.Union([Type.String(), Type.Number()], { description: '年龄或年龄段' })),
   appearance: Type.Optional(Type.String({ description: '外貌特征、衣着打扮与独特标志' })),
@@ -48,6 +54,7 @@ export const ManageCharactersSchema = Type.Object({
   character_name: Type.Optional(Type.String({ description: '目标角色姓名（适用于 read/update/delete/rename/track_appearances）' })),
   chapter_number: Type.Optional(Type.Integer({ minimum: 0, description: '目标章节序号。read 时用于查该章节历史状态快照；track_appearances 时用于反查该章节登场角色' })),
   role: Type.Optional(CharacterRoleSchema),
+  stance: Type.Optional(CharacterStanceSchema),
   keyword: Type.Optional(Type.String({ description: '模糊搜索关键词（匹配姓名、性格、背景、能力、备注等）' })),
   scope: Type.Optional(StringEnum(['all', 'profile', 'state'] as const, {
     description: 'Read scope: "all" (default), "profile", or "state".',

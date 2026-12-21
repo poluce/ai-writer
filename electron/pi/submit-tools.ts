@@ -35,6 +35,11 @@ const CharacterRoleSchema = Type.Union([
   Type.Literal('minor'),
 ])
 
+const CharacterStanceSchema = Type.Union([
+  Type.Literal('aligned'),
+  Type.Literal('opposed'),
+])
+
 function draftSchema() {
   return Type.Object({
     title: Type.String(),
@@ -102,6 +107,7 @@ function blueprintItemSchema() {
     newCharacterCandidates: Type.Optional(Type.Array(Type.Object({
       name: Type.String(),
       role: CharacterRoleSchema,
+      stance: Type.Optional(CharacterStanceSchema),
     }))),
   })
 }
@@ -245,7 +251,7 @@ export function submitBlueprintTool(): AgentTool<ReturnType<typeof blueprintSche
   return buildSubmitTool(
     'submit_blueprint',
     'Submit Blueprint',
-    'Submit chapter blueprints as {"blueprints":[...]} with chapterNumber, title, role, purpose, keyEvents, characters, relationships, and suspenseHook.',
+    'Submit chapter blueprints as {"blueprints":[...]} with chapterNumber, title, role, purpose, keyEvents, characters, relationships, suspenseHook, and optional newCharacterCandidates with name, role, and stance.',
     blueprintSchema(),
   )
 }

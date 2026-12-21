@@ -11,6 +11,9 @@ import {
   type CharacterCurrentState,
 } from '../../stores/character-store'
 import RelationshipGraph from './RelationshipGraph'
+import CharacterChapterLinearGraph from './CharacterChapterLinearGraph'
+import { useCharacterChapterLinear } from './use-character-chapter-linear'
+import { CharacterCardPopup } from './CharacterCardPopup'
 import { EmptyState as BaseEmptyState } from '../ui/EmptyState'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
@@ -19,6 +22,11 @@ import { Label } from '../ui/Label'
 import { NativeSelect } from '../ui/NativeSelect'
 import { useI18n } from '../i18n/use-i18n'
 import { CHARACTER_ROLES, getCharacterRoleLabels } from '../../shared/character-role'
+import {
+  CHARACTER_STANCES,
+  getCharacterStanceLabels,
+  normalizeCharacterStance,
+} from '../../shared/character-stance'
 import {
   formatRelationshipsForEditor,
   relationshipStorageFromEditor,
@@ -30,11 +38,12 @@ import {
 } from '../project-session-gate'
 
 function characterEditorTitle(
-  viewMode: 'edit' | 'state' | 'graph',
+  viewMode: 'edit' | 'state' | 'linear' | 'network',
   selectedCard: CharacterCard | null,
   text: (zhCNText: string, enUSText: string) => string,
 ): string {
-  if (viewMode === 'graph') return text('角色图谱', 'Character graph')
+  if (viewMode === 'linear') return text('线性图谱', 'Linear graph')
+  if (viewMode === 'network') return text('角色图谱', 'Character graph')
   if (!selectedCard) return text('角色档案', 'Character profile')
   const name = selectedCard.name || text('新角色', 'New character')
   if (viewMode === 'state') return `${name} ${text('— 当前状态', '— Current state')}`
@@ -60,11 +69,21 @@ export default function CharacterEditor({ projectKey }: { projectKey: string }) 
   const deleteCharacter = useCharacterStore(s => s.deleteCharacter)
   const clearAllCharacters = useCharacterStore(s => s.clearAllCharacters)
   const saveAll = useCharacterStore(s => s.saveAll)
-  const [viewMode, setViewMode] = useState<'edit' | 'state' | 'graph'>('edit')
+  const [viewMode, setViewMode] = useState<'edit' | 'state' | 'linear' | 'network'>('edit')
+  const [popupName, setPopupName] = useState<string | null>(null)
+  const linearModel = useCharacterChapterLinear({
+    projectKey,
+    characters,
+    enabled: viewMode === 'linear',
+  })
   const { text } = useI18n()
   const { locale } = useI18n()
   const roleLabel = (role: CharacterCard['role']) => {
     const { zhCN, enUS } = getCharacterRoleLabels(role)
+    return text(zhCN, enUS)
+  }
+  const stanceLabel = (stance: CharacterCard['stance'], role: CharacterCard['role']) => {
+    const { zhCN, enUS } = getCharacterStanceLabels(stance, role)
     return text(zhCN, enUS)
   }
   const projectMatches = currentProject?.path === projectKey
@@ -192,7 +211,7 @@ export default function CharacterEditor({ projectKey }: { projectKey: string }) 
     <div className="h-full flex flex-col overflow-hidden bg-[var(--color-bg)]">
       {/* 统一顶部工具栏 */}
       <div
-        className="flex items-center justify-between gap-2 px-3 h-9 flex-shrink-0"
+        className="flex items-center justify-between gap-2 px-3 min-h-9 py-1 flex-shrink-0 flex-wrap"
         style={{
           borderBottom: '1px solid var(--color-border)',
           backgroundColor: 'var(--color-editor-bg)',
@@ -205,22 +224,7 @@ export default function CharacterEditor({ projectKey }: { projectKey: string }) 
         </div>
         
         <div className="flex items-center gap-1.5 flex-shrink-0">
-          {viewMode === 'graph' ? (
-            <>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={handleDeleteAllCharacters}
-                disabled={identityBusy || !dataReady || characters.length === 0}
-                title={text('清空图谱会删除作为事实源的全部角色', 'Clearing the graph deletes every character in the source roster')}
-              >
-                <Trash2 size={12} /> {text('删除全部角色与关系', 'Delete all characters and relationships')}
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setViewMode('edit')} title={text('返回编辑', 'Return to editing')}>
-                <Users size={12} /> {text('编辑模式', 'Edit mode')}
-              </Button>
-            </>
-          ) : selectedCard ? (
+          {selectedCard && viewMode !== 'linear' && viewMode !== 'network' ? (
             <>
               <Button
                 variant={viewMode === 'edit' ? 'default' : 'outline'}
@@ -238,9 +242,41 @@ export default function CharacterEditor({ projectKey }: { projectKey: string }) 
               >
                 <ClipboardList size={13} /> {text('当前状态', 'Current state')}
               </Button>
-              <Button variant="outline" size="sm" onClick={() => setViewMode('graph')} title={text('查看全员关系网', 'View all character relationships')}>
-                <Network size={12} /> {text('关系图谱', 'Relationship graph')}
+            </>
+          ) : null}
+          <Button
+            variant={viewMode === 'linear' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setViewMode('linear')}
+            title={text('按章节出场顺序查看人物', 'View cast in chapter order')}
+          >
+            {text('线性图', 'Linear')}
+          </Button>
+          <Button
+            variant={viewMode === 'network' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setViewMode('network')}
+            title={text('查看全员关系网', 'View all character relationships')}
+          >
+            <Network size={12} /> {text('关系图谱', 'Relationship graph')}
+          </Button>
+          {viewMode === 'linear' || viewMode === 'network' ? (
+            <>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleDeleteAllCharacters}
+                disabled={identityBusy || !dataReady || characters.length === 0}
+                title={text('清空图谱会删除作为事实源的全部角色', 'Clearing the graph deletes every character in the source roster')}
+              >
+                <Trash2 size={12} /> {text('删除全部角色与关系', 'Delete all characters and relationships')}
               </Button>
+              <Button variant="outline" size="sm" onClick={() => setViewMode('edit')} title={text('返回编辑', 'Return to editing')}>
+                <Users size={12} /> {text('编辑模式', 'Edit mode')}
+              </Button>
+            </>
+          ) : selectedCard ? (
+            <>
               <Button variant="destructive" size="sm" onClick={handleDelete} disabled={identityBusy || !dataReady}>
                 <Trash2 size={12} /> {text('删除', 'Delete')}
               </Button>
@@ -248,17 +284,18 @@ export default function CharacterEditor({ projectKey }: { projectKey: string }) 
                 <Save size={12} /> {saving ? text('保存中...', 'Saving...') : text('保存', 'Save')}
               </Button>
             </>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => setViewMode('graph')} title={text('查看全员关系网', 'View all character relationships')}>
-              <Network size={12} /> {text('关系图谱', 'Relationship graph')}
-            </Button>
-          )}
+          ) : null}
         </div>
       </div>
 
       {/* 主体区 */}
-      <div className="flex-1 overflow-y-auto relative">
-        {viewMode === 'graph' ? (
+      <div className={`flex-1 relative ${viewMode === 'linear' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+        {viewMode === 'linear' ? (
+          <CharacterChapterLinearGraph
+            model={linearModel}
+            onOpenCharacter={setPopupName}
+          />
+        ) : viewMode === 'network' ? (
           <RelationshipGraph characters={characters} />
         ) : !selectedCard ? (
           <BaseEmptyState 
@@ -340,9 +377,36 @@ export default function CharacterEditor({ projectKey }: { projectKey: string }) 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label>{text('定位', 'Role')}</Label>
-                  <NativeSelect value={selectedCard.role} onChange={(e) => updateCurrentField(selectedCard.name, 'role', e.target.value as typeof selectedCard.role)}>
+                  <NativeSelect
+                    value={selectedCard.role}
+                    onChange={(e) => {
+                      const role = e.target.value as typeof selectedCard.role
+                      updateCurrentField(selectedCard.name, 'role', role)
+                      updateCurrentField(
+                        selectedCard.name,
+                        'stance',
+                        normalizeCharacterStance(selectedCard.stance, role),
+                      )
+                    }}
+                  >
                     {CHARACTER_ROLES.map(role => (
                       <option key={role} value={role}>{roleLabel(role)}</option>
+                    ))}
+                  </NativeSelect>
+                </div>
+                <div>
+                  <Label>{text('立场', 'Stance')}</Label>
+                  <NativeSelect
+                    value={normalizeCharacterStance(selectedCard.stance, selectedCard.role)}
+                    disabled={selectedCard.role === 'protagonist' || selectedCard.role === 'antagonist'}
+                    onChange={(e) => updateCurrentField(
+                      selectedCard.name,
+                      'stance',
+                      normalizeCharacterStance(e.target.value, selectedCard.role),
+                    )}
+                  >
+                    {CHARACTER_STANCES.map(stance => (
+                      <option key={stance} value={stance}>{stanceLabel(stance, selectedCard.role)}</option>
                     ))}
                   </NativeSelect>
                 </div>
@@ -378,6 +442,13 @@ export default function CharacterEditor({ projectKey }: { projectKey: string }) 
           </div>
         )}
       </div>
+      <CharacterCardPopup
+        character={characters.find(card => card.name === popupName) ?? null}
+        open={popupName !== null}
+        onOpenChange={(open) => {
+          if (!open) setPopupName(null)
+        }}
+      />
     </div>
   )
 }

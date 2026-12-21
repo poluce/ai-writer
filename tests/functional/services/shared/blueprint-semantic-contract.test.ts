@@ -148,13 +148,21 @@ describe('blueprint semantic contract', () => {
       blueprints: [validBlueprint({
         newCharacterCandidates: [{ name: '周砚', role: 'supporting' }],
       })],
-    }, [1])[0].newCharacterCandidates).toEqual([{ name: '周砚', role: 'supporting' }])
+    }, [1])[0].newCharacterCandidates).toEqual([{ name: '周砚', role: 'supporting', stance: 'aligned' }])
+    expect(decodeBlueprintSemanticPayload({
+      blueprints: [validBlueprint({
+        newCharacterCandidates: [{ name: '周砚', role: 'supporting', stance: 'opposed' }],
+      })],
+    }, [1])[0].newCharacterCandidates).toEqual([{ name: '周砚', role: 'supporting', stance: 'opposed' }])
     expect(validateBlueprintSemanticItem(validBlueprint({
       newCharacterCandidates: [{ name: '未出场者', role: 'supporting' }],
     }))).toContain('code=invalid_value path=blueprint.newCharacterCandidates[0].name')
     expect(validateBlueprintSemanticItem(validBlueprint({
       newCharacterCandidates: [{ name: '周砚', role: 'guest-star' }],
     }))).toContain('code=invalid_value path=blueprint.newCharacterCandidates[0].role')
+    expect(validateBlueprintSemanticItem(validBlueprint({
+      newCharacterCandidates: [{ name: '周砚', role: 'supporting', stance: 'neutral' }],
+    }))).toContain('code=invalid_value path=blueprint.newCharacterCandidates[0].stance')
     expect(blueprintSemanticGenerationContract('zh-CN')).toContain('一次性路人不得声明为候选')
     expect(blueprintSemanticGenerationContract('en-US')).toContain('never include incidental figures')
   })

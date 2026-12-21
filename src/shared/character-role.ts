@@ -14,7 +14,7 @@ export interface CharacterRoleLabels {
 
 export const CHARACTER_ROLE_LABELS: Readonly<Record<CharacterRole, CharacterRoleLabels>> = {
   protagonist: { zhCN: '主角', enUS: 'Protagonist' },
-  antagonist: { zhCN: '反派', enUS: 'Antagonist' },
+  antagonist: { zhCN: '对立', enUS: 'Opposed' },
   supporting: { zhCN: '配角', enUS: 'Supporting character' },
   minor: { zhCN: '龙套', enUS: 'Minor character' },
 }
@@ -29,6 +29,7 @@ const CHARACTER_ROLE_ALIASES: Readonly<Record<string, CharacterRole>> = {
   antagonist: 'antagonist',
   villain: 'antagonist',
   反派: 'antagonist',
+  对立: 'antagonist',
   对手: 'antagonist',
   敌人: 'antagonist',
   supporting: 'supporting',

@@ -48,6 +48,7 @@ function character(name: string, relationships = ''): CharacterCard {
   return {
     name,
     role: 'supporting',
+    stance: 'aligned',
     gender: '',
     age: '',
     appearance: '',

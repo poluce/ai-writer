@@ -178,7 +178,7 @@ describe('manage_characters tool', () => {
       expect(text).toContain('苏绾')
       expect(text).toContain('顾岩')
       expect(text).toContain('主角')
-      expect(text).toContain('反派')
+      expect(text).toContain('对立')
     })
 
     it('filters characters by role', async () => {

@@ -1,5 +1,10 @@
 import { StructuredContractDiagnostic } from './structured-contract-diagnostic'
 import { CHARACTER_ROLES, type CharacterRole } from './character-role'
+import {
+  normalizeCharacterStance,
+  parseCharacterStance,
+  type CharacterStance,
+} from './character-stance'
 import { resolveWritingLanguage, type WritingLanguage } from './writing-language'
 import { internalPrompt } from '../prompts/internal/load'
 
@@ -13,6 +18,8 @@ export interface BlueprintRelationshipFact {
 export interface BlueprintNewCharacterCandidate {
   name: string
   role: CharacterRole
+  /** Missing on older blueprints; readers default antagonist to opposed and everyone else to aligned. */
+  stance?: CharacterStance
 }
 
 /** Stable provenance input; validation code and qualification hash this same manifest. */
@@ -214,7 +221,16 @@ function normalizedNewCharacterCandidates(
     if (!CHARACTER_ROLES.includes(role as CharacterRole)) {
       throw new StructuredContractDiagnostic('invalid_value', `${candidatePath}.role`)
     }
-    return { name, role: role as CharacterRole }
+    if (candidate.stance !== undefined && candidate.stance !== null && candidate.stance !== '') {
+      if (typeof candidate.stance !== 'string' || parseCharacterStance(candidate.stance) === null) {
+        throw new StructuredContractDiagnostic('invalid_value', `${candidatePath}.stance`)
+      }
+    }
+    return {
+      name,
+      role: role as CharacterRole,
+      stance: normalizeCharacterStance(candidate.stance, role as CharacterRole),
+    }
   })
 }
 

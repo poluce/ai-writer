@@ -8,6 +8,10 @@
 import { createHash } from 'node:crypto'
 
 import { CHARACTER_ROLE_LABELS, normalizeCharacterRole } from '../../../src/shared/character-role'
+import {
+  defaultCharacterStance,
+  normalizeCharacterStance,
+} from '../../../src/shared/character-stance'
 import type {
   CharacterRosterEntry,
   CharacterRosterRelationship,
@@ -60,6 +64,7 @@ export function entryFromCharacter(character: CharacterData): CharacterRosterEnt
   return {
     name: character.name,
     role: normalizeCharacterRole(character.role),
+    stance: normalizeCharacterStance(character.stance, normalizeCharacterRole(character.role)),
     gender: character.gender,
     age: character.age,
     appearance: character.appearance,
@@ -83,6 +88,7 @@ export function characterFromEntry(entry: CharacterRosterEntry): CharacterData {
   return {
     name: entry.name,
     role: entry.role,
+    stance: normalizeCharacterStance(entry.stance, entry.role),
     gender: entry.gender,
     age: entry.age,
     appearance: entry.appearance,
@@ -102,7 +108,17 @@ export function characterFromEntry(entry: CharacterRosterEntry): CharacterData {
 }
 
 export function rosterFactHash(entries: CharacterRosterEntry[]): string {
-  return hashRosterText(JSON.stringify(canonicalRosterEntries(entries)))
+  // Old ready projects hashed cards before stance existed. Default stance is
+  // omitted so those stored hashes stay valid until a non-default stance is saved.
+  return hashRosterText(JSON.stringify(canonicalRosterEntries(entries).map((entry) => {
+    const stance = normalizeCharacterStance(entry.stance, entry.role)
+    if (stance === defaultCharacterStance(entry.role)) {
+      const fact = { ...entry }
+      delete fact.stance
+      return fact
+    }
+    return { ...entry, stance }
+  })))
 }
 
 export function sortedRosterEntries(entries: CharacterRosterEntry[]): CharacterRosterEntry[] {
