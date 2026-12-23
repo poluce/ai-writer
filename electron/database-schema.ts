@@ -120,6 +120,8 @@ export function ensureProjectSchema(db: BetterSqlite3.Database) {
       content_id INTEGER NOT NULL,                -- FK -> contents
       word_count INTEGER DEFAULT 0,               -- 字数缓存
       source_dependencies TEXT NOT NULL DEFAULT '[]', -- ordered draft ids + frozen prose hashes
+      change_summary TEXT NOT NULL DEFAULT '',    -- 这一版改了什么
+      recommended INTEGER NOT NULL DEFAULT 0,     -- 本章当前推荐采用的版本
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (content_id) REFERENCES contents(id) ON DELETE RESTRICT
@@ -368,6 +370,8 @@ export function ensureProjectSchema(db: BetterSqlite3.Database) {
       event_type TEXT NOT NULL CHECK(event_type IN ('planted', 'progressing', 'resolved', 'abandoned')),
       evidence TEXT NOT NULL,
       reason TEXT NOT NULL DEFAULT '',
+      evidence_stage TEXT NOT NULL DEFAULT 'finalized'
+        CHECK(evidence_stage IN ('draft', 'finalized')),
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (plan_id) REFERENCES narrative_thread_plans(id) ON DELETE CASCADE,
       FOREIGN KEY (draft_id) REFERENCES drafts(id) ON DELETE CASCADE,
@@ -375,6 +379,86 @@ export function ensureProjectSchema(db: BetterSqlite3.Database) {
     );
     CREATE INDEX IF NOT EXISTS idx_narrative_thread_confirmations_plan
       ON narrative_thread_confirmations(plan_id, draft_id, id);
+
+    -- 审稿条目在后续草稿上的处理结果。报告正文保持不可变，状态挂在条目上。
+    CREATE TABLE IF NOT EXISTS review_item_resolutions (
+      review_id INTEGER NOT NULL,
+      item_id TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('open', 'fixed', 'still_open', 'wont_fix')),
+      checked_draft_id INTEGER,
+      evidence TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (review_id, item_id),
+      FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE,
+      FOREIGN KEY (checked_draft_id) REFERENCES drafts(id) ON DELETE SET NULL
+    );
+
+    -- 故事事实与角色知情状态。草稿阶段即可登记，定稿后仍沿用同一条记录。
+    CREATE TABLE IF NOT EXISTS story_facts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      fact_key TEXT NOT NULL UNIQUE,
+      summary TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS character_knowledge (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      character_name TEXT NOT NULL,
+      fact_id INTEGER NOT NULL,
+      state TEXT NOT NULL CHECK(state IN ('knows', 'suspects', 'unaware', 'misinformed')),
+      chapter_number INTEGER,
+      first_chapter_number INTEGER,
+      draft_id INTEGER,
+      evidence TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(character_name, fact_id),
+      FOREIGN KEY (character_name) REFERENCES characters(name) ON DELETE CASCADE ON UPDATE CASCADE,
+      FOREIGN KEY (fact_id) REFERENCES story_facts(id) ON DELETE CASCADE,
+      FOREIGN KEY (draft_id) REFERENCES drafts(id) ON DELETE SET NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_character_knowledge_fact
+      ON character_knowledge(fact_id, character_name);
+
+    -- 设定与参数登记：当前值可对照，历史只追加不改写。
+    CREATE TABLE IF NOT EXISTS story_ledger_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category TEXT NOT NULL CHECK(category IN ('hardware', 'milestone', 'organization', 'money', 'timeline', 'other')),
+      entry_key TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      current_value TEXT NOT NULL,
+      chapter_number INTEGER,
+      draft_id INTEGER,
+      evidence TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (draft_id) REFERENCES drafts(id) ON DELETE SET NULL
+    );
+    CREATE TABLE IF NOT EXISTS story_ledger_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entry_id INTEGER NOT NULL,
+      value TEXT NOT NULL,
+      chapter_number INTEGER,
+      draft_id INTEGER,
+      evidence TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (entry_id) REFERENCES story_ledger_entries(id) ON DELETE CASCADE,
+      FOREIGN KEY (draft_id) REFERENCES drafts(id) ON DELETE SET NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_story_ledger_history_entry
+      ON story_ledger_history(entry_id, id);
+
+    -- 草稿阶段即可维护的章节滚动摘要，不依赖定稿。
+    CREATE TABLE IF NOT EXISTS chapter_rollups (
+      chapter_number INTEGER PRIMARY KEY,
+      summary TEXT NOT NULL,
+      draft_id INTEGER,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (draft_id) REFERENCES drafts(id) ON DELETE SET NULL
+    );
 
     -- 索引
     CREATE INDEX IF NOT EXISTS idx_llm_calls_time ON llm_calls(created_at);
@@ -384,6 +468,42 @@ export function ensureProjectSchema(db: BetterSqlite3.Database) {
   const draftColumns = db.prepare('PRAGMA table_info(drafts)').all() as Array<{ name: string }>
   if (!draftColumns.some(column => column.name === 'source_dependencies')) {
     db.exec("ALTER TABLE drafts ADD COLUMN source_dependencies TEXT NOT NULL DEFAULT '[]'")
+  }
+  if (!draftColumns.some(column => column.name === 'change_summary')) {
+    db.exec("ALTER TABLE drafts ADD COLUMN change_summary TEXT NOT NULL DEFAULT ''")
+  }
+  if (!draftColumns.some(column => column.name === 'recommended')) {
+    db.exec('ALTER TABLE drafts ADD COLUMN recommended INTEGER NOT NULL DEFAULT 0')
+    db.exec(`
+      UPDATE drafts
+      SET recommended = 1
+      WHERE id IN (
+        SELECT latest.id
+        FROM drafts latest
+        JOIN (
+          SELECT chapter_number, MAX(version) AS version
+          FROM drafts
+          GROUP BY chapter_number
+        ) picked
+          ON picked.chapter_number = latest.chapter_number
+         AND picked.version = latest.version
+      )
+    `)
+  }
+
+  const narrativeConfirmationColumns = new Set(
+    (db.prepare('PRAGMA table_info(narrative_thread_confirmations)').all() as Array<{ name: string }>).map(column => column.name),
+  )
+  if (!narrativeConfirmationColumns.has('evidence_stage')) {
+    db.exec("ALTER TABLE narrative_thread_confirmations ADD COLUMN evidence_stage TEXT NOT NULL DEFAULT 'finalized'")
+  }
+
+  const knowledgeColumns = new Set(
+    (db.prepare('PRAGMA table_info(character_knowledge)').all() as Array<{ name: string }>).map(column => column.name),
+  )
+  if (knowledgeColumns.size > 0 && !knowledgeColumns.has('first_chapter_number')) {
+    db.exec('ALTER TABLE character_knowledge ADD COLUMN first_chapter_number INTEGER')
+    db.exec('UPDATE character_knowledge SET first_chapter_number = chapter_number WHERE first_chapter_number IS NULL')
   }
 
   const draftAnnotationColumns = db.prepare('PRAGMA table_info(draft_annotations)').all() as Array<{ name: string }>
@@ -617,4 +737,46 @@ export function ensureProjectSchema(db: BetterSqlite3.Database) {
     .run(`-${IDEMPOTENCY_RETENTION_DAYS} days`)
 
   migrateDraftUnitCounts(db)
+
+  // 助手更新账本：资源修订、项目信息快照、本项目监听设置、会话投递游标。
+  // 不复用 drafts 派生的 revisions 表。
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS update_resource_revisions (
+      resource_key TEXT PRIMARY KEY,
+      revision INTEGER NOT NULL DEFAULT 1 CHECK(revision >= 1),
+      changed_chapters TEXT NOT NULL DEFAULT '[]',
+      deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0, 1)),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS project_information_snapshots (
+      revision INTEGER PRIMARY KEY CHECK(revision >= 1),
+      fields_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS update_watch_settings (
+      id TEXT PRIMARY KEY CHECK(id = 'main'),
+      project_information INTEGER NOT NULL DEFAULT 1 CHECK(project_information IN (0, 1)),
+      architecture INTEGER NOT NULL DEFAULT 0 CHECK(architecture IN (0, 1)),
+      blueprint INTEGER NOT NULL DEFAULT 0 CHECK(blueprint IN (0, 1)),
+      characters INTEGER NOT NULL DEFAULT 0 CHECK(characters IN (0, 1)),
+      narrative_threads INTEGER NOT NULL DEFAULT 0 CHECK(narrative_threads IN (0, 1)),
+      interface_state INTEGER NOT NULL DEFAULT 1 CHECK(interface_state IN (0, 1)),
+      files_json TEXT NOT NULL DEFAULT '[]',
+      agents_watch_seeded INTEGER NOT NULL DEFAULT 0 CHECK(agents_watch_seeded IN (0, 1))
+    );
+    INSERT OR IGNORE INTO update_watch_settings (id) VALUES ('main');
+    CREATE TABLE IF NOT EXISTS update_conversation_cursors (
+      conversation_id TEXT PRIMARY KEY,
+      read_revisions_json TEXT NOT NULL DEFAULT '{}',
+      notified_revisions_json TEXT NOT NULL DEFAULT '{}',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `)
+  const watchColumns = db.prepare('PRAGMA table_info(update_watch_settings)').all() as Array<{ name: string }>
+  if (!watchColumns.some(column => column.name === 'interface_state')) {
+    db.exec('ALTER TABLE update_watch_settings ADD COLUMN interface_state INTEGER NOT NULL DEFAULT 1 CHECK(interface_state IN (0, 1))')
+  }
+  if (!watchColumns.some(column => column.name === 'agents_watch_seeded')) {
+    db.exec('ALTER TABLE update_watch_settings ADD COLUMN agents_watch_seeded INTEGER NOT NULL DEFAULT 0 CHECK(agents_watch_seeded IN (0, 1))')
+  }
 }

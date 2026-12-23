@@ -28,6 +28,7 @@ let invoke: ReturnType<typeof vi.fn>
 
 beforeEach(async () => {
   invoke = vi.fn(async (channel: string) => {
+    if (channel === 'project:recent-list') return [currentProjectEntry, movedProject]
     if (channel === 'project:recent-remove') return { success: true }
     throw new Error(`unexpected channel ${channel}`)
   })

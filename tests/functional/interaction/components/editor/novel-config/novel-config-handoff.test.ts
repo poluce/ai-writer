@@ -45,9 +45,9 @@ describe('novel config assistant handoff helpers', () => {
     expect(buildNovelConfigContextHint('goldenFinger', filled, zhText))
       .toBe('类型 · 目标受众 · 故事结构 · 叙事视角 · 篇幅 · 核心大纲 · 世界观 / 初始设定')
     expect(buildNovelConfigContextHint('writingStyle', filled, zhText))
-      .toBe('类型 · 目标受众 · 故事结构 · 叙事视角 · 篇幅 · 核心大纲 · 世界观 / 初始设定 · 金手指 / 核心卖点 · 主角人设 · 全局写作要求')
+      .toBe('类型 · 目标受众 · 故事结构 · 叙事视角 · 篇幅 · 核心大纲 · 世界观 / 初始设定 · 金手指 / 核心卖点 · 主角人设 · 写作要求')
     expect(buildNovelConfigContextHint('writingStyle', filled, enText))
-      .toBe('Genre · Audience · Story structure · Point of view · Length · Core outline · World / initial setting · Protagonist advantage / core hook · Protagonist profile · Global writing guidance')
+      .toBe('Genre · Audience · Story structure · Point of view · Length · Core outline · World / initial setting · Protagonist advantage / core hook · Protagonist profile · Writing rules')
   })
 
   it('skips the golden-finger step in the context hint when the project disabled it', () => {
@@ -81,15 +81,6 @@ describe('novel config assistant handoff helpers', () => {
       globalGuidance: '全局',
       writingStyle: '文风',
       referenceWorks: '',
-    }))).toEqual({ kind: 'manual-reference' })
-    expect(resolveFillGapsAction(config({
-      coreOutline: '大纲',
-      worldSetting: '世界',
-      goldenFinger: '金手指',
-      protagonistProfile: '主角',
-      globalGuidance: '全局',
-      writingStyle: '文风',
-      referenceWorks: '参考',
     }))).toEqual({ kind: 'complete' })
   })
 })

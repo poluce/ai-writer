@@ -6,6 +6,7 @@
  */
 
 import type { MouseEvent } from 'react'
+import { CheckCircle2 } from 'lucide-react'
 
 import { renderIcon } from './sidebar-icons'
 
@@ -16,6 +17,7 @@ interface LeafItemProps {
   badge?: string
   badgeDone?: boolean
   badgeColor?: string
+  doneLabel?: string
   onClick?: () => void
   onContextMenu?: (event: MouseEvent) => void
 }
@@ -28,6 +30,7 @@ export function LeafItem({
   badge,
   badgeDone,
   badgeColor,
+  doneLabel,
   onClick,
   onContextMenu,
 }: LeafItemProps) {
@@ -41,14 +44,22 @@ export function LeafItem({
     >
       <span className="flex-shrink-0" style={{ color: 'var(--color-text-muted)' }}>{renderIcon(iconName, 14)}</span>
       <span className="text-sm font-medium flex-1 min-w-0 truncate" style={{ color: 'var(--color-text)' }}>{label}</span>
-      {badge && (
+      {badgeDone ? (
+        <span
+          className="flex-shrink-0 ml-auto"
+          title={doneLabel}
+          style={{ color: 'var(--color-success)', display: 'flex', alignItems: 'center' }}
+        >
+          <CheckCircle2 size={12} />
+        </span>
+      ) : badge ? (
         <span
           className="text-[0.7rem] flex-shrink-0 ml-auto"
-          style={{ color: badgeColor || (badgeDone ? 'var(--color-success-text)' : 'var(--color-text-muted)') }}
+          style={{ color: badgeColor || 'var(--color-text-muted)' }}
         >
           {badge}
         </span>
-      )}
+      ) : null}
     </div>
   )
 }

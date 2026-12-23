@@ -10,8 +10,7 @@ function source(file: string): string {
 describe('novel config field order', () => {
   it('renders story setting sections in the same order used to find the next empty field', () => {
     const document = source('src/components/editor/novel-config/NovelConfigDocument.tsx')
-    const discipline = source('src/components/editor/novel-config/NovelConfigDisciplineSection.tsx')
-    const renderedOrder = [...`${document}\n${discipline}`.matchAll(/onAskAssistant\('(\w+)'\)/g)]
+    const renderedOrder = [...document.matchAll(/onAskAssistant\('(\w+)'\)/g)]
       .map(match => match[1])
 
     expect(renderedOrder).toEqual([...NOVEL_CONFIG_FIELD_KEYS])

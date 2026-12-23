@@ -31,6 +31,19 @@ export function projectSaveWithSession(projectSession: ProjectSessionContext, ..
   return ipc.invokeWithProjectSession(projectSession, 'project:save', ...args)
 }
 
+export function projectUpdateWatchGetWithSession(
+  projectSession: ProjectSessionContext,
+): Promise<AllInvokeChannels['project:update-watch-get']['return']> {
+  return ipc.invoke('project:update-watch-get', projectSession)
+}
+
+export function projectUpdateWatchSaveWithSession(
+  projectSession: ProjectSessionContext,
+  settings: AllInvokeChannels['project:update-watch-save']['args'][1],
+): Promise<AllInvokeChannels['project:update-watch-save']['return']> {
+  return ipc.invoke('project:update-watch-save', projectSession, settings)
+}
+
 export function projectSmokeOpenConfirm(...args: AllInvokeChannels['project:smoke-open-confirm']['args']): Promise<AllInvokeChannels['project:smoke-open-confirm']['return']> {
   return ipc.invoke('project:smoke-open-confirm', ...args)
 }

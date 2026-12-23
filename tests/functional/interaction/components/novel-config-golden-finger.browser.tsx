@@ -52,7 +52,7 @@ async function mount(projectData: ProjectData) {
   document.body.append(container)
   root = createRoot(container)
   await act(async () => root?.render(<NovelConfigEditor projectKey={projectData.path} />))
-  await act(async () => page.getByRole('button', { name: '编辑作品坐标' }).click())
+  await act(async () => page.getByRole('button', { name: '编辑', exact: true, expanded: false }).click())
 }
 
 afterEach(async () => {
@@ -68,14 +68,15 @@ afterEach(async () => {
 describe('novel config golden-finger setting', () => {
   it('hides the golden-finger section after switching it to not needed', async () => {
     await mount(project())
+    await act(async () => page.getByRole('button', { name: '金手指' }).click())
 
-    await expect.element(page.getByText('金手指 / 核心卖点', { exact: true })).toBeVisible()
+    await expect.element(page.getByRole('heading', { name: '金手指 / 核心卖点', exact: true })).toBeVisible()
     const select = page.getByRole('combobox', { name: '金手指' })
     expect((select.element() as HTMLSelectElement).value).toBe('yes')
 
     await act(async () => select.selectOptions('no'))
 
-    expect(page.getByText('金手指 / 核心卖点', { exact: true }).query()).toBeNull()
+    expect(page.getByRole('heading', { name: '金手指 / 核心卖点', exact: true }).query()).toBeNull()
     expect(useProjectStore.getState().currentProject?.novelConfig.needsGoldenFinger).toBe(false)
     expect((page.getByRole('combobox', { name: '金手指' }).element() as HTMLSelectElement).value).toBe('no')
   })
@@ -83,7 +84,7 @@ describe('novel config golden-finger setting', () => {
   it('keeps the section hidden for projects that never needed a golden finger', async () => {
     await mount(project(false))
 
-    expect(page.getByText('金手指 / 核心卖点', { exact: true }).query()).toBeNull()
+    expect(page.getByRole('heading', { name: '金手指 / 核心卖点', exact: true }).query()).toBeNull()
     expect((page.getByRole('combobox', { name: '金手指' }).element() as HTMLSelectElement).value).toBe('no')
     // 其他章节仍然正常呈现
     await expect.element(page.getByRole('heading', { name: '核心大纲', exact: true })).toBeVisible()

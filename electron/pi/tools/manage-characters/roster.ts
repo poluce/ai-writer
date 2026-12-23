@@ -35,6 +35,33 @@ export function commitManualRosterSnapshot(
   })
 }
 
+export function commitRosterRepair(snapshot: CharacterRosterSnapshot): CharacterRosterSnapshot {
+  return CharacterRosterRepository.commit({
+    operationId: randomUUID(),
+    expectedRevision: snapshot.revision,
+    schemaVersion: CHARACTER_ROSTER_SCHEMA_VERSION,
+    intent: snapshot.migrationState === 'legacy_cards_preserved' ? 'legacy_cards_adoption' : 'roster_repair',
+    entries: snapshot.entries,
+    ...(snapshot.migrationState === 'legacy_cards_preserved'
+      ? { expectedLegacyMarkdown: snapshot.legacyMarkdown ?? '' }
+      : {}),
+  }).snapshot
+}
+
+export function commitLegacyRosterRepair(
+  snapshot: CharacterRosterSnapshot,
+  entries: CharacterRosterEntry[],
+): CharacterRosterSnapshot {
+  return CharacterRosterRepository.commit({
+    operationId: randomUUID(),
+    expectedRevision: snapshot.revision,
+    schemaVersion: CHARACTER_ROSTER_SCHEMA_VERSION,
+    intent: 'legacy_repair',
+    entries,
+    expectedLegacyMarkdown: snapshot.legacyMarkdown ?? '',
+  }).snapshot
+}
+
 /** Notify the renderer that roster-derived views must refresh. */
 export async function emitRosterRefresh(rendererAction: RendererActionSink): Promise<void> {
   await rendererAction({ type: 'refresh_character_roster' })

@@ -48,6 +48,8 @@ export type RendererAction =
       draftId?: number
     }
   | { type: 'refresh_project_config' }
+  /** 主进程改写了助手模型路由后，渲染层重新读取全局配置并同步会话模型。 */
+  | { type: 'refresh_model_routing' }
   | { type: 'refresh_blueprint' }
   | { type: 'refresh_architecture'; section?: string }
   | { type: 'refresh_character_roster' }

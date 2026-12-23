@@ -12,6 +12,8 @@ export interface DraftMeta {
   wordCount: number
   sourceDependencies: DraftSourceDependency[]
   dependenciesStale: boolean
+  changeSummary?: string
+  recommended?: boolean
   createdAt: string
   updatedAt: string
 }

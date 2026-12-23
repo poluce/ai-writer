@@ -10,7 +10,7 @@ import {
   resolveDurableStorageDir,
   type DurableConversationRecord,
 } from '../durable-conversation-store'
-import { durableEntriesToLegacyEntries } from '../durable-entry-mapping'
+import { durableEntriesToSessionEntries } from '../durable-entry-mapping'
 import { resolveConversationConfig, type ResolvedConversationConfig } from './conversation-config'
 import { foldEntriesToMessages } from './entry-folding'
 
@@ -90,7 +90,7 @@ export function buildConversationView(
 
 /**
  * 读取一个 durable 会话的根条目（只读、失败/缺失返回空）并投影成展示对象：
- * durable 条目先还原成旧条目消息形状，再走既有折叠；pi.system / pi.compaction / pi.reset
+ * durable 条目先还原成折叠用的消息形状，再走既有折叠；pi.system / pi.compaction / pi.reset
  * 等非展示条目被忽略。存储目录缺失或非法时仍返回空消息的默认会话。
  */
 export async function hydrateConversationRecord(
@@ -104,8 +104,8 @@ export async function hydrateConversationRecord(
   }
   const now = Date.now()
   const createdFallback = record.createdAt || now
-  // durable 的 pi.user/pi.assistant/pi.tool-result 先还原成旧条目的消息形状，再走既有折叠逻辑；
+  // durable 的 pi.user/pi.assistant/pi.tool-result 先还原成折叠用的消息形状，再走既有折叠逻辑；
   // 非展示条目在这里被忽略。
-  const messages = foldEntriesToMessages(durableEntriesToLegacyEntries(entries, createdFallback))
+  const messages = foldEntriesToMessages(durableEntriesToSessionEntries(entries, createdFallback))
   return buildConversationView(record, messages, { now })
 }

@@ -10,7 +10,7 @@
 
 ## 一、 系统架构决策（System Architecture — `architecture/`）
 
-记录底层技术栈、数据库引擎、Pi Agent 现代底座、跨环境编译与系统安全基石（共 13 篇）：
+记录底层技术栈、数据库引擎、Pi Agent 现代底座、跨环境编译与系统安全基石（共 15 篇）：
 
 | 编号 | 决策标题 | 核心效力与架构定位 |
 | :--- | :--- | :--- |
@@ -21,12 +21,14 @@
 | [`0005`](architecture/0005-windows-release-and-updates.md) | 发行构建、资格验证与受控更新（现行 Windows-only） | 同源源码构建 Windows x64 产物；更新以保护创作者未保存正文为最高准则 |
 | [`0006`](architecture/0006-controlled-agent-actions-and-workflow-seams.md) | AI 动作受控 Seam 机制与领域事实写入边界 | 严禁大模型通过通用文件操作裸写数据库或直改文件，所有事实变更必须走强类型 Seam |
 | [`0007`](architecture/0007-pi-agent-native-foundation-and-tool-calling.md) | 全面拥抱 Pi Agent 底座与原生 Tool Calling 标准 | 彻底废除自研文本协议与正则解析，全面复用 Pi 原生标准，拒绝重复造轮子 |
-| [`0008`](architecture/0008-assistant-scopes-project-and-global.md) | 创作助手双作用域物理隔离（项目助手与全局助手） | 项目助手知晓小说事实 vs 全局助手通用辅助，工具集按作用域物理裁剪 |
+| [`0008`](architecture/0008-assistant-scopes-project-and-global.md) | 创作助手作用域与项目会话隔离 | 助手只在打开项目后工作；会话与工具绑定当前项目 |
 | [`0009`](architecture/0009-agent-harness-orchestration-and-unified-semantics.md) | Pi AgentHarness 执行编排与统一采样/写入安全架构 | Harness 接管多轮生命周期，助手对话与工作流生成共用采样参数与原子写入熔断保护 |
 | [`0010`](architecture/0010-skill-catalog-loaded-through-pi-loader.md) | 技能目录（Skill）按 Pi 原生规范与加载器解析 | 直接复用 Pi 原生加载器解析 YAML frontmatter，规范诊断完全透明化展示 |
-| [`0011`](architecture/0011-single-source-of-truth-agent-session-storage.md) | 创作助手会话原生化与单一真实数据源 | 彻底废除前端写盘，100% 以 Pi Agent 原生 `JsonlSessionRepo` 为单一事实源 |
+| [`0011`](architecture/0011-single-source-of-truth-agent-session-storage.md) | 创作助手会话原生化与单一真实数据源 | 彻底废除前端写盘，以 `.vela/agent-durable/` 为唯一权威会话日志 |
 | [`0012`](architecture/0012-renderer-application-layer-and-ipc-clients.md) | 渲染层应用编排层与领域 IPC 客户端边界 | 引入 `src/application` 承载跨 store 用例；`src/services` 保持 store-free；领域客户端是渲染层唯一 IPC 出口 |
 | [`0013`](architecture/0013-main-process-project-database-boundary.md) | 主进程项目数据库访问边界 | `database.ts` 只由 repository 与生命周期适配层访问；拆分领域 db controller，禁止 controller/Pi 工具直连数据库 |
+| [`0014`](architecture/0014-explicit-renderer-services-composition.md) | 渲染层显式服务组合与 fail-fast 端口容器 | 组合根一次性安装全部应用端口，缺失即抛错 |
+| [`0015`](architecture/0015-large-component-and-hotspot-decomposition.md) | 大型组件、主进程热点与 store 间耦合拆分 | 薄协调器 + 子模块；store 互依只减不增 |
 
 ---
 

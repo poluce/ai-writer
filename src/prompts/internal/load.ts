@@ -46,22 +46,3 @@ export function internalPrompt(
     return value === undefined ? '' : String(value)
   })
 }
-
-/**
- * 取一条与写作语言无关的内部提示词（`shared/` 目录）。
- *
- * 这些合同历史上只有中文一种文本，中英文项目共用，因此不接收 language。
- */
-export function sharedInternalPrompt(
-  key: string,
-  variables: InternalPromptVariables = {},
-): string {
-  const source = SHARED_INTERNAL_PROMPT_SOURCES[key]
-  if (source === undefined) {
-    throw new Error(`Unknown shared internal prompt: ${key}`)
-  }
-  return source.replace(PLACEHOLDER, (_match, name: string) => {
-    const value = variables[name]
-    return value === undefined ? '' : String(value)
-  })
-}

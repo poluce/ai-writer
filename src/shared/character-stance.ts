@@ -43,10 +43,6 @@ export function normalizeCharacterStance(value: unknown, role: CharacterRole): C
   return parseCharacterStance(value) ?? defaultCharacterStance(role)
 }
 
-export function isCharacterStance(value: unknown): value is CharacterStance {
-  return value === 'aligned' || value === 'opposed'
-}
-
 export function parseCharacterStance(value: unknown): CharacterStance | null {
   if (typeof value !== 'string') return null
   const candidate = value.trim()

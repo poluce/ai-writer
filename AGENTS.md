@@ -74,8 +74,12 @@
 | :--- | :--- | :--- |
 | 全局配置、外观、模型设置、最近项目 | `~/.vela/config.json`、`~/.vela/models.json`、`~/.vela/recent-projects.json` | 由 `electron/utils/config-utils.ts` 等定义；MCP 配置另存 `~/.vela/mcp_config.json` |
 | 项目创作事实 | `<项目根>/.vela/vela.db`（SQLite） | 项目核心、细纲、草稿/修订、审稿、定稿、后处理、连续性、叙事线、恢复/知识库元数据等；schema 与事务由 `electron/repositories/**` 拥有 |
-| 助手会话 | `<项目根>/.vela/agent-durable/<conversationId>/main.jsonl` + `.vela/agent-durable/index.json` | 唯一权威会话日志与索引；旧 `<项目根>/.vela/agent-sessions/**` 只是只读迁移源 |
+| 项目更新账本 | `<项目根>/.vela/vela.db` | 资源修订、项目信息快照、本项目监听设置与各会话已读/已提醒游标。会话正文仍以 durable 日志为权威；删除会话或 `/clear` 时删除该 `conversationId` 的游标 |
+| 助手会话 | `<项目根>/.vela/agent-durable/<conversationId>/main.jsonl` + `.vela/agent-durable/index.json` | 唯一权威会话日志与索引；残留的 `<项目根>/.vela/agent-sessions/**` 文件会被忽略，不再导入 |
 | 已定稿实体稿 | 从 SQLite 定稿事实发布/重建的物理 Markdown 投影 | 定稿事实以 SQLite 为准；物理文件失败可重试恢复，不能用旧文件内容回写覆盖数据库事实 |
+| 项目信息只读投影 | 项目根 `项目信息.md`（中文写作）或 `Project Information.md`（英文写作） | 从 SQLite 项目信息生成，只供打开查看；磁盘写入失败可重试，不能用文件内容回写数据库 |
+| 规则文档 | 项目根 `规则文档.md`（中文写作）或 `Rules Document.md`（英文写作） | 用户可改写的本项目规则；默认空文件。非空正文只在会话重新加载，或出现新的压缩记录后的下一次模型请求时进入系统提示；之后的更新靠监听通知和 `read_file`；默认列入更新监听。旧项目里的 `Agents.md` 会在打开时迁到当前文件名 |
+| 压缩设定 | 项目根 `压缩设定.md`（中文写作）或 `Compaction Settings.md`（英文写作） | 用户可改写的压缩补充提示；默认空文件。非空时在自动压缩的系统提示后追加；空文件走 Pi 默认压缩。旧项目里的 `compact.md` 会在打开时迁到当前文件名 |
 | 工作区普通文件 | 用户工作区文件（受文件 capability/路径围栏约束） | 通用 read/write/edit/bash 不等于可以绕过领域工具直接改数据库事实 |
 
 ### 分层架构
@@ -149,9 +153,9 @@ flowchart LR
 
 5. **渲染层组合根与端口（ADR 0012）**
    * `src/main.tsx` 在 `ReactDOM.createRoot(...)` 挂载 React 之前完成组合根装配：`installRendererServices(createRendererServices())` 一次性安装全部应用服务，并通过 `setDialogPort` 注入真实弹窗实现。
-   * `src/application/create-renderer-services.ts` 只构建并返回显式 `RendererServices` 对象，不写模块级状态。对象包含：project lifecycle hooks（`projectLifecycleHooks`）、project workflow gate、workflow UI listener、agent editor snapshot provider、agent renderer action handler、generation runtime renderer environment。
+   * `src/application/create-renderer-services.ts` 只构建并返回显式 `RendererServices` 对象，不写模块级状态。对象包含：project lifecycle hooks（`projectLifecycleHooks`）、project workflow gate、workflow UI listener、agent editor snapshot provider、agent renderer action handler、generation runtime renderer environment、assistant task routing、editor draft ledger、draft editor tab sync。
    * `src/services/ports/renderer-services.ts` 是唯一的端口容器：负责校验全部必需端口、安装、读取和清理。`installRendererServices` 遇到缺失端口、重复安装（未清理的泄漏）立即抛错；`getRendererServices()` 在未安装时也直接抛错。`initProjectService()`/`disposeProjectService()` 只管理事件监听及其清理，不负责端口生命周期。
-   * 各单端口模块（`agent-editor-snapshot-port.ts`、`agent-renderer-action-port.ts`、`generation-runtime-environment-port.ts`、`project-workflow-gate-port.ts`、`src/services/workflows/workflow-ui-port.ts`）以及 `project-store` 只是容器适配器；缺失端口时统一 fail-fast，不再有 `return true`/`return undefined`/静默 no-op。store/service 不得静态 import application 实现。
+   * 各单端口模块（`agent-editor-snapshot-port.ts`、`agent-renderer-action-port.ts`、`generation-runtime-environment-port.ts`、`project-workflow-gate-port.ts`、`assistant-task-routing-port.ts`、`editor-draft-ledger-port.ts`、`draft-editor-tab-sync-port.ts`、`src/services/workflows/workflow-ui-port.ts`）以及 `project-store` 只是容器适配器；缺失端口时统一 fail-fast，不再有 `return true`/`return undefined`/静默 no-op。store/service 不得静态 import application 实现。
    * 测试 bootstrap 由 `tests/setup-renderer-services.ts` 在每个测试前延迟安装真实 `createRendererServices()`，测试结束后清理；绝大多数测试不再手工注册端口。需要局部 fake 的测试用 `tests/helpers/renderer-services.ts` 的 `replaceTestRendererServices(overrides)`，通过同一容器校验并自动清理。
    * 应用层实现示例：`src/application/project/{project-workflow-gate,project-coordinator}.ts`、`src/application/agent/{editor-snapshot,renderer-actions}.ts`、`src/application/generation/renderer-environment.ts`、`src/application/workflows/workflow-ui-bridge.ts`。
 
@@ -179,7 +183,7 @@ flowchart LR
 
 10. **只减不增的耦合 ratchet（R6–R11）**
    * `tests/architecture/system/coupling.test.ts` 守护 service→store、store→application/components、components/store→ipc-client、原始 IPC/velaAPI 白名单、database.ts 导入者、components/ui→stores；R6–R10 的迁移基线已全部清零。模块级依赖边界由 `tests/architecture/modules/**` 守护。
-   * R11 守护 store→store 运行时值边：P5 通过纯账本/快照逻辑下沉 `src/shared/**`、`editor-store` 账本门面对齐、`active-locale` 只读投影，将 23 条降至 9 条；剩余 9 条登记在 `tests/architecture/helpers/coupling-baseline.ts` 的 `LEGACY_STORE_STORE_EDGES` 并逐条注明原因。该集合只减不增；若你消除了其中一条边，必须同步收缩集合（契约有 stale 检查），不得为通过测试添加条目。
+   * R11 守护 store→store 运行时值边：P5 通过纯账本/快照逻辑下沉 `src/shared/**`、`editor-store` 账本门面对齐、`active-locale` 只读投影，将 23 条降至 9 条；随后助手模型路由、放弃编辑、项目打开侧栏、领域账本读写、修稿 Tab 结算和 editor-store 对后台账本的协调都改走组合根端口或应用层用例，`LEGACY_STORE_STORE_EDGES` 已清零。该集合只减不增；若你消除了其中一条边，必须同步收缩集合（契约有 stale 检查），不得为通过测试添加条目。
    * 新增代码必须直接遵守最终规则；不得向 `coupling-baseline.ts` 的任何集合添加条目或扩大集合。确需临时基线时，先确认目标规则需要调整并有 ADR 与评审，而不是偷偷减弱测试。
 
 ### UI 反馈 Seam（dialog-port）
@@ -227,12 +231,14 @@ flowchart LR
 
 * **复用 Pi 原生内核**：多轮循环、工具调用、重试、压缩与恢复由 `@earendil-works/pi-durable` 的 `Harness` 承担，模型传输走 `@earendil-works/pi-ai`，领域工具通过 `electron/pi/tool-types.ts` / `submit-tools.ts` 适配。`@earendil-works/pi-agent-core` 1.10 在这里主要提供 `AgentTool`/消息类型等，不要再引入旧的实验性 `AgentHarness`/`SessionRepo`/`ExecutionEnv`/Skills API。
 * 应用自有组合位于 `electron/pi/`：`agent-session.ts` 把 domain tools、execution tools、确认钩子、系统提示、用量记账接到 durable harness；`execution-env.ts`、`confined-execution-env.ts`、`local-execution-env.ts`、`execution-tools.ts` 提供 read/write/edit/bash 的受控执行环境；`agent-system-prompt.ts` 与 `electron/services/writing-skill-catalog.ts` 负责系统提示/技能目录。
-* **会话数据唯一权威**：每个会话的 durable JSONL 位于 `<项目>/.vela/agent-durable/<id>/`（`main.jsonl` + 文档日志），由 `AgentConversationStore` + `DurableConversationSession`（`electron/pi/agent-conversation-store.ts`、`durable-conversation-store.ts`）管理；`.vela/agent-durable/index.json` 存标题、配置快照、legacy 来源。前端不得恢复 `agent-conversations.json` 双轨或防抖写盘。
-* `electron/pi/agent-conversation-store.ts` 是 `AgentConversationStore` 的公共门面与生命周期编排（打开/关闭/删除/列表/重命名/并发器）；条目折叠、索引 schema 与持久化、配置解析、legacy 扫描/迁移、会话记录/水合、存储创建/清理等实现位于 `electron/pi/agent-conversation/*`，不要恢复为单文件 God file。
-* 旧 `<项目>/.vela/agent-sessions/**/*.jsonl`（Pi v4 / 旧 vela-v1）在列出、打开、重命名时迁移进 durable 存储；旧文件只读不改（删除会话时才清理），迁移记录写入索引，不重复导入。旧读取/折叠在 `agent-session-store.ts` / `durable-entry-mapping.ts`。
+* **会话数据唯一权威**：每个会话的 durable JSONL 位于 `<项目>/.vela/agent-durable/<id>/`（`main.jsonl` + 文档日志），由 `AgentConversationStore` + `DurableConversationSession`（`electron/pi/agent-conversation-store.ts`、`durable-conversation-store.ts`）管理；`.vela/agent-durable/index.json` 存标题与配置快照。前端不得恢复 `agent-conversations.json` 双轨或防抖写盘。
+* **项目设定读取入口**：五个助手用 `read_project_information` 读取设定正文（名称、类型、核心大纲、世界观等）。`read_project_state` 仍是进度总览；`novel_config` 继续负责读写设定。
+* `electron/pi/agent-conversation-store.ts` 是 `AgentConversationStore` 的公共门面与生命周期编排（打开/关闭/删除/列表/重命名/并发器）；条目折叠、索引 schema 与持久化、配置解析、会话记录/水合、存储创建/清理等实现位于 `electron/pi/agent-conversation/*`，不要恢复为单文件 God file。
+* 残留的 `<项目>/.vela/agent-sessions/**/*.jsonl` 不再导入。列出、打开、重命名只读取 durable 存储；索引里若仍留有过时的 `legacySources` 字段，读取时忽略。durable 条目经 `durable-entry-mapping.ts` 还原成折叠用消息形状。
 * `electron/pi/tools/manage-characters.tool.ts` 只保留工具 schema/注册、只读 guard 与分发入口；动作输入/计划/格式化以及各 action handler 位于 `electron/pi/tools/manage-characters/*`。修改角色工具时优先改对应子模块，不要重新堆回入口文件。
 * **双模态执行**：边栏有 `plan` 与 `writing` 模式。`writing` 会自动放行常规领域创作工具落盘，但不是无限制静默：`bash`、MCP 写入、`manage_skills` 安装、`delete_review_report` 等高风险/敏感操作仍走确认；`plan` 模式对配置为需确认的写入操作展示审核卡/Diff，用户确认后才提交。不要把写作模式描述成“零确认”，也不要绕过确认钩子。
 * **受控 Seam / Zero Raw Write**：大模型不得通过裸 SQL 直接写 SQLite 事实，也不得用通用文件工具绕过领域 proposal/commit 流程改定稿、细纲、角色名册等权威事实。需要改变领域事实时走对应 Domain Tool 与确认/提交 seam；通用 read/write/edit/bash 只处理工作区文件与辅助材料。
+* **工具报错必须带具体原因，并且能被别的工具继续处理**：每个领域工具、执行工具和 MCP 包装的失败回执都必须写明真实失败条件，例如缺了哪个参数、哪条记录不存在、当前可用的是哪些值、底层返回了什么、哪项校验没通过。禁止只返回“失败”“不可用”“请联系支持”这类空原因。错误文案只陈述事实，不要追加“下一步”或脚本化操作指令。任何一个工具报错后，助手都必须还能调用别的工具继续调查或修复该失败条件；新增或修改工具时，要同时确认对应的读取、列表或修复动作能处理这类失败，不能留下只能报错、没有后续工具可走的死胡同。
 
 ### 6. SQLite 与跨环境双 ABI
 
@@ -296,7 +302,7 @@ pnpm dev                                   # 开发服务器；vite-plugin-elect
 7. [ ] 组件不直接 import `locale-store` 或 `globalEventBus`；`components/ui/**` 保持纯展示（只通过 props/hooks 适配层），事件刷新走 `src/application/ui/events.ts`；界面语言用 `useI18n`/`getI18nState`。
 8. [ ] store/service 需要应用能力时只读取 `RendererServices` 容器（`getRendererServices()`），不新增单端口 `register*` 全局变量；新端口要加入 `RendererServices` 接口、启动校验、`createRendererServices()` 与组合根自检测试，生产入口在挂载 React 前安装，缺失即抛错。
 9. [ ] `pnpm test -- tests/architecture tests/release/test-placement-contract.test.ts` 全绿；R6–R10 基线保持为空，R11 的 `LEGACY_STORE_STORE_EDGES` 只允许同步收缩（消除边后更新），绝不新增/扩大条目。
-10. [ ] 优先复用 Pi Durable/pi-ai/现有领域 Seam；不编写自研多轮循环、不裸写数据库事实、不用正则猜历史数据；改动涉及架构规则时同步更新 ADR/本文件及相应契约测试。
+10. [ ] 优先复用 Pi Durable/pi-ai/现有领域 Seam；不编写自研多轮循环、不裸写数据库事实、不用正则猜历史数据；改动涉及架构规则时同步更新 ADR/本文件及相应契约测试。新增或修改助手工具时，失败回执必须带具体原因，并且该失败能被别的工具继续调查或修复。
 11. [ ] 改动大型编辑器/设置组件或主进程热点时，按 ADR 0015 的薄 coordinator + 子模块模式维护职责边界；提取出新的可见文案目录时同步更新 `scripts/check-i18n-coverage.mjs` 的 `rendererRoots`，不要依赖旧主文件扫描覆盖。
 12. [ ] 产品功能变更只改对应功能测试并断言可观察行为（界面交互/显示/后台服务/跨层流程按主要目的归类）；不因功能需要改架构测试。确需改变架构时先更新 ADR/AGENTS 并显式修订边界规则，不能用跳过测试、旧数值预算或源码字符串断言维持过时设计。
 13. [ ] 发布流程、发布合同、证据/资格 schema、打包或更新校验脚本有变更时，同步更新 `tests/release/` 对应测试与相关配置/ADR，并运行 `pnpm run test:release`；不得削弱发布闸门的校验。

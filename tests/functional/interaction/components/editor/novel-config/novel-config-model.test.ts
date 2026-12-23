@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { NovelConfig } from '../../../../../../src/shared/ipc-channels'
 import {
   buildNovelConfigFieldPatch,
-  buildTaggedContext,
-  countDisciplineFilled,
+  buildCoordinateSummary,
   formatFieldSize,
   hasFieldContent,
   isCustomAudienceOption,
@@ -15,6 +14,7 @@ import {
   normalizeWordsPerChapterOnBlur,
   parseNumericFieldInput,
   resolveActiveSectionId,
+  resolveScopeSectionId,
   resolveDormantThreshold,
   resolveGoldenFingerEnabled,
   resolveNarrativePOVSelection,
@@ -98,20 +98,6 @@ describe('novel config presentation model', () => {
     expect(normalizeWordsPerChapterOnBlur(3000)).toBeNull()
   })
 
-  it('counts filled writing-discipline fields', () => {
-    expect(countDisciplineFilled(baseConfig())).toBe(0)
-    expect(countDisciplineFilled(baseConfig({ globalGuidance: '  ' }))).toBe(0)
-    expect(countDisciplineFilled(baseConfig({
-      globalGuidance: '规则',
-      writingStyle: '文风',
-    }))).toBe(2)
-    expect(countDisciplineFilled(baseConfig({
-      globalGuidance: '规则',
-      writingStyle: '文风',
-      referenceWorks: '参考',
-    }))).toBe(3)
-  })
-
   it('resolves optional golden-finger and dormant-threshold settings safely', () => {
     expect(resolveGoldenFingerEnabled(null)).toBe(true)
     expect(resolveGoldenFingerEnabled(baseConfig({ needsGoldenFinger: undefined }))).toBe(true)
@@ -136,22 +122,20 @@ describe('novel config presentation model', () => {
       'protagonistProfile',
       'globalGuidance',
       'writingStyle',
-      'referenceWorks',
     ])
     expect(enabled.filledCount).toBe(4)
     expect(enabled.missingFields.map(field => field.label)).toEqual([
-      ['全局写作要求', 'Global guidance'],
+      ['写作要求', 'Writing rules'],
       ['文风配置', 'Writing style'],
-      ['参考作品', 'Reference works'],
     ])
-    expect(enabled.completionPercent).toBe(57)
+    expect(enabled.completionPercent).toBe(67)
 
     const disabled = summarizeNovelConfigProgress(baseConfig({
       needsGoldenFinger: false,
       goldenFinger: '保留但不展示',
       globalGuidance: '规则',
       writingStyle: '文风',
-      referenceWorks: '参考',
+      referenceWorks: '',
     }))
     expect(disabled.goldenFingerEnabled).toBe(false)
     expect(disabled.trackedFields.map(field => field.key)).toEqual([
@@ -160,11 +144,20 @@ describe('novel config presentation model', () => {
       'protagonistProfile',
       'globalGuidance',
       'writingStyle',
-      'referenceWorks',
     ])
-    expect(disabled.filledCount).toBe(6)
+    expect(disabled.filledCount).toBe(5)
     expect(disabled.missingFields).toEqual([])
     expect(disabled.completionPercent).toBe(100)
+  })
+
+  it('counts writing rules and writing style as required settings fields', () => {
+    const progress = summarizeNovelConfigProgress(baseConfig({
+      globalGuidance: '规则',
+      writingStyle: '文风',
+    }))
+    expect(progress.missingFields).toEqual([])
+    expect(progress.filledCount).toBe(6)
+    expect(progress.completionPercent).toBe(100)
   })
 
   it('returns an empty completion summary when no config is loaded', () => {
@@ -205,34 +198,32 @@ describe('novel config presentation model', () => {
     })
   })
 
-  it('serializes the tagged header context and drops empty chapters or subgenre', () => {
-    expect(buildTaggedContext(null, 'zh-CN', (zh, en) => zh || en)).toEqual([])
-    expect(buildTaggedContext(baseConfig(), 'zh-CN', (zh, en) => (zh || en))).toEqual([
-      '仙侠',
-      '修仙',
-      '男频',
-      '自由结构',
-      '第三人称有限',
-      '100 章',
-      '每章 3000 字',
-      '简体中文',
+  it('groups the header coordinates in form order and drops empty groups', () => {
+    expect(buildCoordinateSummary(null, 'zh-CN', (zh, en) => zh || en)).toEqual([])
+    expect(buildCoordinateSummary(baseConfig(), 'zh-CN', (zh, en) => (zh || en))).toEqual([
+      { key: 'genre', label: ['类型', 'Genre'], text: '仙侠 / 修仙' },
+      { key: 'audience', label: ['受众', 'Audience'], text: '男频' },
+      { key: 'structure', label: ['结构', 'Structure'], text: '自由结构' },
+      { key: 'pov', label: ['视角', 'POV'], text: '第三人称有限' },
+      { key: 'language', label: ['语言', 'Language'], text: '简体中文' },
+      { key: 'length', label: ['篇幅', 'Length'], text: '100 章 · 每章 3000 字' },
     ])
-    expect(buildTaggedContext(
+    expect(buildCoordinateSummary(
       baseConfig({ writingLanguage: 'en-US', totalChapters: 0, wordsPerChapter: 0, subGenre: '' }),
       'en-US',
       (zh, en) => en || zh,
     )).toEqual([
-      'Xianxia',
-      'Male-oriented',
-      'Freeform',
-      'Third-person limited',
-      'English',
+      { key: 'genre', label: ['类型', 'Genre'], text: 'Xianxia' },
+      { key: 'audience', label: ['受众', 'Audience'], text: 'Male-oriented' },
+      { key: 'structure', label: ['结构', 'Structure'], text: 'Freeform' },
+      { key: 'pov', label: ['视角', 'POV'], text: 'Third-person limited' },
+      { key: 'language', label: ['语言', 'Language'], text: 'English' },
     ])
-    expect(buildTaggedContext(
+    expect(buildCoordinateSummary(
       baseConfig({ writingLanguage: 'zh-CN' }),
       'en-US',
       (zh, en) => en || zh,
-    ).at(-1)).toBe('Simplified Chinese')
+    ).find(group => group.key === 'language')?.text).toBe('Simplified Chinese')
   })
 
   it('builds the scroll-spy anchor order with and without the golden finger', () => {
@@ -241,13 +232,15 @@ describe('novel config presentation model', () => {
       'novel-settings-world',
       'novel-settings-golden',
       'novel-settings-protagonist',
-      'novel-settings-discipline',
+      'novel-settings-global',
+      'novel-settings-style',
     ])
     expect(navigationSectionIds(false)).toEqual([
       'novel-settings-core',
       'novel-settings-world',
       'novel-settings-protagonist',
-      'novel-settings-discipline',
+      'novel-settings-global',
+      'novel-settings-style',
     ])
   })
 
@@ -258,7 +251,8 @@ describe('novel config presentation model', () => {
       'novel-settings-world': 200,
       'novel-settings-golden': 400,
       'novel-settings-protagonist': 700,
-      'novel-settings-discipline': 1000,
+      'novel-settings-global': 1000,
+      'novel-settings-style': 1300,
     }
     const base = {
       current: 'novel-settings-core',
@@ -277,10 +271,36 @@ describe('novel config presentation model', () => {
     expect(resolveActiveSectionId({ ...base, containerTop: 120, sectionTops: { ...sectionTops, 'novel-settings-world': 210 } }))
       .toBe('novel-settings-world')
     expect(resolveActiveSectionId({ ...base, scrollTop: 1400, scrollHeight: 2000, sectionTops: {} }))
-      .toBe('novel-settings-discipline')
+      .toBe('novel-settings-style')
     expect(resolveActiveSectionId({ ...base, sectionTops: { 'novel-settings-core': null, 'novel-settings-world': undefined } }))
       .toBe('novel-settings-core')
     expect(resolveActiveSectionId({ ...base, sectionIds: [] })).toBe('novel-settings-core')
+  })
+
+  it('keeps the current section title pinned until the next section reaches the top', () => {
+    const sectionIds = navigationSectionIds(true)
+    const sectionTops = {
+      'novel-settings-core': -200,
+      'novel-settings-world': 40,
+      'novel-settings-golden': 400,
+      'novel-settings-protagonist': 700,
+      'novel-settings-global': 1000,
+      'novel-settings-style': 1300,
+    }
+    const base = {
+      current: 'novel-settings-core',
+      sectionIds,
+      sectionTops,
+      containerTop: 0,
+      scrollTop: 200,
+      clientHeight: 600,
+      scrollHeight: 2000,
+    }
+    expect(resolveScopeSectionId(base)).toBe('novel-settings-core')
+    expect(resolveScopeSectionId({ ...base, sectionTops: { ...sectionTops, 'novel-settings-world': 2 } }))
+      .toBe('novel-settings-world')
+    expect(resolveScopeSectionId({ ...base, sectionTops: { ...sectionTops, 'novel-settings-world': 3 } }))
+      .toBe('novel-settings-core')
   })
 
   it('validates coordinate select values and keeps unknown options visible', () => {

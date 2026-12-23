@@ -20,8 +20,6 @@ describe('createDurableConversationRecord', () => {
     expect(Object.keys(created)).toEqual(['id', 'storageDir', 'createdAt', 'modifiedAt', 'cwd'])
     expect('name' in created).toBe(false)
     expect('values' in created).toBe(false)
-    expect('legacySources' in created).toBe(false)
-    // 返回新对象，不把入参 metadata 直接当作记录。
     expect(created).not.toBe(metadata)
   })
 
@@ -31,16 +29,14 @@ describe('createDurableConversationRecord', () => {
     expect(createDurableConversationRecord('conv-1', 'dir', { createdAt: 5000, modifiedAt: 9000 }).modifiedAt).toBe(9000)
   })
 
-  it('carries name, values and legacySources through with stable field order', () => {
+  it('carries name and values through with stable field order', () => {
     const values = { vela: { 'session-config': { modelId: 'prof-1', thinkingLevel: 'high' } } }
-    const legacySources = ['/legacy/a.jsonl']
-    const created = createDurableConversationRecord('legacy-1', 'legacy-1', {
+    const created = createDurableConversationRecord('conv-1', 'conv-1', {
       createdAt: 100,
       modifiedAt: 300,
       cwd: '/project',
-      name: '旧会话',
+      name: '会话',
       values,
-      legacySources,
     })
 
     expect(Object.keys(created)).toEqual([
@@ -51,21 +47,17 @@ describe('createDurableConversationRecord', () => {
       'cwd',
       'name',
       'values',
-      'legacySources',
     ])
     expect(created).toEqual({
-      id: 'legacy-1',
-      storageDir: 'legacy-1',
+      id: 'conv-1',
+      storageDir: 'conv-1',
       createdAt: 100,
       modifiedAt: 300,
       cwd: '/project',
-      name: '旧会话',
+      name: '会话',
       values,
-      legacySources,
     })
-    // 浅层保留引用；索引层序列化时再按规范省略空容器。
     expect(created.values).toBe(values)
-    expect(created.legacySources).toBe(legacySources)
   })
 
   it('includes explicitly provided empty optional fields while omitting undefined ones', () => {
@@ -75,7 +67,6 @@ describe('createDurableConversationRecord', () => {
       cwd: '',
       name: '',
       values: {},
-      legacySources: [],
     })
     expect(explicitEmpty).toEqual({
       id: 'conv-1',
@@ -85,7 +76,6 @@ describe('createDurableConversationRecord', () => {
       cwd: '',
       name: '',
       values: {},
-      legacySources: [],
     })
 
     const omitted = createDurableConversationRecord('conv-1', 'dir', {
@@ -94,7 +84,6 @@ describe('createDurableConversationRecord', () => {
       cwd: undefined,
       name: undefined,
       values: undefined,
-      legacySources: undefined,
     })
     expect(Object.keys(omitted)).toEqual(['id', 'storageDir', 'createdAt', 'modifiedAt'])
   })

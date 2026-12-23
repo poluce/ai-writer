@@ -1,4 +1,5 @@
-import { ipcMain } from 'electron'
+import { dialog, ipcMain } from 'electron'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import { FileNode, type FileWriteCommitState, type ProjectSessionContext } from '../../src/shared/ipc-channels'
 import { isProjectSessionContext } from '../../src/shared/project-session-context'
@@ -17,6 +18,13 @@ import {
   type WindowsSafeFileSystem,
 } from '../security/windows-safe-file-system'
 import { childFileCapability } from '../security/file-capability'
+import { projectFileNameError } from '../../src/shared/project-file-name'
+import { isProjectInformationProjectionPath } from '../../src/shared/project-information-projection'
+import {
+  assertNotProjectInformationProjection,
+  recordWatchedFileChange,
+  recordWatchedRename,
+} from '../services/project-file-watch'
 
 function assertProjectFileOperation(
   context: ProjectSessionContext,
@@ -91,6 +99,9 @@ function projectFilesystemFailure(
         'The project lease has expired; the operation was rejected.',
       )
     }
+    if (/只读投影|read-only projection/.test(internalMessage)) {
+      return internalMessage
+    }
     return undefined
   }
   const accessMessage = projectAccessMessage()
@@ -113,6 +124,10 @@ function projectFilesystemFailure(
   if (
     channel === 'fs:write-file'
     || channel === 'fs:mkdir'
+    || channel === 'fs:rename'
+    || channel === 'fs:delete'
+    || channel === 'fs:import-files'
+    || channel === 'fs:import-dropped-files'
     || channel === 'fs:write-json'
   ) {
     const failure: {
@@ -191,6 +206,41 @@ function capabilityDisplayPath(capability: SecureFileCapability): string {
     : capability.rootPath
 }
 
+function assertUserProjectEntry(
+  context: ProjectSessionContext,
+  filePath: string,
+  expectedProjectPath: string,
+  mode: 'existing' | 'writable',
+): SecureFileCapability {
+  const capability = assertProjectFileOperation(context, filePath, expectedProjectPath, mode)
+  if (!capability.relativePath) {
+    throw new Error(text('不能修改项目根目录。', 'The project root cannot be modified.'))
+  }
+  const segments = capability.relativePath.split(/[\\/]+/).filter(Boolean)
+  if (segments.some(segment => segment.startsWith('.'))) {
+    throw new Error(text('不能修改隐藏的应用目录或文件。', 'Hidden application directories and files cannot be modified.'))
+  }
+  return capability
+}
+
+async function removeProjectEntry(
+  fileSystem: WindowsSafeFileSystem,
+  capability: SecureFileCapability,
+): Promise<void> {
+  let entries: Awaited<ReturnType<WindowsSafeFileSystem['listDirectory']>> | null = null
+  try {
+    entries = await fileSystem.listDirectory(capability)
+  } catch {
+    entries = null
+  }
+  if (entries) {
+    for (const entry of entries) {
+      await removeProjectEntry(fileSystem, childFileCapability(capability, entry.name))
+    }
+  }
+  await fileSystem.remove(capability)
+}
+
 async function readDirRecursive(
   fileSystem: WindowsSafeFileSystem,
   directory: SecureFileCapability,
@@ -216,8 +266,39 @@ async function readDirRecursive(
   }))
 }
 
+export type ImportFilePicker = () => Promise<string[] | null>
+
+async function selectImportFilesWithDialog(): Promise<string[] | null> {
+  const result = await dialog.showOpenDialog({
+    title: text('导入文件', 'Import files'),
+    properties: ['openFile', 'multiSelections'],
+  })
+  if (result.canceled || result.filePaths.length === 0) return null
+  return result.filePaths
+}
+
+function droppedFileBytes(content: unknown): Buffer | null {
+  if (content instanceof Uint8Array) return Buffer.from(content)
+  if (content instanceof ArrayBuffer) return Buffer.from(content)
+  return null
+}
+
+function assertImportTarget(
+  context: ProjectSessionContext,
+  targetDir: string,
+  expectedProjectPath: string,
+): SecureFileCapability {
+  const capability = assertProjectFileOperation(context, targetDir, expectedProjectPath, 'existing')
+  const segments = capability.relativePath.split(/[\\/]+/).filter(Boolean)
+  if (segments.some(segment => segment.startsWith('.'))) {
+    throw new Error(text('不能导入到隐藏的应用目录。', 'Files cannot be imported into a hidden application directory.'))
+  }
+  return capability
+}
+
 export function registerFSController(
   fileSystem: WindowsSafeFileSystem = windowsSafeFileSystem,
+  selectImportFiles: ImportFilePicker = selectImportFilesWithDialog,
 ): void {
   // 所有项目 fs:* 通道统一以当前租约与 canonical 项目根为权限边界。
   const ipcMain = { handle: registerFilesystemHandler }
@@ -252,8 +333,10 @@ export function registerFSController(
     const outcome = { commitState: 'not_committed' as FileWriteCommitState }
     try {
         assertProjectFileOperation(context, filePath, expectedProjectPath, 'writable')
+        assertNotProjectInformationProjection(context.projectPath, filePath)
         return await withFileMutex(filePath, async () => {
           const target = assertProjectFileOperation(context, filePath, expectedProjectPath, 'writable')
+          assertNotProjectInformationProjection(context.projectPath, filePath)
           // Both mkdir and replacement operate from the same type of bound
           // directory handle. Revalidate the full lease after each await.
           await fileSystem.mkdir(parentCapability(target))
@@ -265,6 +348,7 @@ export function registerFSController(
           })
           outcome.commitState = 'committed'
           assertProjectFileOperation(context, filePath, expectedProjectPath, 'existing')
+          recordWatchedFileChange(filePath, { projectRoot: context.projectPath })
           return { success: true, commitState: outcome.commitState }
         })
     } catch (error) {
@@ -307,6 +391,62 @@ export function registerFSController(
     }
   })
 
+  ipcMain.handle('fs:rename', async (
+    _event,
+    context: ProjectSessionContext,
+    fromPath: string,
+    toPath: string,
+    expectedProjectPath: string,
+  ) => {
+    try {
+      assertUserProjectEntry(context, fromPath, expectedProjectPath, 'existing')
+      assertUserProjectEntry(context, toPath, expectedProjectPath, 'writable')
+      assertNotProjectInformationProjection(context.projectPath, fromPath)
+      assertNotProjectInformationProjection(context.projectPath, toPath)
+      return await withFileMutex(fromPath, async () => {
+        const source = assertUserProjectEntry(context, fromPath, expectedProjectPath, 'existing')
+        const destination = assertUserProjectEntry(context, toPath, expectedProjectPath, 'writable')
+        if (await fileSystem.exists(destination)) {
+          return { success: false, error: text('目标名称已存在。', 'The destination name already exists.') }
+        }
+        await fileSystem.rename(source, destination)
+        assertProjectFileOperation(context, toPath, expectedProjectPath, 'existing')
+        recordWatchedRename(fromPath, toPath, context.projectPath)
+        return { success: true }
+      })
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      if (reason.includes('只读投影') || reason.includes('read-only projection')) {
+        return { success: false, error: reason }
+      }
+      return { success: false, error: text('无法重命名项目文件。', 'Could not rename the project file.') }
+    }
+  })
+
+  ipcMain.handle('fs:delete', async (
+    _event,
+    context: ProjectSessionContext,
+    targetPath: string,
+    expectedProjectPath: string,
+  ) => {
+    try {
+      assertUserProjectEntry(context, targetPath, expectedProjectPath, 'existing')
+      assertNotProjectInformationProjection(context.projectPath, targetPath)
+      return await withFileMutex(targetPath, async () => {
+        const target = assertUserProjectEntry(context, targetPath, expectedProjectPath, 'existing')
+        await removeProjectEntry(fileSystem, target)
+        recordWatchedFileChange(targetPath, { deleted: true, projectRoot: context.projectPath })
+        return { success: true }
+      })
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      if (reason.includes('只读投影') || reason.includes('read-only projection')) {
+        return { success: false, error: reason }
+      }
+      return { success: false, error: text('无法删除项目文件。', 'Could not delete the project file.') }
+    }
+  })
+
   ipcMain.handle('fs:check-exists', async (
     _event,
     context: ProjectSessionContext,
@@ -317,6 +457,109 @@ export function registerFSController(
     const exists = await fileSystem.exists(target)
     assertProjectFileOperation(context, filePath, expectedProjectPath, exists ? 'existing' : 'writable')
     return exists
+  })
+
+  ipcMain.handle('fs:import-files', async (
+    _event,
+    context: ProjectSessionContext,
+    targetDir: string,
+    expectedProjectPath: string,
+  ) => {
+    try {
+      const target = assertImportTarget(context, targetDir, expectedProjectPath)
+      await fileSystem.listDirectory(target)
+      const selected = await selectImportFiles()
+      if (!selected) return { success: true, canceled: true, imported: [], skipped: [] }
+
+      const imported: string[] = []
+      const skipped: string[] = []
+      for (const sourcePath of selected) {
+        const fileName = path.basename(sourcePath)
+        if (projectFileNameError(fileName)) {
+          skipped.push(fileName)
+          continue
+        }
+        const destinationPath = path.join(capabilityDisplayPath(target), fileName)
+        if (isProjectInformationProjectionPath(context.projectPath, destinationPath)) {
+          return {
+            success: false,
+            error: text(
+              '项目信息.md / Project Information.md 是项目事实的只读投影，不能通过导入覆盖。请到《作品设定》修改这些事实。',
+              'Project Information.md / 项目信息.md is a read-only projection of project facts and cannot be overwritten by import. Edit those facts in Novel Settings.',
+            ),
+          }
+        }
+        const destination = assertProjectFileOperation(context, destinationPath, expectedProjectPath, 'writable')
+        if (await fileSystem.exists(destination)) {
+          skipped.push(fileName)
+          continue
+        }
+        const sourceStat = await fs.lstat(sourcePath)
+        if (!sourceStat.isFile()) {
+          skipped.push(fileName)
+          continue
+        }
+        const content = await fs.readFile(sourcePath)
+        await fileSystem.writeBytesAtomically(destination, content, () => {
+          assertProjectFileOperation(context, destinationPath, expectedProjectPath, 'writable')
+        })
+        recordWatchedFileChange(destinationPath, { projectRoot: context.projectPath })
+        imported.push(fileName)
+      }
+      return { success: true, imported, skipped }
+    } catch {
+      return { success: false, error: text('无法导入文件。', 'Could not import files.') }
+    }
+  })
+
+  ipcMain.handle('fs:import-dropped-files', async (
+    _event,
+    context: ProjectSessionContext,
+    targetDir: string,
+    files: Array<{ name: string; content: Uint8Array }>,
+    expectedProjectPath: string,
+  ) => {
+    try {
+      const target = assertImportTarget(context, targetDir, expectedProjectPath)
+      await fileSystem.listDirectory(target)
+      if (!Array.isArray(files)) {
+        return { success: false, error: text('无法导入文件。', 'Could not import files.') }
+      }
+
+      const imported: string[] = []
+      const skipped: string[] = []
+      for (const file of files) {
+        const fileName = typeof file?.name === 'string' ? file.name : ''
+        const content = droppedFileBytes(file?.content)
+        if (!fileName || projectFileNameError(fileName) || !content) {
+          skipped.push(fileName || '')
+          continue
+        }
+        const destinationPath = path.join(capabilityDisplayPath(target), fileName)
+        if (isProjectInformationProjectionPath(context.projectPath, destinationPath)) {
+          return {
+            success: false,
+            error: text(
+              '项目信息.md / Project Information.md 是项目事实的只读投影，不能通过导入覆盖。请到《作品设定》修改这些事实。',
+              'Project Information.md / 项目信息.md is a read-only projection of project facts and cannot be overwritten by import. Edit those facts in Novel Settings.',
+            ),
+          }
+        }
+        const destination = assertProjectFileOperation(context, destinationPath, expectedProjectPath, 'writable')
+        if (await fileSystem.exists(destination)) {
+          skipped.push(fileName)
+          continue
+        }
+        await fileSystem.writeBytesAtomically(destination, content, () => {
+          assertProjectFileOperation(context, destinationPath, expectedProjectPath, 'writable')
+        })
+        recordWatchedFileChange(destinationPath, { projectRoot: context.projectPath })
+        imported.push(fileName)
+      }
+      return { success: true, imported, skipped }
+    } catch {
+      return { success: false, error: text('无法导入文件。', 'Could not import files.') }
+    }
   })
 
   ipcMain.handle('fs:read-json', async (
@@ -347,17 +590,24 @@ export function registerFSController(
   ) => {
     try {
         assertProjectFileOperation(context, filePath, expectedProjectPath, 'writable')
+        assertNotProjectInformationProjection(context.projectPath, filePath)
         return await withFileMutex(filePath, async () => {
           const target = assertProjectFileOperation(context, filePath, expectedProjectPath, 'writable')
+          assertNotProjectInformationProjection(context.projectPath, filePath)
           await fileSystem.mkdir(parentCapability(target))
           assertProjectFileOperation(context, filePath, expectedProjectPath, 'writable')
           await fileSystem.writeTextAtomically(target, JSON.stringify(data, null, 2), () => {
             assertProjectFileOperation(context, filePath, expectedProjectPath, 'writable')
           })
           assertProjectFileOperation(context, filePath, expectedProjectPath, 'existing')
+          recordWatchedFileChange(filePath, { projectRoot: context.projectPath })
           return { success: true }
         })
-    } catch {
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      if (reason.includes('只读投影') || reason.includes('read-only projection')) {
+        return { success: false, error: reason }
+      }
       return { success: false, error: text('无法写入项目数据。', 'Could not write the project data.') }
     }
   })

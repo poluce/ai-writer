@@ -14,6 +14,7 @@ import {
   type WritingLanguage,
 } from '../../../src/shared/writing-language'
 import { logFailure } from '../../../src/shared/fail-log'
+import { caughtErrorText } from './tool-outcome'
 
 const Schema = Type.Object({
   file_path: Type.String(),
@@ -35,12 +36,18 @@ export function createReadFileTool(
     execute: async (_id, params) => {
       const filePath = params.file_path
       if (!filePath) {
-        throw new Error(text('缺少文件路径参数', 'The file path argument is required'))
+        throw new Error(text(
+          '缺少文件路径参数',
+          'The file path argument is required',
+        ))
       }
 
       const projectPath = capturePiProjectContext()?.rootPath
       if (!projectPath) {
-        throw new Error(text('未打开项目', 'No project is open'))
+        throw new Error(text(
+          '未打开小说项目：capturePiProjectContext() 没有返回当前项目会话。',
+          'No novel project is currently open: capturePiProjectContext() returned no project session.',
+        ))
       }
 
       const fullPath = path.resolve(projectPath, filePath)
@@ -59,8 +66,8 @@ export function createReadFileTool(
       const relToVela = path.relative(baseToCheck, targetToCheck)
       if (relToVela === '' || (!relToVela.startsWith('..') && !path.isAbsolute(relToVela))) {
         throw new Error(text(
-          `路径受限：「${filePath}」属于应用内部目录，禁止读取。`,
-          `Access denied: "${filePath}" is inside the app-owned directory and cannot be read.`,
+          `路径受限：「${filePath}」属于应用内部目录，禁止读取`,
+          `Access denied: "${filePath}" is inside the app-owned directory and cannot be read`,
         ))
       }
 
@@ -70,7 +77,10 @@ export function createReadFileTool(
         return { content: [{ type: 'text', text: content }], details: {} }
       } catch (error) {
         logFailure('AgentTool', 'read_file failed', error, { filePath })
-        throw new Error(text('文件读取失败', 'Could not read the file'))
+        throw new Error(text(
+          `文件读取失败：「${filePath}」。${caughtErrorText(error, language)}`,
+          `Could not read the file "${filePath}": ${caughtErrorText(error, language)}`,
+        ))
       }
     },
   }

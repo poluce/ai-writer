@@ -36,7 +36,7 @@ import {
   setCharacterDraftRenames,
   updateCharacterRename,
 } from '../shared/character-rename-ledger'
-import { composeEditorDraftTabWriter, readEditorDraftLedger } from './editor-store'
+import { composeEditorDraftTabWriter, readEditorDraftLedger } from '../services/ports/editor-draft-ledger-port'
 import { dbCharacterRosterCommitWithSession, dbCharacterRosterReadWithSession } from '../services/clients/character-client'
 
 

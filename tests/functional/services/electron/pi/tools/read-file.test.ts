@@ -54,4 +54,13 @@ describe('read_file', () => {
     const tool = createReadFileTool('zh-CN')
     await expect(tool.execute('c1', { file_path: '.vela/vela.db' })).rejects.toThrow('路径受限')
   })
+
+  it('includes the underlying read error when a project file cannot be opened', async () => {
+    projectContextMock.mockReturnValue({ projectId: 'test-project', rootPath: '/proj' })
+    assertPathMock.mockReturnValue(undefined)
+    readTextMock.mockRejectedValue(new Error('ENOENT: notes.md'))
+
+    const tool = createReadFileTool('zh-CN')
+    await expect(tool.execute('c1', { file_path: 'notes.md' })).rejects.toThrow('ENOENT: notes.md')
+  })
 })

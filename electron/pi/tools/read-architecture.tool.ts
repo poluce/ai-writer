@@ -87,7 +87,10 @@ export function createReadArchitectureTool(
     execute: async (_id, params) => {
       const core = ProjectCoreRepository.get()
       if (!core) {
-        throw new Error(text('项目架构未初始化', 'The project architecture has not been initialized'))
+        throw new Error(text(
+          '项目架构未初始化：ProjectCoreRepository.get() 没有返回项目核心记录。',
+          'The project architecture has not been initialized: ProjectCoreRepository.get() returned no project core.',
+        ))
       }
 
       const rawSection = params.section ?? 'all'

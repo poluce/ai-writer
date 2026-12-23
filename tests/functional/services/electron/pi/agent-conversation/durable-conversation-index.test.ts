@@ -63,15 +63,14 @@ describe('ConversationIndexRepository', () => {
     const indexFile = path.join(root, DURABLE_INDEX_FILE)
     const repository = makeRepository(root)
 
-    const second = record('conv-b', { cwd: '/project', values: {}, legacySources: [] })
+    const second = record('conv-b', { cwd: '/project', values: {} })
     const first = record('conv-a', {
       name: '会话 A',
       values: { vela: { 'session-config': { modelId: 'prof-1', thinkingLevel: 'high' } } },
-      legacySources: ['/legacy/a.jsonl'],
     })
 
     const savedSecond = await repository.insertIfAbsent(second)
-    // 与旧 insertRecordIfAbsent 一致：返回写入后的规范化快照（空 values/legacySources 被省略）。
+    // 返回写入后的规范化快照（空 values 被省略）。
     expect(savedSecond).toEqual({
       id: 'conv-b',
       storageDir: 'conv-b',

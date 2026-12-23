@@ -54,6 +54,7 @@ static NSDictionary *Success(void) {
 static NSString *CodeForErrno(int value) {
   if (value == ELOOP) return kReparsePoint;
   if (value == ENOENT || value == ENOTDIR) return kNotFound;
+  if (value == EEXIST) return @"SECURE_FS_ALREADY_EXISTS";
   return kOpenFailed;
 }
 
@@ -633,6 +634,87 @@ static void WriteAtomically(
   WriteResponse(Success());
 }
 
+static NSDictionary *RemoveEntry(
+  NSString *rootPath,
+  uint64_t expectedDevice,
+  uint64_t expectedFileIndex,
+  NSArray<NSString *> *segments
+) {
+  NSString *errorCode = nil;
+  NSString *leaf = nil;
+  int parent = OpenParentDirectory(rootPath, expectedDevice, expectedFileIndex, segments, &leaf, &errorCode);
+  if (parent < 0) return Failure(errorCode);
+  struct stat information;
+  if (fstatat(parent, leaf.fileSystemRepresentation, &information, AT_SYMLINK_NOFOLLOW) < 0) {
+    NSString *code = CodeForErrno(errno);
+    close(parent);
+    return Failure(code);
+  }
+  if (S_ISLNK(information.st_mode)) {
+    close(parent);
+    return Failure(kReparsePoint);
+  }
+  int flags = S_ISDIR(information.st_mode) ? AT_REMOVEDIR : 0;
+  int result = unlinkat(parent, leaf.fileSystemRepresentation, flags);
+  int savedErrno = errno;
+  close(parent);
+  if (result < 0) return Failure(CodeForErrno(savedErrno));
+  return Success();
+}
+
+static NSDictionary *RenameEntry(
+  NSString *rootPath,
+  uint64_t expectedDevice,
+  uint64_t expectedFileIndex,
+  NSArray<NSString *> *segments,
+  NSArray<NSString *> *destSegments
+) {
+  NSString *errorCode = nil;
+  NSString *sourceLeaf = nil;
+  NSString *destLeaf = nil;
+  int sourceParent = OpenParentDirectory(rootPath, expectedDevice, expectedFileIndex, segments, &sourceLeaf, &errorCode);
+  if (sourceParent < 0) return Failure(errorCode);
+  int destParent = OpenParentDirectory(rootPath, expectedDevice, expectedFileIndex, destSegments, &destLeaf, &errorCode);
+  if (destParent < 0) {
+    close(sourceParent);
+    return Failure(errorCode);
+  }
+  struct stat sourceInfo;
+  if (fstatat(sourceParent, sourceLeaf.fileSystemRepresentation, &sourceInfo, AT_SYMLINK_NOFOLLOW) < 0) {
+    NSString *code = CodeForErrno(errno);
+    close(sourceParent);
+    close(destParent);
+    return Failure(code);
+  }
+  if (S_ISLNK(sourceInfo.st_mode)) {
+    close(sourceParent);
+    close(destParent);
+    return Failure(kReparsePoint);
+  }
+  struct stat destInfo;
+  if (fstatat(destParent, destLeaf.fileSystemRepresentation, &destInfo, AT_SYMLINK_NOFOLLOW) == 0) {
+    close(sourceParent);
+    close(destParent);
+    return Failure(@"SECURE_FS_ALREADY_EXISTS");
+  }
+  if (errno != ENOENT) {
+    NSString *code = CodeForErrno(errno);
+    close(sourceParent);
+    close(destParent);
+    return Failure(code);
+  }
+  int result = renameat(
+    sourceParent,
+    sourceLeaf.fileSystemRepresentation,
+    destParent,
+    destLeaf.fileSystemRepresentation);
+  int savedErrno = errno;
+  close(sourceParent);
+  close(destParent);
+  if (result < 0) return Failure(CodeForErrno(savedErrno));
+  return Success();
+}
+
 int main(void) {
   @autoreleasepool {
     NSString *errorCode = nil;
@@ -673,6 +755,20 @@ int main(void) {
       WriteResponse(Exists(rootPath, expectedRootDevice, expectedRootFileIndex, segments));
     } else if ([operation isEqualToString:@"list"]) {
       WriteResponse(ListDirectory(rootPath, expectedRootDevice, expectedRootFileIndex, segments));
+    } else if ([operation isEqualToString:@"remove"]) {
+      WriteResponse(RemoveEntry(rootPath, expectedRootDevice, expectedRootFileIndex, segments));
+    } else if ([operation isEqualToString:@"rename"]) {
+      NSString *destRelativePath = nil;
+      if (!GetString(request, @"destRelativePath", &destRelativePath, &errorCode)) {
+        WriteResponse(Failure(errorCode));
+        return 0;
+      }
+      NSArray<NSString *> *destSegments = SegmentsForRelativePath(destRelativePath, &errorCode);
+      if (!destSegments) {
+        WriteResponse(Failure(errorCode));
+        return 0;
+      }
+      WriteResponse(RenameEntry(rootPath, expectedRootDevice, expectedRootFileIndex, segments, destSegments));
     } else {
       WriteResponse(Failure(@"SECURE_FS_INVALID_OPERATION"));
     }

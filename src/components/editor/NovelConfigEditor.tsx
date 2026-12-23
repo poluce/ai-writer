@@ -12,10 +12,11 @@ import { NovelConfigCoordinatesPanel } from './novel-config/NovelConfigCoordinat
 import { NovelConfigDocument } from './novel-config/NovelConfigDocument'
 import { NovelConfigHeader } from './novel-config/NovelConfigHeader'
 import { NovelConfigNavigation } from './novel-config/NovelConfigNavigation'
-import { NOVEL_CONFIG_FIELD_IDS, type ProseFieldKey } from './novel-config/novel-config-content'
+import { NovelConfigScopeHead } from './novel-config/NovelConfigScopeHead'
+import { type ProseFieldKey } from './novel-config/novel-config-content'
 import { resolveFillGapsAction } from './novel-config/novel-config-handoff'
 import {
-  buildTaggedContext,
+  buildCoordinateSummary,
   resolveDormantThreshold,
   resolveGoldenFingerEnabled,
   summarizeNovelConfigProgress,
@@ -51,16 +52,17 @@ function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
     coordinatesOpen,
     setCoordinatesOpen,
     activeSection,
-    pageRef,
+    scopeSection,
+    documentRef,
     scrollToSection,
-    handlePageScroll,
+    handleDocumentScroll,
     startEditing,
   } = useNovelConfigViewState(goldenFingerEnabled)
   const { autoSaveState, scheduleAutoSave } = useNovelConfigAutoSave(projectKey)
   const { update } = useNovelConfigDraft(projectKey, currentProject, config, scheduleAutoSave)
 
   const progress = summarizeNovelConfigProgress(config)
-  const taggedContext = buildTaggedContext(config, locale, text)
+  const coordinateGroups = buildCoordinateSummary(config, locale, text)
   const dormantThreshold = resolveDormantThreshold(config)
 
   /** 设定生成按钮只负责携带字段与现有设定上下文，发送给主助手执行。 */
@@ -71,7 +73,6 @@ function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
       || !projectSession
       || !isProjectSessionPath(projectSession, projectKey)
       || !isProjectSessionCurrent(projectSession)
-      || fieldKey === 'referenceWorks'
     ) return
     handoffNovelConfigToMainAssistant({
       field: fieldKey,
@@ -84,11 +85,6 @@ function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
     const action = resolveFillGapsAction(config)
     if (action.kind === 'handoff') {
       handleFieldAskAssistant(action.field)
-      return
-    }
-    if (action.kind === 'manual-reference') {
-      toast.info(text('参考作品需要手动填写。', 'Reference works are best written manually.'))
-      scrollToSection(NOVEL_CONFIG_FIELD_IDS.referenceWorks)
       return
     }
     toast.info(text('设定已经填写完整，可以开始写第一章了。', 'All settings are filled. You can start writing chapter one.'))
@@ -129,10 +125,10 @@ function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
   }
 
   return (
-    <div className="novel-settings-page" ref={pageRef} onScroll={handlePageScroll}>
+    <div className="novel-settings-page">
       <div className="novel-settings-sheet">
         <NovelConfigHeader
-          taggedContext={taggedContext}
+          coordinateGroups={coordinateGroups}
           progress={progress}
           autoSaveState={autoSaveState}
           coordinatesOpen={coordinatesOpen}
@@ -159,18 +155,38 @@ function NovelConfigEditorSession({ projectKey }: { projectKey: string }) {
             onNavigate={scrollToSection}
           />
 
-          <NovelConfigDocument
-            config={config}
-            text={text}
-            locale={locale}
-            goldenFingerEnabled={goldenFingerEnabled}
-            editingField={editingField}
-            startEditing={startEditing}
-            setEditingField={setEditingField}
-            update={update}
-            onAskAssistant={handleFieldAskAssistant}
-            handleFieldClear={handleFieldClear}
-          />
+          <div className="novel-settings-document-pane">
+            <NovelConfigScopeHead
+              config={config}
+              scopeSection={scopeSection}
+              goldenFingerEnabled={goldenFingerEnabled}
+              editingField={editingField}
+              text={text}
+              locale={locale}
+              startEditing={startEditing}
+              setEditingField={setEditingField}
+              onAskAssistant={handleFieldAskAssistant}
+              onClear={(field, fieldLabel) => void handleFieldClear(field, fieldLabel)}
+            />
+            <div
+              className="novel-settings-document"
+              ref={documentRef}
+              onScroll={handleDocumentScroll}
+            >
+              <NovelConfigDocument
+                config={config}
+                text={text}
+                locale={locale}
+                goldenFingerEnabled={goldenFingerEnabled}
+                editingField={editingField}
+                startEditing={startEditing}
+                setEditingField={setEditingField}
+                update={update}
+                onAskAssistant={handleFieldAskAssistant}
+                scopeSection={scopeSection}
+              />
+            </div>
+          </div>
         </div>
       </div>
     </div>

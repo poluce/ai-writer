@@ -85,6 +85,7 @@ beforeEach(() => {
           return { status: 'empty', revision: 0, entries: [], renderedMarkdown: '' }
         }
         if (channel === 'chapter:list-incomplete-deletions') return { success: true, operations: [] }
+        if (channel === 'db:narrative-thread-list') return []
         throw new Error(`Unexpected IPC channel in ProjectTree planning test: ${channel}`)
       }),
       on: vi.fn(() => () => {}),
@@ -137,11 +138,11 @@ describe('ProjectTree story planning navigation', () => {
   it('opens the merged plot and thread editor from a single planning node', async () => {
     await act(async () => root.render(<ProjectTree />))
 
-    await act(async () => treeRow('剧情与线索').click())
+    await act(async () => treeRow('剧情线索').click())
     const narrativeTabs = tabsOfType('narrative-thread')
     expect(narrativeTabs).toHaveLength(1)
     expect(narrativeTabs[0]).toMatchObject({
-      name: '剧情与线索',
+      name: '剧情线索',
       narrativeThreadView: 'plot-tree',
       projectKey: PROJECT_PATH,
     })

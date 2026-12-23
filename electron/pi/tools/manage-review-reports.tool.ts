@@ -16,6 +16,13 @@ import {
   parseHumanConfirmedReviewSnapshot,
   renderHumanConfirmedReviewBrief,
 } from '../../../src/shared/human-confirmed-review'
+import { parseReviewItemIndex, reviewItemId } from '../../../src/shared/review-item-id'
+import { checkBookConsistency } from './project-record-ops'
+import {
+  REVIEW_ITEM_STATUSES,
+  ReviewItemResolutionRepository,
+  type ReviewItemStatus,
+} from '../../repositories/review-item-resolution-repository'
 import {
   writingLanguageText,
   type WritingLanguage,
@@ -28,29 +35,88 @@ import {
  * 看板一致的摘要、问题清单与章节目标核验，避免绕过工具去翻数据库。
  * 删除是独立工具 delete_review_report 的职责。
  */
-export const REVIEW_REPORT_ACTIONS = ['list', 'read', 'close'] as const
+export const REVIEW_REPORT_ACTIONS = ['list', 'read', 'list_open', 'resolve_item', 'check_book', 'close'] as const
 
 type ReviewReportAction = typeof REVIEW_REPORT_ACTIONS[number]
 
 function resolveReviewReportAction(rawAction: string): ReviewReportAction {
   if (rawAction === 'close' || rawAction === '关闭' || rawAction === '收起') return 'close'
   if (rawAction === 'read' || rawAction === '读取' || rawAction === '查看') return 'read'
+  if (rawAction === 'list_open' || rawAction === '未销项' || rawAction === '待处理') return 'list_open'
+  if (rawAction === 'resolve_item' || rawAction === '销项' || rawAction === '标记处理') return 'resolve_item'
+  if (rawAction === 'check_book' || rawAction === '全书核对' || rawAction === '跨章核对') return 'check_book'
   return 'list'
+}
+
+export function isManageReviewReportsWrite(params: Record<string, unknown>): boolean {
+  return resolveReviewReportAction(String(params.action ?? 'list').toLowerCase().trim()) === 'resolve_item'
+}
+
+interface ReviewReportItem {
+  itemId: string
+  category: string
+  severity: string
+  description: string
+  quote?: string
+}
+
+function extractReviewItems(full: ReviewFull): ReviewReportItem[] {
+  if (full.kind === 'confirmation') {
+    const snapshot = parseHumanConfirmedReviewSnapshot(full.content)
+    return (snapshot?.items ?? []).map((item, index) => ({
+      itemId: reviewItemId(index),
+      category: item.category,
+      severity: item.severity,
+      description: item.description,
+      quote: item.quote,
+    }))
+  }
+  try {
+    const parsed = JSON.parse(full.content) as unknown
+    if (!isRecord(parsed) || !Array.isArray(parsed.items)) return []
+    return parsed.items.filter(isRecord).map((item, index) => ({
+      itemId: reviewItemId(index),
+      category: typeof item.category === 'string' ? item.category : '',
+      severity: typeof item.severity === 'string' ? item.severity : 'warning',
+      description: typeof item.description === 'string' ? item.description : '',
+      quote: typeof item.quote === 'string' ? item.quote : undefined,
+    }))
+  } catch {
+    return []
+  }
+}
+
+function resolutionStatusOf(reviewId: number, itemId: string): ReviewItemStatus {
+  return ReviewItemResolutionRepository.listByReview(reviewId)
+    .find(entry => entry.itemId === itemId)?.status ?? 'open'
 }
 
 function requireOpenProject(text: (zhCN: string, enUS: string) => string): void {
   if (!capturePiProjectContext()) {
-    throw new Error(text('未打开小说项目', 'No novel project is currently open'))
+    throw new Error(text(
+      '未打开小说项目：capturePiProjectContext() 没有返回当前项目会话。',
+      'No novel project is currently open: capturePiProjectContext() returned no project session.',
+    ))
   }
   if (!isProjectDatabaseOpen()) {
-    throw new Error(text('项目数据库未初始化', 'Project database is not initialized'))
+    throw new Error(text(
+      '项目数据库未初始化：isProjectDatabaseOpen() 为 false。',
+      'Project database is not initialized: isProjectDatabaseOpen() is false.',
+    ))
   }
 }
 
 function formatReviewLine(item: ReviewSummary, isEn: boolean): string {
+  const adopted = DraftRepository.getAdoptedByChapter(item.chapterNumber)
+  const stale = adopted && adopted.version !== item.draftVersion
+  const adoptedNote = adopted
+    ? (isEn
+      ? ` · adopted v${adopted.version}${stale ? ' · stale vs adopted' : ''}`
+      : ` · 当前采用 v${adopted.version}${stale ? ' · 相对采用版已过期' : ''}`)
+    : ''
   return isEn
-    ? `- Chapter ${item.chapterNumber} r${item.reviewIndex} (ID: ${item.id} · draft v${item.draftVersion} · created ${item.createdAt})`
-    : `- 第 ${item.chapterNumber} 章 r${item.reviewIndex}（ID: ${item.id} · 草稿 v${item.draftVersion} · 创建于 ${item.createdAt}）`
+    ? `- Chapter ${item.chapterNumber} r${item.reviewIndex} (ID: ${item.id} · draft v${item.draftVersion}${adoptedNote} · created ${item.createdAt})`
+    : `- 第 ${item.chapterNumber} 章 r${item.reviewIndex}（ID: ${item.id} · 草稿 v${item.draftVersion}${adoptedNote} · 创建于 ${item.createdAt}）`
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -119,17 +185,15 @@ function formatReviewReport(
   }
 
   const summary = typeof parsed.summary === 'string' ? parsed.summary : ''
-  const items = Array.isArray(parsed.items) ? parsed.items.filter(isRecord) : []
+  const items = extractReviewItems(full)
   lines.push('')
   lines.push(`${isEn ? 'Summary' : '摘要'}：${summary || (isEn ? '(none)' : '（无）')}`)
   lines.push(`${isEn ? `Items (${items.length})` : `问题清单（${items.length} 条）`}：`)
-  items.forEach((item, index) => {
-    const severity = typeof item.severity === 'string' ? item.severity : 'warning'
-    const category = typeof item.category === 'string' ? item.category : ''
-    const description = typeof item.description === 'string' ? item.description : ''
-    lines.push(`${index + 1}. [${severity}] ${category}`)
-    lines.push(`   ${isEn ? 'Details' : '描述'}：${description}`)
-    if (typeof item.quote === 'string' && item.quote.trim()) {
+  items.forEach((item) => {
+    const status = resolutionStatusOf(full.id, item.itemId)
+    lines.push(`${item.itemId}. [${item.severity}] ${item.category} · ${status}`)
+    lines.push(`   ${isEn ? 'Details' : '描述'}：${item.description}`)
+    if (item.quote?.trim()) {
       lines.push(`   ${isEn ? 'Quote' : '原文引用'}：「${item.quote}」`)
     }
   })
@@ -196,23 +260,32 @@ function resolveReviewForRead(
   }
   if (!meta) {
     throw new Error(text(
-      '没有找到匹配的审稿报告；请用 list 确认报告 ID，或提供 review_id / chapter_number / draft_id。',
-      'No matching review report was found; use list to confirm the report ID, or pass review_id / chapter_number / draft_id.',
+      `没有找到匹配的审稿报告。请求 review_id=${reviewId ?? '无'}，chapter_number=${chapterNumber ?? '无'}，draft_id=${draftId ?? '无'}。当前可用报告：${ReviewRepository.listSummaries().map(item => `ID ${item.id} / 第${item.chapterNumber}章`).join('、') || '无'}。`,
+      `No matching review report was found. Requested review_id=${reviewId ?? 'none'}, chapter_number=${chapterNumber ?? 'none'}, draft_id=${draftId ?? 'none'}. Available reports: ${ReviewRepository.listSummaries().map(item => `ID ${item.id} / chapter ${item.chapterNumber}`).join(', ') || 'none'}.`,
     ))
   }
   const full = ReviewRepository.getFull(meta.id)
   if (!full) {
     throw new Error(text(
-      `审稿报告 ${meta.id} 的正文读取失败。`,
-      `The body of review report ${meta.id} could not be read.`,
+      isProjectDatabaseOpen()
+        ? `审稿报告 ${meta.id} 的正文读取失败：报告元数据存在，但完整记录已不在数据库中。`
+        : `审稿报告 ${meta.id} 的正文读取失败：项目数据库当前未打开。`,
+      isProjectDatabaseOpen()
+        ? `The body of review report ${meta.id} could not be read: metadata exists, but the full record is no longer in the database.`
+        : `The body of review report ${meta.id} could not be read: the project database is not open.`,
     ))
   }
   return full
 }
 
+export interface ManageReviewReportsToolOptions {
+  readOnly?: boolean
+}
+
 export function createManageReviewReportsTool(
   language: WritingLanguage,
   rendererAction: RendererActionSink,
+  options: ManageReviewReportsToolOptions = {},
 ): AgentTool<ReturnType<typeof buildSchema>> {
   const isEn = language === 'en-US'
   const text = (zhCN: string, enUS: string) => writingLanguageText(language, zhCN, enUS)
@@ -222,13 +295,20 @@ export function createManageReviewReportsTool(
     name: 'manage_review_reports',
     label: 'Manage Review Reports',
     description: isEn
-      ? 'Review report manager: action "list" lists report metadata and supports filtering by review_id, draft_id, or chapter_number; action "read" returns the report body (summary, severity-rated items with verbatim quotes, and chapter-goal verification) for a review_id, or the latest report for a chapter_number / draft_id; action "close" closes open review report tabs. Use delete_review_report to permanently delete a report.'
-      : '审稿报告管理工具：action "list" 列出报告元数据，可按 review_id、draft_id 或 chapter_number 过滤；action "read" 读取报告正文（摘要、带原文引用的分级问题清单、章节目标核验），可用 review_id 精确读取，或按 chapter_number / draft_id 读取最新一份；action "close" 关闭主工作区中已打开的审稿报告 Tab。永久删除报告请使用 delete_review_report。',
+      ? 'Review report manager: list/read reports, list unresolved items, mark an item fixed/still_open/wont_fix against a later draft, and close open report tabs. Use delete_review_report to permanently delete a report.'
+      : '审稿报告管理工具：列出/读取报告、列出尚未销项的问题、按后续草稿把条目标记为已修复/仍在/不修，以及关闭已打开的报告 Tab。永久删除报告请使用 delete_review_report。',
     parameters: schema,
+    isWriteOperation: isManageReviewReportsWrite,
     execute: async (_id, params) => {
       requireOpenProject(text)
 
       const action = resolveReviewReportAction(String(params.action ?? 'list').toLowerCase().trim())
+      if (options.readOnly && action === 'resolve_item') {
+        throw new Error(text(
+            '当前助手只能读取审稿报告，不能销项。',
+            'This assistant can only read review reports and cannot resolve items.',
+        ))
+      }
       const reviewId = params.review_id
       const draftId = params.draft_id
       const chapterNumber = params.chapter_number
@@ -259,6 +339,112 @@ export function createManageReviewReportsTool(
         }
       }
 
+      if (action === 'check_book') {
+        const items = checkBookConsistency()
+        if (items.length === 0) {
+          return {
+            content: [{ type: 'text', text: text(
+              '全书核对没有发现待确认矛盾。已对照登记表、同一对象的跨章数量和角色称呼。若登记表为空，请先 seed_records 或 append_ledger，再重新核对。',
+              'Book-wide check found no pending contradictions. Ledger values, same-object counts, and character titles were compared. If the ledger is empty, seed_records or append_ledger first, then check again.',
+            ) }],
+            details: { ok: true, empty: true, action, items: [] },
+          }
+        }
+        return {
+          content: [{ type: 'text', text: [
+            text(`### 全书待确认矛盾（${items.length} 条）`, `### Book-wide pending contradictions (${items.length})`),
+            text('这些只是待确认项，不会自动改事实。', 'These are pending items only; facts are not changed automatically.'),
+            ...items.map(item => `- [${item.kind}] ${item.subject} · ${item.detail} · ${item.excerpt}`),
+          ].join('\n') }],
+          details: { ok: true, action, total: items.length, items },
+        }
+      }
+
+      if (action === 'list_open') {
+        const reports = ReviewRepository.listSummaries({ reviewId, draftId, chapterNumber })
+          .filter(item => item.kind !== 'confirmation')
+        const openItems: Array<Record<string, unknown>> = []
+        const lines: string[] = []
+        for (const report of reports) {
+          const full = ReviewRepository.getFull(report.id)
+          if (!full) continue
+          for (const item of extractReviewItems(full)) {
+            const status = resolutionStatusOf(full.id, item.itemId)
+            if (status === 'fixed' || status === 'wont_fix') continue
+            openItems.push({
+              reviewId: full.id,
+              chapterNumber: report.chapterNumber,
+              itemId: item.itemId,
+              status,
+              severity: item.severity,
+              description: item.description,
+            })
+            const adopted = DraftRepository.getAdoptedByChapter(report.chapterNumber)
+            const versionNote = adopted
+              ? text(
+                ` · 报告基于 v${report.draftVersion} · 当前采用 v${adopted.version}`,
+                ` · report on v${report.draftVersion} · adopted v${adopted.version}`,
+              )
+              : ''
+            lines.push(text(
+              `- 报告 ${full.id} 第 ${report.chapterNumber} 章 ${item.itemId} [${item.severity}] ${status}${versionNote}：${item.description}`,
+              `- Report ${full.id} chapter ${report.chapterNumber} ${item.itemId} [${item.severity}] ${status}${versionNote}: ${item.description}`,
+            ))
+          }
+        }
+        return {
+          content: [{ type: 'text', text: lines.length === 0
+            ? text('当前没有尚未销项的审稿问题。', 'There are no unresolved review items.')
+            : `${text('### 尚未销项的审稿问题', '### Unresolved review items')}\n${lines.join('\n')}` }],
+          details: { action, total: openItems.length, items: openItems },
+        }
+      }
+
+      if (action === 'resolve_item') {
+        const full = resolveReviewForRead(reviewId, draftId, chapterNumber, text)
+        const itemId = String(params.item_id ?? '').trim()
+        const status = String(params.item_status ?? '').trim() as ReviewItemStatus
+        const items = extractReviewItems(full)
+        const itemIndex = parseReviewItemIndex(itemId)
+        if (itemIndex === null || !items[itemIndex]) {
+          throw new Error(text(
+            'resolve_item 需要有效的 item_id，例如 item-1。可先 read 报告查看条目编号。',
+            'resolve_item requires a valid item_id such as item-1. Read the report first to see item IDs.',
+          ))
+        }
+        if (!REVIEW_ITEM_STATUSES.includes(status) || status === 'open') {
+          throw new Error(text(
+            'item_status 必须是 fixed、still_open 或 wont_fix',
+            'item_status must be fixed, still_open, or wont_fix',
+          ))
+        }
+        const checkedDraftId = params.checked_draft_id ?? draftId
+        if (checkedDraftId !== undefined) {
+          const checked = DraftRepository.getMeta(checkedDraftId)
+          if (!checked) {
+            throw new Error(text(
+              `核对草稿不存在：checked_draft_id=${checkedDraftId}。`,
+              `The checked draft was not found: checked_draft_id=${checkedDraftId}.`,
+            ))
+          }
+        }
+        const saved = ReviewItemResolutionRepository.upsert({
+          reviewId: full.id,
+          itemId,
+          status,
+          checkedDraftId: checkedDraftId ?? null,
+          evidence: params.evidence,
+          note: params.note,
+        })
+        return {
+          content: [{ type: 'text', text: text(
+            `已将审稿报告 ${full.id} 的 ${itemId} 标记为 ${status}。`,
+            `Marked review report ${full.id} ${itemId} as ${status}.`,
+          ) }],
+          details: { action, resolution: saved },
+        }
+      }
+
       if (action === 'read') {
         const full = resolveReviewForRead(reviewId, draftId, chapterNumber, text)
         const draft = DraftRepository.getMeta(full.baseDraftId)
@@ -286,8 +472,8 @@ export function createManageReviewReportsTool(
         const meta = ReviewRepository.getMeta(reviewId)
         if (!meta) {
           throw new Error(text(
-            `未找到 ID 为 ${reviewId} 的审稿报告。`,
-            `Review report with ID ${reviewId} was not found.`,
+            `未找到 ID 为 ${reviewId} 的审稿报告。当前可用报告：${ReviewRepository.listSummaries().map(item => `ID ${item.id}`).join('、') || '无'}。`,
+            `Review report with ID ${reviewId} was not found. Available reports: ${ReviewRepository.listSummaries().map(item => `ID ${item.id}`).join(', ') || 'none'}.`,
           ))
         }
         const targetChapter = chapterNumber
@@ -341,9 +527,25 @@ function buildSchema(language: WritingLanguage) {
   return Type.Object({
     action: Type.Optional(StringEnum(REVIEW_REPORT_ACTIONS, {
       description: text(
-        '操作类型："list" 列出审稿报告元数据（默认）；"read" 读取报告正文（摘要、问题清单与章节目标核验）；"close" 关闭主工作区中已打开的审稿报告 Tab。',
-        'Operation: "list" lists review report metadata (default); "read" returns the report body with summary, items, and chapter-goal verification; "close" closes open review report tabs in the main workspace.',
+        '操作类型："list" 列出审稿报告；"read" 读取报告正文；"list_open" 列出尚未销项的问题；"resolve_item" 按后续草稿标记条目；"check_book" 全书待确认矛盾；"close" 关闭已打开的审稿报告 Tab。',
+        'Operation: "list", "read", "list_open", "resolve_item", "check_book" (same-object book-wide pending contradictions), or "close".',
       ),
+    })),
+    item_id: Type.Optional(Type.String({
+      description: text('审稿条目 ID，例如 item-1。resolve_item 必填。', 'Review item ID such as item-1. Required for resolve_item.'),
+    })),
+    item_status: Type.Optional(StringEnum(['fixed', 'still_open', 'wont_fix'] as const, {
+      description: text('resolve_item 的处理结果：fixed 已修复，still_open 仍在，wont_fix 不修。', 'Resolution for resolve_item: fixed, still_open, or wont_fix.'),
+    })),
+    checked_draft_id: Type.Optional(Type.Integer({
+      minimum: 1,
+      description: text('核对时所依据的草稿 ID。', 'Draft ID used when checking whether the item was fixed.'),
+    })),
+    evidence: Type.Optional(Type.String({
+      description: text('销项证据，例如当前稿中对应的新句子。', 'Evidence for the resolution, such as the replacement sentence in the current draft.'),
+    })),
+    note: Type.Optional(Type.String({
+      description: text('销项备注。', 'Optional resolution note.'),
     })),
     review_id: Type.Optional(Type.Integer({
       minimum: 1,

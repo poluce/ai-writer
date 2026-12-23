@@ -65,7 +65,12 @@ async function fillCoreOutline(value: string) {
 }
 
 async function startEditingCoreOutline(value: string) {
-  await act(async () => page.getByRole('button', { name: '编辑', exact: true }).first().click())
+  await act(async () => {
+    const sectionEdit = Array.from(document.querySelectorAll('button'))
+      .find(button => button.textContent?.trim() === '编辑' && !button.hasAttribute('aria-expanded'))
+    if (!(sectionEdit instanceof HTMLButtonElement)) throw new Error('核心大纲编辑按钮缺失')
+    sectionEdit.click()
+  })
   await fillCoreOutline(value)
 }
 

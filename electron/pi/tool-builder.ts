@@ -10,6 +10,7 @@ import { createManageDraftsTool, resolveDraftAction, type DraftAction } from './
 import { createManageReviewReportsTool } from './tools/manage-review-reports.tool'
 import { createDeleteReviewReportTool } from './tools/delete-review-report.tool'
 import { createReadProjectStateTool } from './tools/read-project-state.tool'
+import { createReadProjectInformationTool } from './tools/read-project-information.tool'
 import { createSearchKnowledgeTool } from './tools/search-knowledge.tool'
 import { createManageKnowledgeBaseTool } from './tools/manage-knowledge-base.tool'
 import { createReadFileTool } from './tools/read-file.tool'
@@ -19,6 +20,7 @@ import { createOpenEditorTool } from './tools/open-editor.tool'
 import { createProposeChapterBlueprintTool } from './tools/propose-chapter-blueprint.tool'
 import { createManageCharactersTool } from './tools/manage-characters.tool'
 import { createManageMcpTool } from './tools/manage-mcp.tool'
+import { createManageAssistantModelsTool } from './tools/manage-assistant-models.tool'
 import { createWebFetchTool } from './tools/web-fetch.tool'
 import { buildMcpAgentTools } from './tools/mcp.tool'
 import { createReadContinuityFactsTool } from './tools/read-continuity-facts.tool'
@@ -38,6 +40,7 @@ import {
 } from './source-freshness'
 import { filterAgentSkillCatalog, type AgentSkillCatalogEntry } from '../../src/shared/agent-skills'
 import type { AssistantType } from '../../src/shared/agent-conversation-archive'
+import { completeToolResult, describeToolFailure } from './tools/tool-outcome'
 
 export type { AssistantDelegateHandler, DelegatableAssistantType }
 
@@ -58,6 +61,7 @@ export function sequentialToolNames(): ReadonlySet<string> {
     'manage_characters',
     'manage_narrative_threads',
     'manage_mcp',
+    'manage_assistant_models',
     'manage_skills',
     'manage_knowledge_base',
     'submit_chapter_review',
@@ -75,6 +79,28 @@ export function sequentialToolNames(): ReadonlySet<string> {
 export function withExecutionMode<T extends { name: string; executionMode?: 'sequential' | 'parallel' }>(tool: T): T {
   const sequential = sequentialToolNames().has(tool.name) || tool.name.startsWith('mcp__')
   return sequential ? { ...tool, executionMode: 'sequential' as const } : tool
+}
+
+export function withCompleteToolResults<T extends {
+  name: string
+  execute: (...args: never[]) => unknown
+}>(tool: T, language: WritingLanguage): T {
+  return {
+    ...tool,
+    execute: async (...args: never[]) => {
+      try {
+        const result = await tool.execute(...args)
+        return completeToolResult(
+          result,
+          language === 'en-US'
+            ? `${tool.name} returned no text. The query may be empty or the tool produced no readable output. Retry with explicit parameters, or call a list/read action first.`
+            : `${tool.name} 没有返回可读结果。查询可能为空，或工具没有产出说明。请带上明确参数重试，或先调用 list / read 查看现状。`,
+        )
+      } catch (error) {
+        return describeToolFailure(tool.name, error, language)
+      }
+    },
+  }
 }
 
 /**
@@ -99,6 +125,7 @@ export function buildAgentTools(
     createManageReviewReportsTool(language, rendererAction),
     createDeleteReviewReportTool(language, rendererAction),
     createReadProjectStateTool(language),
+    createReadProjectInformationTool(language),
     createReadNarrativeThreadsTool(language),
     createManageNarrativeThreadsTool(language),
     createSearchKnowledgeTool(language),
@@ -109,6 +136,7 @@ export function buildAgentTools(
     createProposeChapterBlueprintTool(language, rendererAction),
     createManageCharactersTool(language, rendererAction),
     createManageMcpTool(language),
+    createManageAssistantModelsTool(language, rendererAction),
     createWebFetchTool(language),
     createManageSkillsTool(language, skills, skillRoots),
     ...buildMcpAgentTools(language),
@@ -118,7 +146,7 @@ export function buildAgentTools(
     tools.push(createDelegateToAssistantTool(language, delegateHandler, rendererAction))
   }
 
-  return tools.map(withExecutionMode)
+  return tools.map(tool => withCompleteToolResults(withExecutionMode(tool), language))
 }
 
 /**
@@ -138,6 +166,7 @@ export function buildArchitectAgentTools(
     createReadArchitectureTool(language),
     createReadBlueprintTool(language),
     createReadProjectStateTool(language),
+    createReadProjectInformationTool(language),
     createReadNarrativeThreadsTool(language),
     createManageNarrativeThreadsTool(language),
     createSearchKnowledgeTool(language),
@@ -151,7 +180,7 @@ export function buildArchitectAgentTools(
     createManageSkillsTool(language, options.skills ?? [], options.skillRoots ?? [], {
       assistantType: 'architect',
     }),
-  ].map(withExecutionMode)
+  ].map(tool => withCompleteToolResults(withExecutionMode(tool), language))
 }
 
 /**
@@ -171,6 +200,7 @@ export function buildBlueprintAgentTools(
     createReadContinuityFactsTool(language),
     createReadNarrativeThreadsTool(language),
     createReadProjectStateTool(language),
+    createReadProjectInformationTool(language),
     createReadArchitectureTool(language),
     createManageCharactersTool(language, rendererAction),
     createSearchKnowledgeTool(language),
@@ -181,7 +211,7 @@ export function buildBlueprintAgentTools(
     createManageSkillsTool(language, options.skills ?? [], options.skillRoots ?? [], {
       assistantType: 'blueprint',
     }),
-  ].map(withExecutionMode)
+  ].map(tool => withCompleteToolResults(withExecutionMode(tool), language))
 }
 
 /**
@@ -197,6 +227,7 @@ export function buildReviewAgentTools(
 ): AnyAgentTool[] {
   return [
     createReadProjectStateTool(language),
+    createReadProjectInformationTool(language),
     createReadArchitectureTool(language),
     createReadBlueprintTool(language),
     createReadContinuityFactsTool(language),
@@ -208,13 +239,13 @@ export function buildReviewAgentTools(
     createListFilesTool(language),
     createOpenEditorTool(language, rendererAction),
     // 报告写入后必须能读回：审稿助手也挂报告读取工具。
-    createManageReviewReportsTool(language, rendererAction),
+    createManageReviewReportsTool(language, rendererAction, { readOnly: true }),
     createSubmitChapterReviewTool(language, rendererAction),
     // 审稿助手可以维护技能（技能库写入不属于项目事实修改）。
     createManageSkillsTool(language, options.skills ?? [], options.skillRoots ?? [], {
       assistantType: 'review',
     }),
-  ].map(withExecutionMode)
+  ].map(tool => withCompleteToolResults(withExecutionMode(tool), language))
 }
 
 /**
@@ -230,14 +261,17 @@ export function buildWriterAgentTools(
 ): AnyAgentTool[] {
   return [
     createReadProjectStateTool(language),
+    createReadProjectInformationTool(language),
     createReadArchitectureTool(language),
     createReadBlueprintTool(language),
     createReadContinuityFactsTool(language),
     createReadNarrativeThreadsTool(language),
     createManageNarrativeThreadsTool(language),
     createManageDraftsTool(language, rendererAction),
+    createManageReviewReportsTool(language, rendererAction),
     createManageCharactersTool(language, rendererAction),
     createSearchKnowledgeTool(language),
+    createManageKnowledgeBaseTool(language),
     createReadFileTool(language),
     createListFilesTool(language),
     createOpenEditorTool(language, rendererAction),
@@ -245,7 +279,7 @@ export function buildWriterAgentTools(
     createManageSkillsTool(language, options.skills ?? [], options.skillRoots ?? [], {
       assistantType: 'writer',
     }),
-  ].map(withExecutionMode)
+  ].map(tool => withCompleteToolResults(withExecutionMode(tool), language))
 }
 
 export interface AssistantToolKitOptions {
@@ -301,8 +335,22 @@ function resolveDraftMutation(params: Record<string, unknown>): DraftAction {
 
 function requiredDraftWriteReads(chapterNumber: number, language: WritingLanguage) {
   const params = { chapter_number: chapterNumber }
-  const request: SourceReadRequest = { toolName: 'read_blueprint', params }
-  return [{ request, label: describeSourceRead('read_blueprint', params, language) }]
+  const blueprint: SourceReadRequest = { toolName: 'read_blueprint', params }
+  const projectInformation: SourceReadRequest = { toolName: 'read_project_information', params: {} }
+  return [
+    { request: blueprint, label: describeSourceRead('read_blueprint', params, language) },
+    { request: projectInformation, label: describeSourceRead('read_project_information', {}, language) },
+  ]
+}
+
+function freshnessParamsForTool(toolName: string, params: Record<string, unknown>): Record<string, unknown> {
+  if (toolName !== 'read_project_information') return params
+  return {}
+}
+
+function shouldRecordFreshnessRead(toolName: string, params: Record<string, unknown>): boolean {
+  if (toolName !== 'read_project_information') return true
+  return params.since_revision === undefined
 }
 
 function freshnessRefusalResult(violations: readonly FreshnessViolation[], language: WritingLanguage) {
@@ -331,7 +379,10 @@ export function withSourceFreshnessGuard(
     reread: async (request) => {
       const tool = originals.get(request.toolName)
       if (!tool) throw new Error(`Source freshness cannot re-read ${request.toolName}`)
-      const result = await tool.execute('source-freshness-reread', request.params as never)
+      const result = await tool.execute(
+        'source-freshness-reread',
+        freshnessParamsForTool(request.toolName, request.params as Record<string, unknown>) as never,
+      )
       return toolResultText(result)
     },
   })
@@ -358,10 +409,11 @@ export function withSourceFreshnessGuard(
         const result = await tool.execute(toolCallId, params as never)
         if (writes) {
           await guard.rebaseline()
-        } else {
+        } else if (shouldRecordFreshnessRead(tool.name, record)) {
+          const freshnessParams = freshnessParamsForTool(tool.name, record)
           guard.record(
-            { toolName: tool.name, params: record },
-            describeSourceRead(tool.name, record, language),
+            { toolName: tool.name, params: freshnessParams },
+            describeSourceRead(tool.name, freshnessParams, language),
             toolResultText(result),
           )
         }
@@ -390,9 +442,11 @@ export function confirmationToolNames(): ReadonlySet<string> {
     'manage_characters',
     'manage_narrative_threads',
     'manage_mcp',
+    'manage_assistant_models',
     'manage_skills',
     'manage_knowledge_base',
     'submit_chapter_review',
+    'manage_review_reports',
     'delete_review_report',
     'delegate_to_assistant',
   ])

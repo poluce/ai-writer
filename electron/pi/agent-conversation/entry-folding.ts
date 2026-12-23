@@ -1,13 +1,13 @@
 import type { PersistedAgentMessage } from '../../../src/shared/agent-conversation-archive'
 import { extractAuthorMessageText } from '../../../src/services/agent/l1-context'
-import type { PiSessionEntry } from '../agent-session-store'
+import type { PiSessionEntry } from './session-entry'
 
 /**
  * 将底层原始 Entry 事件列表折叠转换为符合前端展示的气泡消息结构。
  * 严格保持时间升序（最早消息在前，最新消息在后）。
  *
  * 纯函数：不读取/写入任何持久化状态，也不修改入参数组；仅缺少时间戳的坏数据会回退到
- * 当前时间。durable 条目先由 `durableEntriesToLegacyEntries` 还原成旧条目形状再交给这里。
+ * 当前时间。durable 条目先由 `durableEntriesToSessionEntries` 还原成折叠用形状再交给这里。
  */
 export function foldEntriesToMessages(entries: readonly PiSessionEntry[]): PersistedAgentMessage[] {
   // 必须严格按序列号/时间戳升序排序，杜绝底层倒序扫描带来的错位

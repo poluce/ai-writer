@@ -66,8 +66,8 @@ describe('readable theme text contrast contract', () => {
   })
 
   it('uses the shared high-contrast caret token in the manuscript editor too', () => {
-    const manuscriptCss = readFileSync(resolve(process.cwd(), 'src/components/editor/novel-editor.css'), 'utf8')
-    expect(manuscriptCss).toContain('caret-color: var(--color-editor-caret, var(--color-text))')
+    const manuscriptTheme = readFileSync(resolve(process.cwd(), 'src/components/editor/editor-theme.ts'), 'utf8')
+    expect(manuscriptTheme).toContain('borderLeftColor: "var(--color-editor-caret, var(--color-text))"')
   })
 
   it.each([

@@ -59,10 +59,10 @@ export default function DraftBoxGroup({
         className="tree-item gap-1.5 cursor-pointer select-none"
         style={{ paddingLeft: 8 }}
         onClick={() => setOpen(v => !v)}
-        title={text('草稿箱：AI 生成后的章节草稿在此管理，定稿后进入正文章节', 'Draft box: manage AI-generated drafts here. Finalized drafts move to the manuscript.')}
+        title={text('草稿：AI 生成后的章节草稿在此管理，定稿后进入正文', 'Drafts: manage AI-generated drafts here. Finalized drafts move to the manuscript.')}
       >
         <FilePen size={14} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />
-        <span className="text-sm font-medium truncate" style={{ color: 'var(--color-text)' }}>{text('草稿箱', 'Draft box')}</span>
+        <span className="text-sm font-medium truncate" style={{ color: 'var(--color-text)' }}>{text('草稿', 'Drafts')}</span>
         <span className="inline-flex items-center p-0.5" style={{ color: 'var(--color-text-muted)' }}>
           {open
             ? <ChevronDown size={12} />
@@ -83,7 +83,7 @@ export default function DraftBoxGroup({
               className="text-xs py-1"
               style={{ paddingLeft: 24, color: 'var(--color-text-muted)' }}
             >
-              {text('暂无草稿（从章节细纲点击「写作此章」创作）', 'No drafts. Use “Write chapter” from a chapter brief.')}
+              {text('暂无', 'None')}
             </div>
           ) : (
             chapterNums.map(chNum => (

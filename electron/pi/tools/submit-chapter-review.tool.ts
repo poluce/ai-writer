@@ -22,7 +22,14 @@ import {
   normalizeChapterGoalReview,
 } from '../../../src/shared/chapter-goal-review'
 import type { DraftStatus } from '../../../src/shared/draft-status'
-import { normalizeReviewContract } from '../../../src/shared/review-contract'
+import {
+  REVIEW_DESCRIPTION_MAX_CHARACTERS,
+  REVIEW_ITEM_MAX_COUNT,
+  REVIEW_ITEM_MIN_COUNT,
+  REVIEW_QUOTE_MAX_CHARACTERS,
+  REVIEW_SUMMARY_MAX_CHARACTERS,
+  normalizeReviewContract,
+} from '../../../src/shared/review-contract'
 import {
   writingLanguageText,
   type WritingLanguage,
@@ -77,6 +84,73 @@ interface SubmitChapterReviewDetails {
   itemCount: number
 }
 
+function characterCount(value: string): number {
+  return Array.from(value.trim()).length
+}
+
+function describeReviewContractFailure(
+  summary: unknown,
+  items: unknown,
+  english = false,
+): string {
+  if (typeof summary !== 'string' || !summary.trim()) {
+    return english ? 'summary is empty.' : 'summary 为空。'
+  }
+  if (characterCount(summary) > REVIEW_SUMMARY_MAX_CHARACTERS) {
+    return english
+      ? `summary has ${characterCount(summary)} characters; the limit is ${REVIEW_SUMMARY_MAX_CHARACTERS}.`
+      : `summary 有 ${characterCount(summary)} 字，上限 ${REVIEW_SUMMARY_MAX_CHARACTERS} 字。`
+  }
+  if (!Array.isArray(items)) {
+    return english ? 'items is not a list.' : 'items 不是列表。'
+  }
+  if (items.length < REVIEW_ITEM_MIN_COUNT || items.length > REVIEW_ITEM_MAX_COUNT) {
+    return english
+      ? `items has ${items.length} entries; the allowed range is ${REVIEW_ITEM_MIN_COUNT}-${REVIEW_ITEM_MAX_COUNT}.`
+      : `items 有 ${items.length} 条，允许 ${REVIEW_ITEM_MIN_COUNT}-${REVIEW_ITEM_MAX_COUNT} 条。`
+  }
+  for (const [index, item] of items.entries()) {
+    const label = english ? `item ${index + 1}` : `第 ${index + 1} 条`
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return english ? `${label} is not an object.` : `${label}不是对象。`
+    }
+    const record = item as Record<string, unknown>
+    if (typeof record.category !== 'string' || !record.category.trim()) {
+      return english ? `${label} is missing category.` : `${label}缺少 category。`
+    }
+    if (record.severity !== 'error' && record.severity !== 'warning' && record.severity !== 'pass') {
+      return english
+        ? `${label} severity "${String(record.severity)}" is invalid.`
+        : `${label}的 severity「${String(record.severity)}」无效。`
+    }
+    if (typeof record.description !== 'string' || !record.description.trim()) {
+      return english ? `${label} description is empty.` : `${label}的 description 为空。`
+    }
+    if (characterCount(record.description) > REVIEW_DESCRIPTION_MAX_CHARACTERS) {
+      return english
+        ? `${label} description has ${characterCount(record.description)} characters; the limit is ${REVIEW_DESCRIPTION_MAX_CHARACTERS}.`
+        : `${label}的 description 有 ${characterCount(record.description)} 字，上限 ${REVIEW_DESCRIPTION_MAX_CHARACTERS} 字。`
+    }
+    if (record.severity === 'pass') {
+      if (record.quote !== undefined) {
+        return english ? `${label} is pass and must not include a quote.` : `${label}是 pass，不能带 quote。`
+      }
+      continue
+    }
+    if (typeof record.quote !== 'string' || !record.quote.trim()) {
+      return english
+        ? `${label} is ${record.severity} and is missing a verbatim quote.`
+        : `${label}是 ${record.severity}，缺少原文引用 quote。`
+    }
+    if (characterCount(record.quote) > REVIEW_QUOTE_MAX_CHARACTERS) {
+      return english
+        ? `${label} quote has ${characterCount(record.quote)} characters; the limit is ${REVIEW_QUOTE_MAX_CHARACTERS}.`
+        : `${label}的 quote 有 ${characterCount(record.quote)} 字，上限 ${REVIEW_QUOTE_MAX_CHARACTERS} 字。`
+    }
+  }
+  return english ? 'the submitted fields do not match the review contract.' : '提交字段与审稿合同不一致。'
+}
+
 /**
  * 审稿助手唯一的写工具：把对话中形成的审稿结论落成一条 reviews 记录，
  * 并打开现有审稿报告面板。
@@ -101,13 +175,19 @@ export function createSubmitChapterReviewTool(
     isWriteOperation: () => true,
     execute: async (_id, params) => {
       if (!capturePiProjectContext()) {
-        throw new Error(text('未打开小说项目', 'No novel project is currently open'))
+        throw new Error(text(
+          '未打开小说项目：capturePiProjectContext() 没有返回当前项目会话。',
+          'No novel project is currently open: capturePiProjectContext() returned no project session.',
+        ))
       }
 
       const writingLanguage = ProjectCoreRepository.get()?.writingLanguage ?? language
       const chapterNumber = params.chapter_number
       if (!Number.isInteger(chapterNumber) || chapterNumber < 1) {
-        throw new Error(text('chapter_number 必须是从 1 开始的正整数', 'chapter_number must be an integer starting at 1'))
+        throw new Error(text(
+          'chapter_number 必须是从 1 开始的正整数。',
+          'chapter_number must be an integer starting at 1.',
+        ))
       }
 
       const meta = params.draft_id
@@ -115,8 +195,8 @@ export function createSubmitChapterReviewTool(
         : DraftRepository.getLatestByChapter(chapterNumber)
       if (!meta) {
         throw new Error(text(
-          `找不到第 ${chapterNumber} 章的草稿；请先用 manage_drafts 读取确认。`,
-          `No draft was found for Chapter ${chapterNumber}; confirm with manage_drafts first.`,
+          `找不到第 ${chapterNumber} 章的草稿。请求 draft_id=${params.draft_id ?? '无'}。当前有草稿的章节：${[...new Set(DraftRepository.listAll().map(draft => draft.chapterNumber))].sort((a, b) => a - b).join('、') || '无'}。`,
+          `No draft was found for Chapter ${chapterNumber}. Requested draft_id=${params.draft_id ?? 'none'}. Chapters that currently have drafts: ${[...new Set(DraftRepository.listAll().map(draft => draft.chapterNumber))].sort((a, b) => a - b).join(', ') || 'none'}.`,
         ))
       }
       if (meta.chapterNumber !== chapterNumber) {
@@ -128,8 +208,8 @@ export function createSubmitChapterReviewTool(
       const full = DraftRepository.getFull(meta.id)
       if (!full) {
         throw new Error(text(
-          '读取草稿正文失败；请先确认草稿仍然存在。',
-          'The draft body could not be read; confirm the draft still exists.',
+          `读取草稿正文失败：草稿 ID ${meta.id}（第 ${meta.chapterNumber} 章 v${meta.version}）的记录在读取元数据后消失。`,
+          `The draft body could not be read: draft ID ${meta.id} (Chapter ${meta.chapterNumber} v${meta.version}) disappeared after its metadata was read.`,
         ))
       }
 
@@ -142,8 +222,8 @@ export function createSubmitChapterReviewTool(
         }) as unknown as ReviewLike
       } catch {
         throw new Error(text(
-          '审稿报告不符合合同：summary 最多 120 字；items 需 1-10 条；每条 description 最多 200 字且非空；error / warning 必须带 quote（引用原文，最多 160 字），pass 不带 quote。请修正后重新提交。',
-          'The review report does not match the contract: summary must be at most 120 chars; items must be 1-10; each description must be non-empty and at most 200 chars; error/warning require a verbatim quote (max 160 chars); pass must not include a quote. Fix and resubmit.',
+          `审稿报告不符合合同：${describeReviewContractFailure(params.summary, params.items)}`,
+          `The review report does not match the contract: ${describeReviewContractFailure(params.summary, params.items, true)}`,
         ))
       }
 

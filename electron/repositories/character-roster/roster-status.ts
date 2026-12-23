@@ -40,14 +40,23 @@ export function deriveRosterStatus(
       return entries.length === 0 && !!meta.legacy_markdown.trim()
         ? 'legacy_repair_required'
         : 'inconsistent'
-    case 'ready':
-      // #83 起，read/commit 是唯一写入 seam。投影和包含 currentState 的
-      // 完整事实哈希都必须与表内事实一致，才能让 UI/工作流继续写入。
-      if (
-        meta.projection_hash !== hashRosterText(renderedMarkdown)
-        || meta.fact_hash !== rosterFactHash([...entries])
-        || currentProjection !== renderedMarkdown
-      ) return 'inconsistent'
-      return entries.length > 0 ? 'ready' : 'empty'
+    case 'ready': {
+      // #83 起，read/commit 是唯一写入 seam。事实哈希必须与表内角色卡一致。
+      // 若角色卡未改、库内投影也仍与当时哈希相符，只是展示文案随标签或语言
+      // 重绘，则视为可继续写入；下一次 commit 会按当前规则重写投影。
+      const factsMatch = meta.fact_hash === rosterFactHash([...entries])
+      if (!factsMatch) return 'inconsistent'
+      const storedProjectionIntact = meta.projection_hash === hashRosterText(currentProjection)
+      const rendererCurrent = (
+        meta.projection_hash === hashRosterText(renderedMarkdown)
+        && currentProjection === renderedMarkdown
+      )
+      if (rendererCurrent) return entries.length > 0 ? 'ready' : 'empty'
+      // 角色卡未改、库内投影也仍是当时写下的原文，只是当前渲染标签变了。
+      if (storedProjectionIntact && entries.length > 0 && renderedMarkdown !== currentProjection) {
+        return 'ready'
+      }
+      return 'inconsistent'
+    }
   }
 }

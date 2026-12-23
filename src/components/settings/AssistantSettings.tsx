@@ -23,6 +23,7 @@ import {
 import type { AssistantPromptBlockView } from '../../shared/agent-prompt'
 import type { AssistantType } from '../../shared/agent-conversation-archive'
 import { confirm } from '../../shared/dialog-port'
+import { projectRulesFileName } from '../../shared/project-agents-file'
 import { resolveWritingLanguage, type WritingLanguage } from '../../shared/writing-language'
 import { useI18n } from '../i18n/use-i18n'
 import { useProjectStore } from '../../stores/project-store'
@@ -34,8 +35,8 @@ import { agentSystemPrompt } from '../../services/clients/agent-client'
 
 type Scope = 'global' | 'project'
 
-type ModuleSelection = AssistantModuleId | 'skill_catalog' | 'project_info'
-type GlobalModuleSelection = Exclude<ModuleSelection, 'project_info'>
+type ModuleSelection = AssistantModuleId | 'skill_catalog' | 'project_info' | 'agents_file'
+type GlobalModuleSelection = Exclude<ModuleSelection, 'project_info' | 'agents_file'>
 
 const MODULES: AssistantModuleId[] = ['hard_rules', 'identity', 'work_rules']
 
@@ -48,6 +49,7 @@ export default function AssistantSettings(): ReactElement {
     ? captureProjectSession({ id: projectId, path: projectPath })
     : null
   const projectWritingLanguage = resolveWritingLanguage(project?.novelConfig.writingLanguage)
+  const rulesFileName = projectRulesFileName(projectWritingLanguage)
 
   const [languageSelection, setLanguageSelection] = useState<{
     projectId: string | null
@@ -70,6 +72,7 @@ export default function AssistantSettings(): ReactElement {
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const [skillBlock, setSkillBlock] = useState<AssistantPromptBlockView | null>(null)
   const [projectFactsBlock, setProjectFactsBlock] = useState<AssistantPromptBlockView | null>(null)
+  const [agentsFileBlock, setAgentsFileBlock] = useState<AssistantPromptBlockView | null>(null)
   const lastGlobalModule = useRef<GlobalModuleSelection>('hard_rules')
   const [showBuiltin, setShowBuiltin] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -80,9 +83,11 @@ export default function AssistantSettings(): ReactElement {
   const docFor = (id: AssistantModuleId) => docs.find((doc) => doc.id === id)
   const selectedText = module === 'project_info'
     ? (projectFactsBlock?.text ?? '')
-    : module === 'skill_catalog'
-      ? ''
-      : drafts[module]
+    : module === 'agents_file'
+      ? (agentsFileBlock?.text ?? '')
+      : module === 'skill_catalog'
+        ? ''
+        : drafts[module]
   const editingEnabled = module === 'hard_rules' || module === 'identity' || module === 'work_rules'
 
   function syncDrafts(nextDocs: AssistantModuleDoc[]): void {
@@ -114,9 +119,11 @@ export default function AssistantSettings(): ReactElement {
       }
       setSkillBlock(result.blocks?.find((block) => block.kind === 'skill_catalog') ?? null)
       setProjectFactsBlock(result.blocks?.find((block) => block.kind === 'project_facts') ?? null)
+      setAgentsFileBlock(result.blocks?.find((block) => block.kind === 'agents_file') ?? null)
     } catch {
       setSkillBlock(null)
       setProjectFactsBlock(null)
+      setAgentsFileBlock(null)
     }
   }
 
@@ -199,8 +206,8 @@ export default function AssistantSettings(): ReactElement {
     if (next === scope) return
     await flushPending()
     if (next === 'project') {
-      if (module !== 'project_info') lastGlobalModule.current = module
-      setModule('project_info')
+      if (module !== 'project_info' && module !== 'agents_file') lastGlobalModule.current = module
+      setModule('agents_file')
     } else {
       setModule(lastGlobalModule.current)
     }
@@ -297,7 +304,7 @@ export default function AssistantSettings(): ReactElement {
         </select>
         <span className="ml-auto text-[0.68rem]" style={{ color: 'var(--color-text-muted)' }}>
           {scope === 'project'
-            ? text(`${project?.name ?? '当前项目'} · 项目信息由项目数据自动生成`, `${project?.name ?? 'Current project'} · project facts are generated automatically`)
+            ? text(`${project?.name ?? '当前项目'} · 项目信息不进入系统提示`, `${project?.name ?? 'Current project'} · project facts stay out of the system prompt`)
             : projectSession
               ? text(`${project?.name ?? '当前项目'} · 编辑即自动保存`, `${project?.name ?? 'Current project'} · autosaved`)
               : text('未打开项目 · 仅可编辑全局配置', 'No project open · global edits only')}
@@ -329,9 +336,31 @@ export default function AssistantSettings(): ReactElement {
       <div className="flex flex-1 min-h-0 flex-col gap-3 lg:flex-row">
         <div className="flex w-full flex-row flex-wrap gap-1 lg:w-48 lg:flex-shrink-0 lg:flex-col lg:flex-nowrap">
           {scope === 'project' ? (
+            <>
             <button
-              className="text-left px-2.5 py-2 rounded-lg bg-[var(--color-panel)]"
-              style={{ border: '1px solid var(--color-border)' }}
+              onClick={() => setModule('agents_file')}
+              className="text-left px-2.5 py-2 rounded-lg"
+              style={{
+                border: `1px solid ${module === 'agents_file' ? 'var(--color-border)' : 'transparent'}`,
+                backgroundColor: module === 'agents_file' ? 'var(--color-panel)' : 'transparent',
+              }}
+            >
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-medium" style={{ color: 'var(--color-text)' }}>
+                  {text('规则文档', 'Rules document')}
+                </span>
+              </div>
+              <div className="text-[0.65rem] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                {`${(agentsFileBlock?.chars ?? 0).toLocaleString()} ${text('字符', 'chars')}`}
+              </div>
+            </button>
+            <button
+              onClick={() => setModule('project_info')}
+              className="text-left px-2.5 py-2 rounded-lg"
+              style={{
+                border: `1px solid ${module === 'project_info' ? 'var(--color-border)' : 'transparent'}`,
+                backgroundColor: module === 'project_info' ? 'var(--color-panel)' : 'transparent',
+              }}
             >
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-medium" style={{ color: 'var(--color-text)' }}>
@@ -342,6 +371,7 @@ export default function AssistantSettings(): ReactElement {
                 {`${(projectFactsBlock?.chars ?? 0).toLocaleString()} ${text('字符', 'chars')}`}
               </div>
             </button>
+            </>
           ) : (
             <>
           {MODULES.map((item) => {
@@ -392,7 +422,30 @@ export default function AssistantSettings(): ReactElement {
         </div>
 
         <div className="flex-1 min-w-0 flex flex-col gap-2 rounded-lg p-3" style={{ border: '1px solid var(--color-border)' }}>
-          {module === 'project_info' ? (
+          {module === 'agents_file' ? (
+            <>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+                  {text('规则文档', 'Rules document')}
+                </span>
+                <span className="ml-auto text-[0.65rem]" style={{ color: 'var(--color-text-muted)' }}>
+                  {`${(agentsFileBlock?.chars ?? 0).toLocaleString()} ${text('字符', 'chars')} · ${rulesFileName}`}
+                </span>
+              </div>
+              <p className="text-[0.7rem] m-0" style={{ color: 'var(--color-text-muted)' }}>
+                {text(
+                  `读取项目根目录 ${rulesFileName}。文件默认为空，可直接改写。非空内容只在会话重新加载或压缩后进入系统提示；之后的更新由助手用 read_file 读取。`,
+                  `Reads ${rulesFileName} in the project root. The file starts empty and can be edited. Non-empty content enters the system prompt only when the session is loaded or after compaction; later updates are read with read_file.`,
+                )}
+              </p>
+              <pre
+                className="flex-1 min-h-0 overflow-auto rounded-md p-2.5 text-[0.7rem] leading-relaxed whitespace-pre-wrap font-mono m-0"
+                style={{ backgroundColor: 'var(--color-hover)', color: 'var(--color-text-secondary)' }}
+              >
+                {agentsFileBlock?.text || text(`${rulesFileName} 目前为空。`, `${rulesFileName} is currently empty.`)}
+              </pre>
+            </>
+          ) : module === 'project_info' ? (
             <>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
@@ -404,8 +457,8 @@ export default function AssistantSettings(): ReactElement {
               </div>
               <p className="text-[0.7rem] m-0" style={{ color: 'var(--color-text-muted)' }}>
                 {text(
-                  '由项目数据自动生成，随设定实时更新，不可编辑。',
-                  'Generated from project data and updated automatically; this block is read-only.',
+                  '由项目数据自动生成，随设定实时更新，不可编辑。这段内容不进入系统提示。',
+                  'Generated from project data and updated automatically; this block is read-only and does not enter the system prompt.',
                 )}
               </p>
               <pre

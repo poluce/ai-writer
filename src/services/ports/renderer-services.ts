@@ -1,5 +1,8 @@
 import type { AgentEditorSnapshot, RendererAction, RendererActionResult } from '../../shared/agent-events'
-import type { ProjectSessionContext } from '../../shared/ipc-channels'
+import type { EditorTab, EditorTabSaveSnapshot } from '../../shared/contracts/editor-tab'
+import type { CreationTaskKey, ModelProfile, ProjectSessionContext } from '../../shared/ipc-channels'
+import type { DraftTabWriter } from '../../shared/project-editor-draft-ledger'
+import type { AssistantThinkingLevel } from '../../shared/agent-runtime'
 import type { GenerationRuntimeEnvironment } from '../generation/generation-runtime'
 
 /**
@@ -51,6 +54,40 @@ export interface ProjectLifecycleHooks {
 }
 
 /**
+ * 助手选择模型/思考档后，把选择写回创作环节路由，并提供当前模型目录。
+ * agent-store 不再直接依赖 llm-store。
+ */
+export interface AssistantTaskRoutingPort {
+  persistModelId(taskKey: CreationTaskKey, modelId: string): void
+  persistThinkingLevel(taskKey: CreationTaskKey, thinkingLevel: AssistantThinkingLevel): void
+  listModels(): readonly Pick<ModelProfile, 'id' | 'modelName'>[]
+}
+
+/**
+ * 角色/项目草稿账本的统一读写口。领域 store 通过它访问后台账本，
+ * 不再直接依赖 editor-store 门面。
+ */
+export interface EditorDraftLedgerPort {
+  readLedger(tabId: string): string | undefined
+  readLedgers(): Record<string, string>
+  replaceLedgers(draftLedgers: Record<string, string>): void
+  clearProjectLedgers(projectKey: string): void
+  composeWriter(): DraftTabWriter
+}
+
+/**
+ * 修稿合并需要在第一次 await 前冻结已打开草稿 Tab，并在回执后结算同一 Tab。
+ */
+export interface DraftEditorTabSyncPort {
+  readTabs(): readonly EditorTab[]
+  settleMergedRevision(
+    tabId: string,
+    snapshot: EditorTabSaveSnapshot,
+    mergedContent: string,
+  ): void
+}
+
+/**
  * 渲染层组合根一次性装配的全部应用服务。
  *
  * store/service 只读取这一个显式契约；具体实现由
@@ -63,6 +100,9 @@ export interface RendererServices {
   readonly agentRendererActionHandler: AgentRendererActionHandler
   readonly generationRuntimeEnvironment: GenerationRuntimeEnvironmentProvider
   readonly workflowRunStartedListener: WorkflowRunStartedListener
+  readonly assistantTaskRouting: AssistantTaskRoutingPort
+  readonly editorDraftLedger: EditorDraftLedgerPort
+  readonly draftEditorTabSync: DraftEditorTabSyncPort
 }
 
 let activeServices: RendererServices | null = null
@@ -90,6 +130,19 @@ function validateRendererServices(services: RendererServices): void {
   requireFunction('agentRendererActionHandler', candidate.agentRendererActionHandler)
   requireFunction('generationRuntimeEnvironment', candidate.generationRuntimeEnvironment)
   requireFunction('workflowRunStartedListener', candidate.workflowRunStartedListener)
+  const assistantTaskRouting = candidate.assistantTaskRouting
+  requireFunction('assistantTaskRouting.persistModelId', assistantTaskRouting?.persistModelId)
+  requireFunction('assistantTaskRouting.persistThinkingLevel', assistantTaskRouting?.persistThinkingLevel)
+  requireFunction('assistantTaskRouting.listModels', assistantTaskRouting?.listModels)
+  const editorDraftLedger = candidate.editorDraftLedger
+  requireFunction('editorDraftLedger.readLedger', editorDraftLedger?.readLedger)
+  requireFunction('editorDraftLedger.readLedgers', editorDraftLedger?.readLedgers)
+  requireFunction('editorDraftLedger.replaceLedgers', editorDraftLedger?.replaceLedgers)
+  requireFunction('editorDraftLedger.clearProjectLedgers', editorDraftLedger?.clearProjectLedgers)
+  requireFunction('editorDraftLedger.composeWriter', editorDraftLedger?.composeWriter)
+  const draftEditorTabSync = candidate.draftEditorTabSync
+  requireFunction('draftEditorTabSync.readTabs', draftEditorTabSync?.readTabs)
+  requireFunction('draftEditorTabSync.settleMergedRevision', draftEditorTabSync?.settleMergedRevision)
 }
 
 /**

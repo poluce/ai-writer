@@ -1,4 +1,5 @@
 import { getProjectDb } from '../database'
+import { UpdateLedgerRepository } from './update-ledger-repository'
 import type {
   NarrativeThreadEvent,
   NarrativeThreadEventInput,
@@ -51,6 +52,7 @@ export class NarrativeThreadRepository {
         title, type, target_start_chapter, target_end_chapter, author_intent
       ) VALUES (?, ?, ?, ?, ?)
     `).run(value.title, value.type, value.targetStartChapter, value.targetEndChapter, value.authorIntent)
+    UpdateLedgerRepository.recordNarrativeThreadsChange()
     return this.getPlan(Number(result.lastInsertRowid))!
   }
 
@@ -63,12 +65,14 @@ export class NarrativeThreadRepository {
       WHERE id = ?
     `).run(value.title, value.type, value.targetStartChapter, value.targetEndChapter, value.authorIntent, id)
     if (result.changes !== 1) throw new Error('叙事线索计划不存在')
+    UpdateLedgerRepository.recordNarrativeThreadsChange()
     return this.getPlan(id)!
   }
 
   static deletePlan(id: number): void {
     const result = requireDb().prepare('DELETE FROM narrative_thread_plans WHERE id = ?').run(id)
     if (result.changes !== 1) throw new Error('叙事线索计划不存在')
+    UpdateLedgerRepository.recordNarrativeThreadsChange()
   }
 
   static getPlan(id: number): NarrativeThreadPlanRecord | null {
@@ -86,27 +90,40 @@ export class NarrativeThreadRepository {
       throw new Error('叙事线索事件参数无效')
     }
     const source = db.prepare(`
-      SELECT drafts.id AS draft_id, drafts.chapter_number,
-             COALESCE(finalization_outbox.chapter_title, '') AS chapter_title,
-             finalization_outbox.content_snapshot
+      SELECT drafts.id AS draft_id, drafts.chapter_number, drafts.status,
+             COALESCE(finalization_outbox.chapter_title, blueprints.title, '') AS chapter_title,
+             COALESCE(finalization_outbox.content_snapshot, contents.body, '') AS content_body
       FROM drafts
-      JOIN finalization_outbox ON finalization_outbox.draft_id = drafts.id
-      WHERE drafts.id = ? AND drafts.status = 'finalized'
-    `).get(input.draftId) as { draft_id: number; chapter_number: number; chapter_title: string; content_snapshot: string } | undefined
-    if (!source) throw new Error('线索事件只能绑定已定稿章节')
+      JOIN contents ON contents.id = drafts.content_id
+      LEFT JOIN finalization_outbox ON finalization_outbox.draft_id = drafts.id
+      LEFT JOIN blueprints ON blueprints.chapter_number = drafts.chapter_number
+      WHERE drafts.id = ?
+    `).get(input.draftId) as {
+      draft_id: number
+      chapter_number: number
+      status: string
+      chapter_title: string
+      content_body: string
+    } | undefined
+    if (!source) throw new Error('线索事件必须绑定现存草稿')
+    if (source.status === 'archived') throw new Error('线索事件不能绑定已归档草稿')
+    const evidenceStage = source.status === 'finalized' ? 'finalized' : 'draft'
     const normalizedEvidence = evidence.replace(/\s+/gu, '')
-    const normalizedContent = source.content_snapshot.replace(/\s+/gu, '')
+    const normalizedContent = source.content_body.replace(/\s+/gu, '')
     if (!normalizedContent.includes(normalizedEvidence)) {
-      throw new Error('短证据必须来自绑定的定稿正文')
+      throw new Error(evidenceStage === 'finalized'
+        ? '短证据必须来自绑定的定稿正文'
+        : '短证据必须来自绑定的草稿正文')
     }
     if (!this.getPlan(input.planId)) throw new Error('叙事线索计划不存在')
     const result = db.prepare(`
       INSERT INTO narrative_thread_confirmations (
-        plan_id, draft_id, event_type, evidence, reason
-      ) VALUES (?, ?, ?, ?, ?)
-    `).run(input.planId, input.draftId, input.type, evidence, reason)
+        plan_id, draft_id, event_type, evidence, reason, evidence_stage
+      ) VALUES (?, ?, ?, ?, ?, ?)
+    `).run(input.planId, input.draftId, input.type, evidence, reason, evidenceStage)
     const created = db.prepare('SELECT created_at AS createdAt FROM narrative_thread_confirmations WHERE id = ?')
       .get(result.lastInsertRowid) as { createdAt: string }
+    UpdateLedgerRepository.recordNarrativeThreadsChange()
     return {
       id: Number(result.lastInsertRowid),
       ...input,
@@ -114,6 +131,7 @@ export class NarrativeThreadRepository {
       reason,
       chapterNumber: source.chapter_number,
       chapterTitle: source.chapter_title,
+      evidenceStage,
       createdAt: created.createdAt,
     }
   }
@@ -124,6 +142,11 @@ export class NarrativeThreadRepository {
       SELECT COALESCE(MAX(chapter_number), 0) AS chapterNumber
       FROM drafts WHERE status = 'finalized'
     `).get() as { chapterNumber: number }).chapterNumber
+    const currentDraftChapter = (db.prepare(`
+      SELECT COALESCE(MAX(chapter_number), 0) AS chapterNumber
+      FROM drafts WHERE status != 'archived'
+    `).get() as { chapterNumber: number }).chapterNumber
+    const progressChapter = Math.max(currentFinalizedChapter, currentDraftChapter)
     const plans = db.prepare('SELECT * FROM narrative_thread_plans ORDER BY id ASC')
       .all() as Record<string, unknown>[]
     return plans.map((row) => {
@@ -132,11 +155,13 @@ export class NarrativeThreadRepository {
         SELECT confirmations.id, confirmations.plan_id AS planId,
                confirmations.draft_id AS draftId, confirmations.event_type AS type,
                confirmations.evidence, confirmations.reason, confirmations.created_at AS createdAt,
+               COALESCE(confirmations.evidence_stage, 'finalized') AS evidenceStage,
                drafts.chapter_number AS chapterNumber,
-               COALESCE(finalization_outbox.chapter_title, '') AS chapterTitle
+               COALESCE(finalization_outbox.chapter_title, blueprints.title, '') AS chapterTitle
         FROM narrative_thread_confirmations confirmations
-        JOIN drafts ON drafts.id = confirmations.draft_id AND drafts.status = 'finalized'
-        JOIN finalization_outbox ON finalization_outbox.draft_id = drafts.id
+        JOIN drafts ON drafts.id = confirmations.draft_id
+        LEFT JOIN finalization_outbox ON finalization_outbox.draft_id = drafts.id
+        LEFT JOIN blueprints ON blueprints.chapter_number = drafts.chapter_number
         WHERE confirmations.plan_id = ?
         ORDER BY drafts.chapter_number ASC, confirmations.id ASC
       `).all(plan.id) as NarrativeThreadEvent[]
@@ -146,8 +171,8 @@ export class NarrativeThreadRepository {
       return {
         ...plan,
         status,
-        dormantChapters: terminal ? 0 : Math.max(0, currentFinalizedChapter - lastChapter),
-        overdue: !terminal && currentFinalizedChapter > plan.targetEndChapter,
+        dormantChapters: terminal ? 0 : Math.max(0, progressChapter - lastChapter),
+        overdue: !terminal && progressChapter > plan.targetEndChapter,
         events: eventRows,
       }
     })

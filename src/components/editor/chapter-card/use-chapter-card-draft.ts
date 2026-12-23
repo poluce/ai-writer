@@ -31,10 +31,8 @@ import {
   type DraftState,
   type EditableChapterBlueprintField,
 } from '../../../shared/chapter-card-draft-ledger'
-import {
-  composeEditorDraftTabWriter,
-  registerEditorExitSaveHandler,
-} from '../../../stores/editor-store'
+import { composeEditorDraftTabWriter } from '../../../services/ports/editor-draft-ledger-port'
+import { registerEditorExitSaveHandler } from '../../../stores/editor-store'
 import { toast } from '../../ui/Toast'
 import {
   errorMessage,

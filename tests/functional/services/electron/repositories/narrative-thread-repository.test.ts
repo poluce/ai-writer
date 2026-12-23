@@ -56,7 +56,7 @@ describe('NarrativeThreadRepository', () => {
     })])
   })
 
-  it('derives ordered event state only from user confirmations bound to finalized drafts', () => {
+  it('records draft evidence before finalization and still accepts finalized chapter evidence', () => {
     const plan = NarrativeThreadRepository.createPlan({
       title: '旧码头的钥匙',
       type: '伏笔',
@@ -64,19 +64,27 @@ describe('NarrativeThreadRepository', () => {
       targetEndChapter: 3,
       authorIntent: '第三章打开仓库。',
     })
-    const contentId = Number(getProjectDb()!.prepare("INSERT INTO contents (body) VALUES ('草稿')").run().lastInsertRowid)
+    const contentId = Number(getProjectDb()!.prepare("INSERT INTO contents (body) VALUES ('草稿里的钥匙')").run().lastInsertRowid)
     const draftId = Number(getProjectDb()!.prepare(`
       INSERT INTO drafts (chapter_number, version, status, source, content_id, word_count)
       VALUES (1, 1, 'draft', 'write', ?, 2)
     `).run(contentId).lastInsertRowid)
 
-    expect(() => NarrativeThreadRepository.confirmEvent({
+    const draftEvent = NarrativeThreadRepository.confirmEvent({
       planId: plan.id,
       draftId,
       type: 'planted',
-      evidence: '草稿中的钥匙。',
+      evidence: '草稿里的钥匙',
       reason: '尚未定稿。',
-    })).toThrow('只能绑定已定稿章节')
+    })
+    expect(draftEvent.evidenceStage).toBe('draft')
+    expect(() => NarrativeThreadRepository.confirmEvent({
+      planId: plan.id,
+      draftId,
+      type: 'progressing',
+      evidence: '正文里没有的句子',
+      reason: '证据不在草稿中。',
+    })).toThrow('短证据必须来自绑定的草稿正文')
 
     const finalized = seedFinalizedDrafts(projectRoot, {
       chapters: [
@@ -107,9 +115,10 @@ describe('NarrativeThreadRepository', () => {
       dormantChapters: 0,
       overdue: false,
     }))
-    expect(view?.events.map(event => [event.chapterNumber, event.type, event.chapterTitle])).toEqual([
-      [1, 'planted', '旧码头'],
-      [3, 'resolved', '仓库门'],
+    expect(view?.events.map(event => [event.chapterNumber, event.type, event.evidenceStage])).toEqual([
+      [1, 'planted', 'draft'],
+      [1, 'planted', 'finalized'],
+      [3, 'resolved', 'finalized'],
     ])
     expect(NarrativeThreadRepository.getPlan(plan.id)?.authorIntent).toBe('第三章打开仓库。')
 

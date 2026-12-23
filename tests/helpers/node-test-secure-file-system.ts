@@ -86,6 +86,10 @@ export const nodeTestSecureFileSystem: SecureFileSystem = {
   },
 
   async writeTextAtomically(capability, content, beforeReplace, constraints) {
+    await this.writeBytesAtomically(capability, Buffer.from(content, 'utf8'), beforeReplace, constraints)
+  },
+
+  async writeBytesAtomically(capability, content, beforeReplace, constraints) {
     const initialTarget = resolveCapability(capability)
     if (constraints?.mustAlreadyExist && !fs.existsSync(initialTarget)) {
       throw secureError('SECURE_FS_NOT_FOUND')
@@ -101,7 +105,7 @@ export const nodeTestSecureFileSystem: SecureFileSystem = {
       `.${path.basename(targetPath)}.${process.pid}.${Date.now()}.tmp`,
     )
     try {
-      fs.writeFileSync(temporaryPath, content, 'utf8')
+      fs.writeFileSync(temporaryPath, content)
       fs.renameSync(temporaryPath, targetPath)
     } finally {
       fs.rmSync(temporaryPath, { force: true })
@@ -123,5 +127,15 @@ export const nodeTestSecureFileSystem: SecureFileSystem = {
       name: entry.name,
       isDirectory: entry.isDirectory(),
     }))
+  },
+
+  async rename(capability, destination) {
+    fs.renameSync(resolveCapability(capability), resolveCapability(destination))
+  },
+
+  async remove(capability) {
+    const target = resolveCapability(capability)
+    if (fs.statSync(target).isDirectory()) fs.rmdirSync(target)
+    else fs.unlinkSync(target)
   },
 }

@@ -714,7 +714,7 @@ describe('NarrativeThreadEditor', () => {
     await act(async () => root?.render(<NarrativeThreadEditor projectKey={PROJECT_PATH} />))
 
     await vi.waitFor(() => {
-      expect(container?.textContent).toContain('Plot & threads')
+      expect(container?.textContent).toContain('Plot threads')
       expect(container?.textContent).toContain('Progressing')
       expect(container?.textContent).toContain('Chapter 1')
       expect(container?.textContent).toContain('Confirm finalized event')

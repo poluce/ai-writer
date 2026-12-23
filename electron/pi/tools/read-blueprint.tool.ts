@@ -2,6 +2,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
 import { BlueprintRepository } from '../../repositories/blueprint-repository'
+import { freezeChapterGoals } from '../../../src/shared/chapter-goal-review'
 import {
   writingLanguageText,
   type WritingLanguage,
@@ -29,7 +30,10 @@ export function createReadBlueprintTool(
     execute: async (_id, params) => {
       const chapterNumber = params.chapter_number
       if (!Number.isInteger(chapterNumber) || chapterNumber <= 0) {
-        throw new Error(text('章节号无效', 'The chapter number is invalid'))
+        throw new Error(text(
+          `章节号无效：chapter_number 必须是正整数，实际收到 ${String(chapterNumber)}。`,
+          `The chapter number is invalid: chapter_number must be a positive integer; received ${String(chapterNumber)}.`,
+        ))
       }
 
       const bp = BlueprintRepository.getByChapter(chapterNumber)
@@ -43,12 +47,17 @@ export function createReadBlueprintTool(
         }
       }
 
+      const beats = freezeChapterGoals(chapterNumber, bp.keyEvents).items
+      const beatLines = beats.length > 0
+        ? beats.map(beat => `- ${beat.id}: ${beat.text}`).join('\n')
+        : (bp.keyEvents || (language === 'en-US' ? '(unset)' : '（未定）'))
+
       return {
         content: [{ type: 'text', text: text(
-          `第 ${chapterNumber} 章蓝图\n\n标题: ${bp.title || '（未定）'}\n作用: ${bp.role}\n目的: ${bp.purpose || '（未定）'}\n关键事件: ${bp.keyEvents || '（未定）'}\n角色: ${bp.characters && bp.characters.length > 0 ? bp.characters.join('、') : '无'}\n悬念: ${bp.suspenseHook || '无'}\n备注: ${bp.notes || '无'}\n用户指引: ${bp.userGuidance || '无'}`,
-          `Chapter ${chapterNumber} blueprint\n\nTitle: ${bp.title}\nRole: ${bp.role}\nPurpose: ${bp.purpose}\nKey events: ${bp.keyEvents}\nCharacters: ${bp.characters ? bp.characters.join(', ') : ''}\nSuspense hook: ${bp.suspenseHook}\nNotes: ${bp.notes}\nUser guidance: ${bp.userGuidance}`,
+          `第 ${chapterNumber} 章蓝图\n\n标题: ${bp.title || '（未定）'}\n作用: ${bp.role}\n目的: ${bp.purpose || '（未定）'}\n关键事件:\n${beatLines}\n角色: ${bp.characters && bp.characters.length > 0 ? bp.characters.join('、') : '无'}\n悬念: ${bp.suspenseHook || '无'}\n备注: ${bp.notes || '无'}\n用户指引: ${bp.userGuidance || '无'}`,
+          `Chapter ${chapterNumber} blueprint\n\nTitle: ${bp.title}\nRole: ${bp.role}\nPurpose: ${bp.purpose}\nKey events:\n${beatLines}\nCharacters: ${bp.characters ? bp.characters.join(', ') : ''}\nSuspense hook: ${bp.suspenseHook}\nNotes: ${bp.notes}\nUser guidance: ${bp.userGuidance}`,
         ) }],
-        details: { chapterNumber },
+        details: { chapterNumber, beats },
       }
     },
   }

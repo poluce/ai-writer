@@ -40,9 +40,3 @@ export class StructuredContractDiagnostic extends Error {
     this.field = field
   }
 }
-
-export function structuredContractDiagnostic(
-  error: unknown,
-): StructuredContractDiagnostic | null {
-  return error instanceof StructuredContractDiagnostic ? error : null
-}

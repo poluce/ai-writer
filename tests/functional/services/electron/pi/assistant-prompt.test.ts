@@ -57,16 +57,19 @@ describe('buildAssistantPromptPreview', () => {
       core: core(),
     })
     expect(preview.blocks.map(block => block.kind)).toEqual([
-      'hard_rules', 'identity', 'work_rules', 'skill_catalog', 'project_facts',
+      'hard_rules', 'identity', 'work_rules', 'skill_catalog', 'agents_file', 'project_facts',
     ])
-    expect(preview.blocks.map(block => block.editable)).toEqual([true, true, true, false, false])
+    expect(preview.blocks.map(block => block.editable)).toEqual([true, true, true, false, false, false])
     expect(preview.blocks.map(block => block.label)).toEqual([
-      '软件硬规则', '助手身份', '工作规范', '技能目录', '项目信息',
+      '软件硬规则', '助手身份', '工作规范', '技能目录', '规则文档（规则文档.md）', '项目信息（不进入系统提示）',
     ])
     expect(preview.blocks[0]?.source).toBe('builtin')
     expect(preview.blocks[3]?.source).toBe('auto')
+    expect(preview.blocks[5]?.text).toContain('项目名称: 潮门')
     expect(preview.prompt).toContain('【不可变系统合同】')
-    expect(preview.prompt).toContain('项目名称: 潮门')
+    expect(preview.prompt).toContain('read_project_information')
+    expect(preview.prompt).not.toContain('项目名称: 潮门')
+    expect(preview.prompt).not.toContain('顾舟必须在终章前揭开潮门真相。')
     // 预览文本与正式装配完全一致。
     expect(preview.prompt).toContain(preview.blocks[0]!.text)
   })
@@ -117,5 +120,33 @@ describe('buildAssistantPromptPreview', () => {
     const workRules = preview.blocks[2]!
     expect(workRules.source).toBe('project')
     expect(workRules.text).toBe('项目级工作规范。')
+  })
+
+  it('把非空规则文档装入系统提示', () => {
+    const projectPath = tempRoot()
+    fs.writeFileSync(path.join(projectPath, '规则文档.md'), '对白保持短句。', 'utf8')
+    const preview = buildAssistantPromptPreview({
+      assistantType: 'general',
+      language: 'zh-CN',
+      core: core(),
+      projectPath,
+    })
+    expect(preview.prompt).toContain('## 规则文档')
+    expect(preview.prompt).toContain('对白保持短句。')
+    expect(preview.blocks.find(block => block.kind === 'agents_file')?.text).toContain('对白保持短句。')
+  })
+
+  it('运行时系统提示不读取当前规则文档正文', () => {
+    const projectPath = tempRoot()
+    fs.writeFileSync(path.join(projectPath, '规则文档.md'), '对白保持短句。', 'utf8')
+    const preview = buildAssistantPromptPreview({
+      assistantType: 'general',
+      language: 'zh-CN',
+      core: core(),
+      projectPath,
+      agentsFileMode: 'omit',
+    })
+    expect(preview.prompt).not.toContain('对白保持短句。')
+    expect(preview.blocks.find(block => block.kind === 'agents_file')?.text).toBe('')
   })
 })

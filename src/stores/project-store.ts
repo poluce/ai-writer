@@ -8,13 +8,10 @@ import type {
   NovelConfig,
   FileNode} from '../shared/ipc-channels'
 import { alertError } from '../shared/dialog-port'
-import { appErrorMessage } from '../i18n/app-errors'
-import { localize } from '../i18n/core'
 import {
   cancelProjectWorkflowsAndWait,
   confirmAndCancelProjectWorkflows} from '../services/ports/project-workflow-gate-port'
 import { getRendererServices } from '../services/ports/renderer-services'
-import { readActiveLocale } from '../shared/active-locale'
 import type { RecentProjectEntry } from '../shared/recent-projects'
 import { requireIpcSuccess } from '../services/ipc-result'
 import {
@@ -34,81 +31,19 @@ import {
   rebaseProjectEditorDraft,
   recordProjectEditorEdit,
   settleProjectEditorSave} from '../shared/project-editor-draft-ledger'
-import { composeEditorDraftTabWriter, readEditorDraftLedger } from './editor-store'
+import { composeEditorDraftTabWriter, readEditorDraftLedger } from '../services/ports/editor-draft-ledger-port'
 import { fsListDirWithSession } from '../services/clients/file-client'
 import { projectCreate, projectDeleteWithSession, projectGetRuntimeContext, projectOpen, projectRecentList, projectRecentRemove, projectSaveWithSession } from '../services/clients/project-client'
 import { dbCloseWithSession, dbProjectCoreGetWithSession } from '../services/clients/project-data-client'
-
-
-let refreshFileTreeRequestSequence = 0
-let openProjectRequestSequence = 0
-let recentProjectsRequestSequence = 0
-let closeProjectInFlight: Promise<boolean> | null = null
-let projectRecoveryInFlight: Promise<void> | null = null
-
-type LocalizedProjectCopy = Readonly<{
-  zhCNText: string
-  enUSText: string
-}>
-
-function projectText(zhCNText: string, enUSText: string): string {
-  return localize(readActiveLocale(), zhCNText, enUSText)
-}
-
-function projectCopy(zhCNText: string, enUSText: string): LocalizedProjectCopy {
-  return { zhCNText, enUSText }
-}
-
-function joinProjectCopy(
-  separator: string,
-  ...copies: LocalizedProjectCopy[]
-): LocalizedProjectCopy {
-  return projectCopy(
-    copies.map(copy => copy.zhCNText).join(separator),
-    copies.map(copy => copy.enUSText).join(separator),
-  )
-}
-
-function projectError(
-  error: unknown,
-  fallbackZhCN = '发生未知错误。',
-  fallbackEnUS = 'Something went wrong.',
-): string {
-  if (error === undefined || error === null || error === '') {
-    return projectText(fallbackZhCN, fallbackEnUS)
-  }
-  return appErrorMessage(readActiveLocale(), error)
-}
-
-function projectErrorCopy(
-  error: unknown,
-  fallbackZhCN = '发生未知错误。',
-  fallbackEnUS = 'Something went wrong.',
-): LocalizedProjectCopy {
-  if (error === undefined || error === null || error === '') {
-    return projectCopy(fallbackZhCN, fallbackEnUS)
-  }
-  return projectCopy(
-    appErrorMessage('zh-CN', error),
-    appErrorMessage('en-US', error),
-  )
-}
-
-function projectOperationCopy(operation: 'create' | 'open'): LocalizedProjectCopy {
-  return operation === 'create'
-    ? projectCopy('创建', 'create')
-    : projectCopy('打开', 'open')
-}
-
-function readConfigDraftLedger() {
-  return parseProjectEditorDraftLedger<NovelConfig>(
-    readEditorDraftLedger(CONFIG_DRAFT_TAB.id),
-  )
-}
-
-function persistConfigDraftLedger(ledger: ReturnType<typeof readConfigDraftLedger>) {
-  persistProjectEditorDraftLedger(composeEditorDraftTabWriter(), CONFIG_DRAFT_TAB, ledger)
-}
+import {
+  joinProjectCopy,
+  projectCopy,
+  projectError,
+  projectErrorCopy,
+  projectOperationCopy,
+  projectText,
+  type LocalizedProjectCopy,
+} from '../i18n/project-copy'
 
 /**
  * 从 currentProject 中提取纯净的 ProjectData 字段，
@@ -122,7 +57,8 @@ function toPlainProjectData(p: ProjectData): ProjectData {
     novelConfig: p.novelConfig ? { ...p.novelConfig } : p.novelConfig,
     characterStates: p.characterStates,
     createdAt: p.createdAt,
-    updatedAt: p.updatedAt}
+    updatedAt: p.updatedAt,
+  }
 }
 
 /** 给 Promise 包裹超时保护，防止 IPC 调用永远不返回 */
@@ -137,6 +73,23 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
     )
   })
 }
+
+let refreshFileTreeRequestSequence = 0
+let openProjectRequestSequence = 0
+let recentProjectsRequestSequence = 0
+let closeProjectInFlight: Promise<boolean> | null = null
+let projectRecoveryInFlight: Promise<void> | null = null
+
+function readConfigDraftLedger() {
+  return parseProjectEditorDraftLedger<NovelConfig>(
+    readEditorDraftLedger(CONFIG_DRAFT_TAB.id),
+  )
+}
+
+function persistConfigDraftLedger(ledger: ReturnType<typeof readConfigDraftLedger>) {
+  persistProjectEditorDraftLedger(composeEditorDraftTabWriter(), CONFIG_DRAFT_TAB, ledger)
+}
+
 // 项目生命周期钩子由组合根在启动前安装的 RendererServices 提供；
 // store 只读取契约，不再持有可变的全局登记函数，缺失时直接 fail-fast。
 export type { ProjectLifecycleHooks } from '../services/ports/renderer-services'
@@ -526,11 +479,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         }
         // 此后渲染进程已经提交返回项目；过期状态只影响派生视图，可以安全退出。
         if (!isLatestRequest()) return false
-        // 自动展开侧边栏并切换到项目结构视图
-        const { useLayoutStore } = await import('./layout-store')
-        if (!isLatestRequest()) return false
-        useLayoutStore.setState({ sidebarOpen: true, sidebarView: 'project' })
-        // 统一初始化第二层状态仓库（角色卡、草稿等）
+        // 统一初始化第二层状态仓库（角色卡、草稿等）；侧栏展开由生命周期钩子处理。
         let layer2Warnings: string[] = []
         try {
           const layer2Result = await callProjectOpened(openedProjectSession)
@@ -736,16 +685,21 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
 
   loadRecentProjects: async () => {
     const requestId = ++recentProjectsRequestSequence
-    const list = await projectRecentList()
-    if (requestId !== recentProjectsRequestSequence) return
-    const seenProjectPaths = new Set<string>()
-    const recentProjects = list.filter((project) => {
-      const key = projectPathKey(project.path) ?? project.path
-      if (seenProjectPaths.has(key)) return false
-      seenProjectPaths.add(key)
-      return true
-    })
-    set({ recentProjects })
+    try {
+      const list = await projectRecentList()
+      if (requestId !== recentProjectsRequestSequence) return
+      const seenProjectPaths = new Set<string>()
+      const recentProjects = list.filter((project) => {
+        const key = projectPathKey(project.path) ?? project.path
+        if (seenProjectPaths.has(key)) return false
+        seenProjectPaths.add(key)
+        return true
+      })
+      set({ recentProjects })
+    } catch (error) {
+      if (requestId !== recentProjectsRequestSequence) return
+      console.error('[project-store.loadRecentProjects] 读取最近项目失败:', error)
+    }
   },
 
   removeRecentProject: async (projectPath) => {

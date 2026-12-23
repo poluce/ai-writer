@@ -35,7 +35,11 @@ const Schema = Type.Object({
 async function listServers(language: WritingLanguage): Promise<{ content: Array<{ type: 'text'; text: string }>; details: unknown }> {
   const loaded = await mcpManager.loadConfig()
   if (loaded.status === 'error') {
-    throw new Error(writingLanguageText(language, `MCP 配置读取失败：${loaded.error}`, `Could not read the MCP configuration: ${loaded.error}`))
+    throw new Error(writingLanguageText(
+      language,
+      `MCP 配置读取失败：${loaded.error}。`,
+      `Could not read the MCP configuration: ${loaded.error}.`,
+    ))
   }
   const statuses = mcpManager.getServersStatus()
   const statusOf = (id: string) => statuses.find(status => status.id === id)
@@ -100,7 +104,10 @@ export function createManageMcpTool(
           return listServers(language)
         }
         case 'get': {
-          if (!params.server_id) throw new Error(text('缺少 server_id 参数', 'The server_id argument is required'))
+          if (!params.server_id) throw new Error(text(
+            '缺少 server_id 参数。',
+            'The server_id argument is required.',
+          ))
           const result = await mcpManager.getServerConfig(params.server_id)
           if (!result.success) throw new Error(result.error)
           return {
@@ -110,7 +117,10 @@ export function createManageMcpTool(
         }
         case 'add': {
           if (!params.server_id || !params.server_id.trim()) {
-            throw new Error(text('缺少 server_id 参数', 'The server_id argument is required'))
+            throw new Error(text(
+              '缺少 server_id 参数。',
+              'The server_id argument is required.',
+            ))
           }
           const saved = await mcpManager.saveServer({
             id: params.server_id,
@@ -119,7 +129,10 @@ export function createManageMcpTool(
             env: params.env,
             url: params.url,
           })
-          if (!saved.success) throw new Error(saved.error ?? text('保存失败', 'Save failed'))
+          if (!saved.success) throw new Error(saved.error ?? text(
+            `保存 MCP 服务器「${params.server_id}」失败，配置层没有返回具体原因。`,
+            `Could not save MCP server "${params.server_id}"; the configuration layer returned no reason.`,
+          ))
           // 保存成功后立刻尝试连接，让新工具尽早可用；连接失败不影响保存结果。
           let connected = true
           let connectError = ''
@@ -146,7 +159,10 @@ export function createManageMcpTool(
         }
         case 'update': {
           if (!params.server_id || !params.server_id.trim()) {
-            throw new Error(text('缺少 server_id 参数', 'The server_id argument is required'))
+            throw new Error(text(
+              '缺少 server_id 参数。',
+              'The server_id argument is required.',
+            ))
           }
           const updated = await mcpManager.updateServer(params.server_id, {
             command: params.command,
@@ -154,7 +170,10 @@ export function createManageMcpTool(
             env: params.env,
             url: params.url,
           })
-          if (!updated.success) throw new Error(updated.error ?? text('更新失败', 'Update failed'))
+          if (!updated.success) throw new Error(updated.error ?? text(
+            `更新 MCP 服务器「${params.server_id}」失败，配置层没有返回具体原因。`,
+            `Could not update MCP server "${params.server_id}"; the configuration layer returned no reason.`,
+          ))
           // 局部更新成功后自动重连，让改动立刻生效；连接失败不影响配置保存结果。
           let connected = true
           let connectError = ''
@@ -180,7 +199,10 @@ export function createManageMcpTool(
           }
         }
         case 'connect': {
-          if (!params.server_id) throw new Error(text('缺少 server_id 参数', 'The server_id argument is required'))
+          if (!params.server_id) throw new Error(text(
+            '缺少 server_id 参数。',
+            'The server_id argument is required.',
+          ))
           await mcpManager.connect(params.server_id)
           const status = mcpManager.getServersStatus().find(entry => entry.id === params.server_id)
           return {
@@ -192,7 +214,10 @@ export function createManageMcpTool(
           }
         }
         case 'disconnect': {
-          if (!params.server_id) throw new Error(text('缺少 server_id 参数', 'The server_id argument is required'))
+          if (!params.server_id) throw new Error(text(
+            '缺少 server_id 参数。',
+            'The server_id argument is required.',
+          ))
           await mcpManager.disconnect(params.server_id)
           return {
             content: [{ type: 'text', text: text(
@@ -203,9 +228,15 @@ export function createManageMcpTool(
           }
         }
         case 'delete': {
-          if (!params.server_id) throw new Error(text('缺少 server_id 参数', 'The server_id argument is required'))
+          if (!params.server_id) throw new Error(text(
+            '缺少 server_id 参数。',
+            'The server_id argument is required.',
+          ))
           const deleted = await mcpManager.deleteServer(params.server_id)
-          if (!deleted.success) throw new Error(deleted.error ?? text('删除失败', 'Delete failed'))
+          if (!deleted.success) throw new Error(deleted.error ?? text(
+            `删除 MCP 服务器「${params.server_id}」失败，配置层没有返回具体原因。`,
+            `Could not delete MCP server "${params.server_id}"; the configuration layer returned no reason.`,
+          ))
           return {
             content: [{ type: 'text', text: text(
               `服务器「${params.server_id}」已删除，其连接已断开。`,
@@ -215,7 +246,10 @@ export function createManageMcpTool(
           }
         }
         default: {
-          throw new Error(text('未知操作', 'Unknown action'))
+          throw new Error(text(
+            `未知操作：${String(action)}。可用操作：${MANAGE_MCP_ACTIONS.join(', ')}。`,
+            `Unknown action: ${String(action)}. Available actions: ${MANAGE_MCP_ACTIONS.join(', ')}.`,
+          ))
         }
       }
     },

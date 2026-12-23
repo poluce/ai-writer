@@ -1,6 +1,7 @@
 import type { AssistantPromptBlockView, AssistantPromptPreview } from '../../src/shared/agent-prompt'
 import { filterAgentSkillCatalog, type AgentSkillCatalogEntry } from '../../src/shared/agent-skills'
 import type { AssistantType } from '../../src/shared/agent-conversation-archive'
+import { projectRulesFileName } from '../../src/shared/project-agents-file'
 import { writingLanguageText, type WritingLanguage } from '../../src/shared/writing-language'
 import {
   ASSISTANT_HARD_RULES_KEY,
@@ -14,8 +15,10 @@ import {
   buildAssistantProjectFactsBlock,
   buildAssistantSkillCatalogBlock,
   buildAssistantSystemPrompt,
+  buildProjectAgentsFileBlock,
   type AssistantPromptBlocks,
 } from './agent-system-prompt'
+import { readProjectAgentsFile } from '../services/project-agents-file'
 import {
   resolveAssistantPromptModule,
   type AssistantPromptLoadOptions,
@@ -78,6 +81,8 @@ export interface AssistantPromptPreviewInput {
   skills?: readonly AgentSkillCatalogEntry[]
   projectPath?: string | null
   globalPromptsDir?: string
+  /** live：预览读取当前规则文档；omit：运行时由会话在首次或压缩后自行装入。 */
+  agentsFileMode?: 'live' | 'omit'
 }
 
 function toView(
@@ -93,10 +98,10 @@ function toView(
 
 /**
  * 设置页预览与正式装配共用同一份解析结果：
- * 硬规则 → 身份 → 工作规范 → 技能目录 → 项目信息。
+ * 硬规则 → 身份 → 工作规范 → 技能目录 → 规则文档 → 项目信息。
  */
 export function buildAssistantPromptPreview(input: AssistantPromptPreviewInput): AssistantPromptPreview {
-  const { assistantType, language, core, skills = [], projectPath, globalPromptsDir } = input
+  const { assistantType, language, core, skills = [], projectPath, globalPromptsDir, agentsFileMode = 'live' } = input
   const modules = resolveAssistantPromptModuleViews(assistantType, language, {
     projectPath,
     globalPromptsDir,
@@ -107,8 +112,10 @@ export function buildAssistantPromptPreview(input: AssistantPromptPreviewInput):
     identity: modules.identity.text,
     workRules: modules.workRules.text,
   }
-  const prompt = buildAssistantSystemPrompt(blocks, core, visibleSkills)
+  const agentsFileText = agentsFileMode === 'omit' ? '' : readProjectAgentsFile(projectPath, language)
+  const prompt = buildAssistantSystemPrompt(blocks, core, visibleSkills, agentsFileText)
   const label = (zhCN: string, enUS: string) => writingLanguageText(language, zhCN, enUS)
+  const rulesFileName = projectRulesFileName(language)
   return {
     assistantType,
     prompt,
@@ -117,7 +124,20 @@ export function buildAssistantPromptPreview(input: AssistantPromptPreviewInput):
       toView('identity', label('助手身份', 'Assistant identity'), modules.identity.source, true, modules.identity.text),
       toView('work_rules', label('工作规范', 'Work rules'), modules.workRules.source, true, modules.workRules.text),
       toView('skill_catalog', label('技能目录', 'Skill catalog'), 'auto', false, buildAssistantSkillCatalogBlock(visibleSkills, language)),
-      toView('project_facts', label('项目信息', 'Project facts'), 'auto', false, buildAssistantProjectFactsBlock(core, language)),
+      toView(
+        'agents_file',
+        label(`规则文档（${rulesFileName}）`, `Rules document (${rulesFileName})`),
+        'auto',
+        false,
+        buildProjectAgentsFileBlock(agentsFileText, language),
+      ),
+      toView(
+        'project_facts',
+        label('项目信息（不进入系统提示）', 'Project facts (not in system prompt)'),
+        'auto',
+        false,
+        buildAssistantProjectFactsBlock(core, language),
+      ),
     ],
   }
 }

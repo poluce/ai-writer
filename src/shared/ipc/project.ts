@@ -3,10 +3,13 @@
  *
  * 由 src/shared/ipc-channels.ts 聚合导出，保持 channel 名、参数与返回值类型不变。
  */
-import type { ExternalDirectoryGrant, FileNode, ProjectData } from '../domain-data'
+import type { ExternalDirectoryGrant, FileNode, ProjectData, ProjectSessionContext } from '../domain-data'
+import type { ProjectUpdateWatchSettings } from '../project-update-watch'
 import type { RecentProjectEntry } from '../recent-projects'
 import type { WritingLanguage } from '../writing-language'
 import type { AppErrorCode } from './config'
+
+export type { ProjectUpdateWatchSettings }
 
 export type SourceDraftGuardErrorCode = 'SOURCE_DRAFT_CHANGED'
 
@@ -63,6 +66,18 @@ export interface ProjectChannels {
     args: [projectId: string, data: Partial<ProjectData>, expectedProjectPath: string]
     return: { success: boolean; error?: string }
   }
+  'project:update-watch-get': {
+    args: [projectSession: ProjectSessionContext]
+    return: {
+      success: boolean
+      settings: ProjectUpdateWatchSettings
+      error?: string
+    }
+  }
+  'project:update-watch-save': {
+    args: [projectSession: ProjectSessionContext, settings: ProjectUpdateWatchSettings]
+    return: { success: boolean; error?: string }
+  }
   'project:recent-list': {
     args: []
     return: RecentProjectEntry[]
@@ -113,6 +128,33 @@ export interface FileChannels {
   'fs:mkdir': {
     args: [dirPath: string, expectedProjectPath: string]
     return: { success: boolean; error?: string }
+  }
+  'fs:rename': {
+    args: [fromPath: string, toPath: string, expectedProjectPath: string]
+    return: { success: boolean; error?: string }
+  }
+  'fs:delete': {
+    args: [targetPath: string, expectedProjectPath: string]
+    return: { success: boolean; error?: string }
+  }
+  'fs:import-files': {
+    args: [targetDir: string, expectedProjectPath: string]
+    return: {
+      success: boolean
+      canceled?: boolean
+      imported?: string[]
+      skipped?: string[]
+      error?: string
+    }
+  }
+  'fs:import-dropped-files': {
+    args: [targetDir: string, files: Array<{ name: string; content: Uint8Array }>, expectedProjectPath: string]
+    return: {
+      success: boolean
+      imported?: string[]
+      skipped?: string[]
+      error?: string
+    }
   }
   'fs:check-exists': {
     args: [filePath: string, expectedProjectPath: string]

@@ -87,6 +87,7 @@ function resolveSystemPrompt(
     core,
     skills,
     projectPath,
+    agentsFileMode: 'omit',
   }).prompt
 }
 

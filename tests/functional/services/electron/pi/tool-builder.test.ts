@@ -37,9 +37,9 @@ describe('buildAgentTools', () => {
     for (const projectTool of [
       'novel_config', 'story_architecture',
       'read_architecture', 'manage_characters', 'read_blueprint', 'manage_drafts',
-      'read_project_state', 'read_narrative_threads', 'manage_narrative_threads', 'search_knowledge', 'read_file', 'list_files',
+      'read_project_state', 'read_project_information', 'read_narrative_threads', 'manage_narrative_threads', 'search_knowledge', 'read_file', 'list_files',
       'manage_skills', 'open_editor',
-      'propose_chapter_blueprint', 'manage_mcp',
+      'propose_chapter_blueprint', 'manage_mcp', 'manage_assistant_models',
     ]) {
       expect(names).toContain(projectTool)
     }
@@ -89,11 +89,13 @@ describe('buildAgentTools', () => {
       'delegate_to_assistant',
       'delete_review_report',
       'edit',
+      'manage_assistant_models',
       'manage_characters',
       'manage_drafts',
       'manage_knowledge_base',
       'manage_mcp',
       'manage_narrative_threads',
+      'manage_review_reports',
       'manage_skills',
       'novel_config',
       'open_editor',
@@ -110,6 +112,7 @@ describe('buildAgentTools', () => {
       'delegate_to_assistant',
       'delete_review_report',
       'edit',
+      'manage_assistant_models',
       'manage_characters',
       'manage_drafts',
       'manage_knowledge_base',
@@ -138,8 +141,12 @@ describe('buildAgentTools', () => {
     const tools = buildAgentTools('zh-CN', () => {})
     const manageDrafts = tools.find(tool => tool.name === 'manage_drafts')
     expect(manageDrafts?.description).toContain('只读草稿工具')
-    await expect(manageDrafts?.execute('c1', { action: 'write', chapter_number: 1, content: 'x' } as never, undefined as never, undefined as never))
-      .rejects.toThrow(/委派写作助手/)
+    const denied = await manageDrafts?.execute('c1', { action: 'write', chapter_number: 1, content: 'x' } as never, undefined as never, undefined as never) as {
+      content: Array<{ text?: string }>
+      isError?: boolean
+    }
+    expect(denied.isError).toBe(true)
+    expect(denied.content[0]?.text).toContain('委派写作助手')
   })
 })
 
@@ -151,6 +158,7 @@ describe('review assistant tool closure', () => {
     expect(names).toContain('list_files')
     expect(names).toContain('read_narrative_threads')
     expect(names).not.toContain('manage_narrative_threads')
+    expect(names).not.toContain('manage_assistant_models')
     expect(names).not.toContain('bash')
   })
 
@@ -159,6 +167,7 @@ describe('review assistant tool closure', () => {
       const names = buildToolsForAssistantType(assistantType, 'zh-CN', () => {}).map(tool => tool.name)
       expect(names, assistantType).toContain('list_files')
       expect(names, assistantType).toContain('read_narrative_threads')
+      expect(names, assistantType).toContain('read_project_information')
     }
   })
 })
@@ -176,6 +185,7 @@ describe('buildWriterAgentTools', () => {
     expect(names).toContain('read_architecture')
     expect(names).toContain('read_narrative_threads')
     expect(names).toContain('read_project_state')
+    expect(names).toContain('read_project_information')
     expect(names).toContain('search_knowledge')
     expect(names).toContain('open_editor')
     expect(names).toContain('manage_skills')
@@ -187,11 +197,12 @@ describe('buildWriterAgentTools', () => {
     expect(names).not.toContain('novel_config')
     expect(names).not.toContain('story_architecture')
     expect(names).not.toContain('propose_chapter_blueprint')
+    expect(names).toContain('manage_review_reports')
     expect(names).not.toContain('submit_chapter_review')
-    expect(names).not.toContain('manage_review_reports')
     expect(names).not.toContain('delete_review_report')
-    expect(names).not.toContain('manage_knowledge_base')
+    expect(names).toContain('manage_knowledge_base')
     expect(names).not.toContain('manage_mcp')
+    expect(names).not.toContain('manage_assistant_models')
     expect(names).not.toContain('delegate_to_assistant')
     expect(names).not.toContain('write')
     expect(names).not.toContain('edit')
@@ -210,6 +221,7 @@ describe('buildArchitectAgentTools', () => {
     expect(names).toContain('read_architecture')
     expect(names).toContain('read_blueprint')
     expect(names).toContain('read_project_state')
+    expect(names).toContain('read_project_information')
     expect(names).toContain('read_narrative_threads')
     expect(names).toContain('manage_narrative_threads')
     expect(names).toContain('search_knowledge')
@@ -229,6 +241,7 @@ describe('buildArchitectAgentTools', () => {
     // 每个助手都有自己的技能管理工具（技能库写入不属于项目事实修改）。
     expect(names).toContain('manage_skills')
     expect(names).not.toContain('manage_mcp')
+    expect(names).not.toContain('manage_assistant_models')
     expect(names).not.toContain('delegate_to_assistant')
   })
 
@@ -255,6 +268,7 @@ describe('buildBlueprintAgentTools', () => {
     expect(names).toContain('read_continuity_facts')
     expect(names).toContain('read_narrative_threads')
     expect(names).toContain('read_project_state')
+    expect(names).toContain('read_project_information')
     expect(names).toContain('read_architecture')
     expect(names).toContain('manage_characters')
     expect(names).toContain('search_knowledge')
@@ -272,6 +286,7 @@ describe('buildBlueprintAgentTools', () => {
     // 每个助手都有自己的技能管理工具。
     expect(names).toContain('manage_skills')
     expect(names).not.toContain('manage_mcp')
+    expect(names).not.toContain('manage_assistant_models')
     expect(names).not.toContain('delegate_to_assistant')
   })
 

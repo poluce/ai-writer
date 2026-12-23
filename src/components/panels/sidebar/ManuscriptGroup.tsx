@@ -274,7 +274,7 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
         onClick={() => setOpen(v => !v)}
       >
         <PenTool size={14} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />
-        <span className="text-sm font-medium truncate" style={{ color: 'var(--color-text)' }}>{text('正文章节', 'Manuscript chapters')}</span>
+        <span className="text-sm font-medium truncate" style={{ color: 'var(--color-text)' }}>{text('正文', 'Manuscript')}</span>
         <span className="inline-flex items-center p-0.5" style={{ color: 'var(--color-text-muted)' }}>
           {open
             ? <ChevronDown size={12} />
@@ -329,7 +329,7 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
           })}
           {chapterFiles.length === 0 ? (
             <div className="text-xs py-1" style={{ paddingLeft: 24, color: 'var(--color-text-muted)' }}>
-              {text('暂无定稿章节', 'No finalized chapters')}
+              {text('暂无', 'None')}
             </div>
           ) : (
             chapterFiles.map(f => {

@@ -36,7 +36,10 @@ export function createReadContinuityFactsTool(
     parameters: Schema,
     execute: async (_id, params) => {
       if (!capturePiProjectContext()) {
-        throw new Error(text('未打开小说项目', 'No novel project is currently open'))
+        throw new Error(text(
+          '未打开小说项目：capturePiProjectContext() 没有返回当前项目会话。',
+          'No novel project is currently open: capturePiProjectContext() returned no project session.',
+        ))
       }
 
       const limit = params.limit ?? 6

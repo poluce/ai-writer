@@ -1,6 +1,6 @@
 import type { NovelConfig } from '../../../shared/ipc-channels'
 import { useI18n } from '../../i18n/use-i18n'
-import { DISCIPLINE_SECTION_ID, NOVEL_CONFIG_FIELD_IDS } from './novel-config-content'
+import { NOVEL_CONFIG_FIELD_IDS } from './novel-config-content'
 import { hasFieldContent } from './novel-config-model'
 
 function NavItem({
@@ -41,9 +41,6 @@ export function NovelConfigNavigation({
   onNavigate,
 }: NovelConfigNavigationProps) {
   const { text } = useI18n()
-  const disciplineFilled = hasFieldContent(config.globalGuidance)
-    && hasFieldContent(config.writingStyle)
-    && hasFieldContent(config.referenceWorks)
 
   return (
     <nav className="novel-settings-nav" aria-label={text('本页目录', 'On this page')}>
@@ -75,10 +72,16 @@ export function NovelConfigNavigation({
         onClick={() => onNavigate(NOVEL_CONFIG_FIELD_IDS.protagonistProfile)}
       />
       <NavItem
-        active={activeSection === DISCIPLINE_SECTION_ID}
-        filled={disciplineFilled}
-        label={text('写作纪律', 'Writing discipline')}
-        onClick={() => onNavigate(DISCIPLINE_SECTION_ID)}
+        active={activeSection === NOVEL_CONFIG_FIELD_IDS.globalGuidance}
+        filled={hasFieldContent(config.globalGuidance)}
+        label={text('写作要求', 'Writing rules')}
+        onClick={() => onNavigate(NOVEL_CONFIG_FIELD_IDS.globalGuidance)}
+      />
+      <NavItem
+        active={activeSection === NOVEL_CONFIG_FIELD_IDS.writingStyle}
+        filled={hasFieldContent(config.writingStyle)}
+        label={text('文风配置', 'Writing style')}
+        onClick={() => onNavigate(NOVEL_CONFIG_FIELD_IDS.writingStyle)}
       />
     </nav>
   )

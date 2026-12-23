@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { EditorTab } from '../../../shared/contracts/editor-tab'
 import type { ProjectData } from '../../../shared/ipc-channels'
-import { discardAndCloseEditorTab } from '../../../stores/editor-discard'
+import { discardAndCloseEditorTab } from '../../../application/editor/editor-discard'
 import { useEditorStore } from '../../../stores/editor-store'
 import { captureProjectSession, isProjectSessionCurrent } from '../../project-session-gate'
 import { resolveBatchCloseDecision, resolveTabCloseDecision } from './editor-tab-close'

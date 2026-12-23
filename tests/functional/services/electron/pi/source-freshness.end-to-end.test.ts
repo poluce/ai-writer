@@ -7,6 +7,7 @@ import { closeProjectDatabase, initProjectDatabase } from '../../../../../electr
 import { projectAccess } from '../../../../../electron/services/project-access'
 import { BlueprintRepository } from '../../../../../electron/repositories/blueprint-repository'
 import { DraftRepository } from '../../../../../electron/repositories/draft-repository'
+import { ProjectCoreRepository } from '../../../../../electron/repositories/project-core-repository'
 import { toolResultText } from '../../../../../electron/pi/source-freshness'
 import { buildToolsForAssistantType } from '../../../../../electron/pi/tool-builder'
 import type { BlueprintData } from '../../../../../src/shared/blueprint'
@@ -37,6 +38,7 @@ function writerTools() {
   const tools = buildToolsForAssistantType('writer', 'zh-CN', rendererAction as never)
   return {
     readBlueprint: tools.find(tool => tool.name === 'read_blueprint')!,
+    readProjectInformation: tools.find(tool => tool.name === 'read_project_information')!,
     drafts: tools.find(tool => tool.name === 'manage_drafts')!,
   }
 }
@@ -44,6 +46,7 @@ function writerTools() {
 beforeEach(() => {
   projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-novel-freshness-'))
   initProjectDatabase(projectRoot)
+  ProjectCoreRepository.init('测试书')
   projectAccess.beginSession({ kind: 'manifest', projectId: 'test-project', rootPath: projectRoot })
 })
 
@@ -56,8 +59,9 @@ afterEach(() => {
 describe('writer draft writes against stale sources (end to end)', () => {
   it('refuses a write whose blueprint changed after the read, and keeps no draft', async () => {
     BlueprintRepository.upsert(blueprint('旧标题'))
-    const { readBlueprint, drafts } = writerTools()
+    const { readBlueprint, readProjectInformation, drafts } = writerTools()
 
+    await readProjectInformation.execute('info-1', {} as never)
     await readBlueprint.execute('read-1', { chapter_number: 1 } as never)
     BlueprintRepository.upsert(blueprint('改后的标题'))
 
@@ -88,8 +92,9 @@ describe('writer draft writes against stale sources (end to end)', () => {
 
   it('persists the draft once the blueprint has been read from the current state', async () => {
     BlueprintRepository.upsert(blueprint('改后的标题'))
-    const { readBlueprint, drafts } = writerTools()
+    const { readBlueprint, readProjectInformation, drafts } = writerTools()
 
+    await readProjectInformation.execute('info-1', {} as never)
     await readBlueprint.execute('read-1', { chapter_number: 1 } as never)
     const written = await drafts.execute('write-1', {
       action: 'write',
@@ -103,8 +108,9 @@ describe('writer draft writes against stale sources (end to end)', () => {
 
   it('lets the writer revise its own draft again without a new external change', async () => {
     BlueprintRepository.upsert(blueprint('标题'))
-    const { readBlueprint, drafts } = writerTools()
+    const { readBlueprint, readProjectInformation, drafts } = writerTools()
 
+    await readProjectInformation.execute('info-1', {} as never)
     await readBlueprint.execute('read-1', { chapter_number: 1 } as never)
     await drafts.execute('write-1', {
       action: 'write',
@@ -122,5 +128,56 @@ describe('writer draft writes against stale sources (end to end)', () => {
     expect(toolResultText(revised)).toContain('已替换')
     expect(DraftRepository.listByChapter(1)).toHaveLength(1)
     expect(DraftRepository.getLatestByChapter(1)?.wordCount).toBeGreaterThan(0)
+  })
+
+  it('refuses a draft write when current project information was not read this turn', async () => {
+    BlueprintRepository.upsert(blueprint('标题'))
+    const { readBlueprint, drafts } = writerTools()
+
+    await readBlueprint.execute('read-1', { chapter_number: 1 } as never)
+    const refused = await drafts.execute('write-1', {
+      action: 'write',
+      chapter_number: 1,
+      content: '陆沉在危楼醒来。',
+    } as never)
+
+    expect(toolResultText(refused)).toContain('写入被拒绝：缺少必要的源信息读取')
+    expect(toolResultText(refused)).toContain('项目信息')
+    expect(DraftRepository.listByChapter(1)).toHaveLength(0)
+  })
+
+  it('does not treat a since_revision diff read as the required full project-information read', async () => {
+    BlueprintRepository.upsert(blueprint('标题'))
+    const { readBlueprint, readProjectInformation, drafts } = writerTools()
+
+    await readProjectInformation.execute('info-diff', { since_revision: 1 } as never)
+    await readBlueprint.execute('read-1', { chapter_number: 1 } as never)
+    const refused = await drafts.execute('write-1', {
+      action: 'write',
+      chapter_number: 1,
+      content: '陆沉在危楼醒来。',
+    } as never)
+
+    expect(toolResultText(refused)).toContain('项目信息')
+    expect(DraftRepository.listByChapter(1)).toHaveLength(0)
+  })
+
+  it('re-reads project information with full-text parameters even if the original call used since_revision', async () => {
+    BlueprintRepository.upsert(blueprint('标题'))
+    const { readBlueprint, readProjectInformation, drafts } = writerTools()
+
+    await readProjectInformation.execute('info-full', {} as never)
+    await readBlueprint.execute('read-1', { chapter_number: 1 } as never)
+    ProjectCoreRepository.update({ coreOutline: '新的核心大纲' })
+
+    const refused = await drafts.execute('write-1', {
+      action: 'write',
+      chapter_number: 1,
+      content: '陆沉在危楼醒来。',
+    } as never)
+
+    expect(toolResultText(refused)).toContain('写入被拒绝：源信息已变更')
+    expect(toolResultText(refused)).toContain('项目信息')
+    expect(DraftRepository.listByChapter(1)).toHaveLength(0)
   })
 })

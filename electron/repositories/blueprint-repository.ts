@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto'
 
 import { getProjectDb } from '../database'
+import { UpdateLedgerRepository } from './update-ledger-repository'
 import { CharacterRosterRepository } from './character-roster-repository'
 import { IdempotencyRepository, IDEMPOTENCY_SCOPES } from './idempotency-repository'
 import { ensureIdempotencySchema } from './idempotency-schema'
@@ -101,6 +102,22 @@ function requireProjectDb(): NonNullable<ReturnType<typeof getProjectDb>> {
     const db = getProjectDb()
     if (!db) throw new Error('项目数据库未打开')
     return db
+}
+
+let blueprintLedgerSuppress = 0
+
+function recordBlueprintLedger(changedChapters: readonly number[]): void {
+    if (blueprintLedgerSuppress > 0) return
+    UpdateLedgerRepository.recordBlueprintChange(changedChapters)
+}
+
+function withSuppressedBlueprintLedger<T>(operation: () => T): T {
+    blueprintLedgerSuppress += 1
+    try {
+        return operation()
+    } finally {
+        blueprintLedgerSuppress -= 1
+    }
 }
 
 function ensureBlueprintCommitSchema(db: NonNullable<ReturnType<typeof getProjectDb>>): void {
@@ -569,6 +586,7 @@ export class BlueprintRepository {
             data.notes,
             data.notesUpdatedAt,
         )
+        recordBlueprintLedger([data.chapterNumber])
     }
 
     /** 批量插入/更新蓝图（事务） */
@@ -576,11 +594,14 @@ export class BlueprintRepository {
         const db = requireProjectDb()
 
         const tx = db.transaction(() => {
-            for (const item of items) {
-                BlueprintRepository.upsert(item)
-            }
+            withSuppressedBlueprintLedger(() => {
+                for (const item of items) {
+                    BlueprintRepository.upsert(item)
+                }
+            })
         })
         tx()
+        recordBlueprintLedger(items.map(item => item.chapterNumber))
     }
 
     /** Pure read-back of the operation ledger and its currently bound range/sync evidence. */
@@ -614,14 +635,22 @@ export class BlueprintRepository {
                 )
             }
 
+            const changedChapters = new Set<number>(request.blueprints.map(item => item.chapterNumber))
             if (request.mode === 'full') {
+                const removed = db.prepare(
+                    'SELECT chapter_number AS chapterNumber FROM blueprints WHERE chapter_number < ? OR chapter_number > ?',
+                ).all(request.startChapter, request.endChapter) as Array<{ chapterNumber: number }>
+                for (const row of removed) changedChapters.add(row.chapterNumber)
                 db.prepare(
                     'DELETE FROM blueprints WHERE chapter_number < ? OR chapter_number > ?',
                 ).run(request.startChapter, request.endChapter)
             }
-            for (const blueprint of request.blueprints) {
-                BlueprintRepository.upsert(blueprint)
-            }
+            withSuppressedBlueprintLedger(() => {
+                for (const blueprint of request.blueprints) {
+                    BlueprintRepository.upsert(blueprint)
+                }
+            })
+            recordBlueprintLedger([...changedChapters])
 
             const persisted = readExactRange(db, request)
 
@@ -781,15 +810,18 @@ export class BlueprintRepository {
         const db = requireProjectDb()
 
         db.prepare('DELETE FROM blueprints WHERE chapter_number = ?').run(chapterNumber)
+        recordBlueprintLedger([chapterNumber])
     }
 
     /** 删除所有章节蓝图 */
     static clearAll(): void {
         const db = requireProjectDb()
+        const chapters = BlueprintRepository.getAll().map(item => item.chapterNumber)
         const tx = db.transaction(() => {
             clearBlueprintFactsWithinTransaction(db)
         })
         tx()
+        recordBlueprintLedger(chapters)
     }
 
     /** 仅更新 notes 字段 */
@@ -801,6 +833,7 @@ export class BlueprintRepository {
       SET notes = ?, notes_updated_at = datetime('now'), updated_at = datetime('now')
       WHERE chapter_number = ?
     `).run(notes, chapterNumber)
+        if (result.changes > 0) recordBlueprintLedger([chapterNumber])
         return result.changes > 0
     }
 }

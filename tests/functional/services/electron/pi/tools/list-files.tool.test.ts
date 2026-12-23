@@ -88,4 +88,23 @@ describe('list_files', () => {
     await expect(tool.execute('call-1', { directory: 'outline.md' }))
       .rejects.toThrow('不是目录')
   })
+
+  it('reports the directory path and underlying error when a subdirectory cannot be listed', async () => {
+    const original = fs.readdirSync.bind(fs)
+    const spy = vi.spyOn(fs, 'readdirSync').mockImplementation(((directoryPath: fs.PathLike, options?: unknown) => {
+      if (String(directoryPath).endsWith(`${path.sep}notes`) || String(directoryPath).endsWith('/notes')) {
+        throw new Error('EACCES: notes')
+      }
+      return original(directoryPath, options as never)
+    }) as typeof fs.readdirSync)
+
+    try {
+      const tool = createListFilesTool('zh-CN')
+      const result = await tool.execute('call-1', {})
+      expect(textOf(result)).toContain('notes: EACCES: notes')
+      expect(textOf(result)).toContain('- outline.md')
+    } finally {
+      spy.mockRestore()
+    }
+  })
 })

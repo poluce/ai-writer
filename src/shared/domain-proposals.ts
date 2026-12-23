@@ -19,7 +19,7 @@ export interface ProposalFieldDiff {
 
 const NOVEL_CONFIG_STRING_FIELDS = new Set<keyof NovelConfig>([
   'genre', 'subGenre', 'targetAudience', 'coreOutline', 'worldSetting', 'goldenFinger',
-  'protagonistProfile', 'globalGuidance', 'writingStyle', 'referenceWorks',
+  'protagonistProfile', 'globalGuidance', 'writingStyle',
 ])
 const NOVEL_CONFIG_NUMBER_FIELDS = new Set<keyof NovelConfig>(['totalChapters', 'wordsPerChapter'])
 const NOVEL_CONFIG_BOOLEAN_FIELDS = new Set<keyof NovelConfig>(['needsGoldenFinger'])
@@ -95,17 +95,13 @@ const NOVEL_CONFIG_FIELD_ALIASES: Record<string, keyof NovelConfig> = {
   '全局指导': 'globalGuidance',
   '创作指导': 'globalGuidance',
   '全局写作要求': 'globalGuidance',
+  '写作要求': 'globalGuidance',
 
   writingStyle: 'writingStyle',
   writing_style: 'writingStyle',
   '写作风格': 'writingStyle',
   '文风': 'writingStyle',
   '文风配置': 'writingStyle',
-
-  referenceWorks: 'referenceWorks',
-  reference_works: 'referenceWorks',
-  '参考作品': 'referenceWorks',
-  '参考书目': 'referenceWorks',
 
   writingLanguage: 'writingLanguage',
   writing_language: 'writingLanguage',

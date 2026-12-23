@@ -41,18 +41,24 @@ export function createDeleteReviewReportTool(
     isWriteOperation: () => true,
     execute: async (_id, params) => {
       if (!capturePiProjectContext()) {
-        throw new Error(text('未打开小说项目', 'No novel project is currently open'))
+        throw new Error(text(
+          '未打开小说项目：capturePiProjectContext() 没有返回当前项目会话。',
+          'No novel project is currently open: capturePiProjectContext() returned no project session.',
+        ))
       }
       if (!isProjectDatabaseOpen()) {
-        throw new Error(text('项目数据库未初始化', 'Project database is not initialized'))
+        throw new Error(text(
+          '项目数据库未初始化：isProjectDatabaseOpen() 为 false。',
+          'Project database is not initialized: isProjectDatabaseOpen() is false.',
+        ))
       }
 
       const reviewId = params.review_id
       const meta = ReviewRepository.getMeta(reviewId)
       if (!meta) {
         throw new Error(text(
-          `审稿报告不存在（ID: ${reviewId}），可能已被删除。`,
-          `Review report not found (ID: ${reviewId}); it may already be deleted.`,
+          `审稿报告不存在（ID: ${reviewId}）。当前可用报告：${ReviewRepository.listSummaries().map(item => `ID ${item.id}`).join('、') || '无'}。`,
+          `Review report not found (ID: ${reviewId}). Available reports: ${ReviewRepository.listSummaries().map(item => `ID ${item.id}`).join(', ') || 'none'}.`,
         ))
       }
       const chapterNumber = DraftRepository.getMeta(meta.baseDraftId)?.chapterNumber
@@ -62,13 +68,13 @@ export function createDeleteReviewReportTool(
         switch (result.errorCode) {
           case 'REVIEW_IN_USE_BY_PENDING_REVISION':
             throw new Error(text(
-              '审稿正在用于修稿，请等修稿完成后再删除。',
-              'The review is in use by a pending revision; wait for the revision to finish before deleting.',
+              `审稿报告 ${reviewId} 仍被未完成的修稿引用，删除被拒绝。`,
+              `Review report ${reviewId} is still referenced by a pending revision, so deletion was refused.`,
             ))
           case 'REVIEW_NOT_FOUND':
             throw new Error(text(
-              '审稿报告不存在，可能已被删除。',
-              'Review report not found; it may already be deleted.',
+              `审稿报告不存在（ID: ${reviewId}）。当前可用报告：${ReviewRepository.listSummaries().map(item => `ID ${item.id}`).join('、') || '无'}。`,
+              `Review report not found (ID: ${reviewId}). Available reports: ${ReviewRepository.listSummaries().map(item => `ID ${item.id}`).join(', ') || 'none'}.`,
             ))
         }
       }

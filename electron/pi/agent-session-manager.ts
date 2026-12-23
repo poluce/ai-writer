@@ -21,6 +21,7 @@ import { formatReviewFocus, normalizeReviewDimensions, type ReviewDimensionKey }
 import { logFailure, logInfo } from '../../src/shared/fail-log'
 import { isProjectDatabaseOpen } from '../database-lifecycle'
 import { ReviewRepository } from '../repositories/review-repository'
+import { UpdateLedgerRepository } from '../repositories/update-ledger-repository'
 
 /** 会话的运行时身份：换模型、凭据、端点或思考等级都算换运行时，会话要重建。 */
 function agentRuntimeKey(profile: ModelProfile, thinkingLevel: AssistantThinkingLevel): string {
@@ -124,6 +125,7 @@ export class AgentSessionManager {
         session.setEditorSnapshot(editorSnapshot)
         session.setExecutionMode(executionMode)
         session.setSystemPrompt(this.options.resolveSystemPrompt(conversationId, skills, assistantType))
+        await session.applyAgentsFilePrompt()
         const tools = buildToolsForAssistantType(assistantType, language, this.options.rendererAction, {
           skills,
           skillRoots: this.options.resolveSkillRoots?.() ?? [],
@@ -182,6 +184,7 @@ export class AgentSessionManager {
       chapter_number?: number
       instructions?: string
       review_dimensions?: readonly ReviewDimensionKey[]
+      model_id?: string
       context?: string
     },
     parentConversationId?: string,
@@ -285,7 +288,7 @@ export class AgentSessionManager {
         // 获取或创建目标助手会话
         const session = await this.getOrCreate(
           targetConvId,
-          undefined, // 自动解析规划模型
+          params.model_id?.trim() || undefined,
           undefined,
           undefined,
           undefined,
@@ -297,6 +300,7 @@ export class AgentSessionManager {
         const skills = (parentConversationId ? this.conversationSkills.get(parentConversationId) : undefined) ?? []
         session.setExecutionMode('writing')
         session.setSystemPrompt(this.options.resolveSystemPrompt(targetConvId, skills, params.target))
+        await session.applyAgentsFilePrompt()
         const tools = buildToolsForAssistantType(params.target, language, this.options.rendererAction, {
           skills,
           skillRoots: this.options.resolveSkillRoots?.() ?? [],
@@ -310,6 +314,14 @@ export class AgentSessionManager {
         const reviewIdBefore = verifyReview ? latestReviewId(params.chapter_number!) : 0
 
         await session.prompt(input)
+        const firstFailure = session.getLastRunFailure()
+        if (firstFailure) {
+          return {
+            success: false,
+            error: firstFailure,
+            conversationId: targetConvId,
+          }
+        }
 
         if (verifyReview) {
           let reviewIdAfter = latestReviewId(params.chapter_number!)
@@ -321,6 +333,14 @@ export class AgentSessionManager {
               '【系统校验】尚未检测到本章新的审稿报告落盘。请立即调用 submit_chapter_review 提交审稿报告；不要只输出文字清单，也不要重复已完成的阅读步骤。',
               '[System check] No new review report has been persisted for this chapter. Call submit_chapter_review now; do not reply with a plain-text checklist or repeat the reading steps.',
             ))
+            const retryFailure = session.getLastRunFailure()
+            if (retryFailure) {
+              return {
+                success: false,
+                error: retryFailure,
+                conversationId: targetConvId,
+              }
+            }
             reviewIdAfter = latestReviewId(params.chapter_number!)
           }
           if (reviewIdAfter <= reviewIdBefore) {
@@ -342,6 +362,17 @@ export class AgentSessionManager {
         }
 
         const resultText = session.getFullText()
+        if (!resultText.trim()) {
+          return {
+            success: false,
+            error: writingLanguageText(
+              language,
+              '目标助手没有返回正文，也没有留下失败原因。',
+              'The target assistant returned no text and left no failure reason.',
+            ),
+            conversationId: targetConvId,
+          }
+        }
 
         return {
           success: true,
@@ -375,6 +406,11 @@ export class AgentSessionManager {
       } catch (error) {
         logFailure('Agent', 'failed to delete conversation session', error, { conversationId })
       }
+    }
+    try {
+      UpdateLedgerRepository.deleteConversationCursor(conversationId)
+    } catch (error) {
+      logFailure('Agent', 'failed to delete conversation update cursor', error, { conversationId })
     }
     return { success: true }
   }

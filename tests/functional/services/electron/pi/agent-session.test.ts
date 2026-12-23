@@ -28,6 +28,10 @@ import { LocalExecutionEnv } from '../../../../../electron/pi/local-execution-en
 import { BACKGROUND_CONTEXT as VELA_CONTEXT } from '../../../../../electron/pi/runtime-context'
 import type { ExecutionEnv } from '../../../../../electron/pi/execution-env'
 import type { PiAgentEvent } from '../../../../../electron/pi/agent-session'
+import { closeProjectDatabase, initProjectDatabase } from '../../../../../electron/database'
+import { ProjectCoreRepository } from '../../../../../electron/repositories/project-core-repository'
+import { UpdateLedgerRepository } from '../../../../../electron/repositories/update-ledger-repository'
+import { TOOL_RESULT_MAX_LINES } from '../../../../../electron/pi/tool-result'
 
 const capturedContexts: TranscriptContext[] = []
 const roots: string[] = []
@@ -483,7 +487,7 @@ describe('AgentSession (pi-durable)', () => {
       expect(complete?.type === 'tool_call_complete' && complete.call.status).toBe('failed')
       if (complete?.type === 'tool_call_complete') {
         expect(complete.call.error).toContain('提交态未知')
-        expect(complete.call.result).toEqual({ commitState: 'unknown' })
+        expect(complete.call.result).toMatchObject({ commitState: 'unknown' })
       }
       expect(capturedContexts).toHaveLength(1)
     } finally {
@@ -567,6 +571,48 @@ describe('AgentSession (pi-durable)', () => {
     })
     listRun.session.setExecutionMode('writing')
     await listRun.session.prompt('列出 MCP 服务器')
+    await listRun.session.close()
+    expect(listRun.events.some(event => event.type === 'tool_call_confirm')).toBe(false)
+    expect(listRun.events.some(event => event.type === 'tool_call_complete')).toBe(true)
+  })
+
+  it('keeps confirmation for assistant model changes even in writing mode, but bypasses listing', async () => {
+    const ModelSchema = Type.Object({
+      action: Type.Optional(Type.String()),
+      assistant: Type.Optional(Type.String()),
+      model_id: Type.Optional(Type.String()),
+    })
+    const manageModelsTool: AgentTool<typeof ModelSchema, unknown> = {
+      name: 'manage_assistant_models',
+      label: 'Manage Assistant Models',
+      description: 'Manage assistant models.',
+      parameters: ModelSchema,
+      execute: async () => ({ content: [{ type: 'text', text: 'ok' }], details: {} }),
+    }
+    const setRun = await buildSession({
+      tools: [manageModelsTool] as never,
+      confirmationToolNames: new Set(['manage_assistant_models']),
+      decision: () => true,
+      responses: [
+        fauxAssistantMessage([fauxToolCall('manage_assistant_models', { action: 'set', assistant: 'writer', model_id: 'deepseek-fast' })], { stopReason: 'toolUse' }),
+        fauxAssistantMessage('已更换'),
+      ],
+    })
+    setRun.session.setExecutionMode('writing')
+    await setRun.session.prompt('给写作助手换模型')
+    await setRun.session.close()
+    expect(setRun.events.some(event => event.type === 'tool_call_confirm')).toBe(true)
+
+    const listRun = await buildSession({
+      tools: [manageModelsTool] as never,
+      confirmationToolNames: new Set(['manage_assistant_models']),
+      responses: [
+        fauxAssistantMessage([fauxToolCall('manage_assistant_models', { action: 'list' })], { stopReason: 'toolUse' }),
+        fauxAssistantMessage('列表如下'),
+      ],
+    })
+    listRun.session.setExecutionMode('writing')
+    await listRun.session.prompt('列出助手模型')
     await listRun.session.close()
     expect(listRun.events.some(event => event.type === 'tool_call_confirm')).toBe(false)
     expect(listRun.events.some(event => event.type === 'tool_call_complete')).toBe(true)
@@ -697,6 +743,7 @@ describe('AgentSession (pi-durable)', () => {
         ],
       })
       await session.prompt('会失败的请求')
+      expect(session.getLastRunFailure()).toContain('provider exploded')
       await session.close()
       const errorEvent = events.find(event => event.type === 'error')
       expect(errorEvent?.type).toBe('error')
@@ -768,4 +815,243 @@ describe('AgentSession (pi-durable)', () => {
       logCall.mockRestore()
     }
   }, 30000)
+})
+
+describe('AgentSession project-information notices', () => {
+  let projectRoot = ''
+
+  afterEach(() => {
+    closeProjectDatabase()
+    if (projectRoot) fs.rmSync(projectRoot, { recursive: true, force: true })
+    projectRoot = ''
+  })
+
+  function textOf(content: unknown): string {
+    return typeof content === 'string'
+      ? content
+      : Array.isArray(content)
+        ? content.map(part => (
+          part && typeof part === 'object' && 'text' in part
+            ? String((part as { text: unknown }).text)
+            : ''
+        )).join('')
+        : ''
+  }
+
+  it('repeats the unread project-information sentence on every turn until the conversation reads it', async () => {
+    projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-session-unread-'))
+    initProjectDatabase(projectRoot)
+    ProjectCoreRepository.init('测试书')
+    UpdateLedgerRepository.ensureInitialized()
+
+    const { session } = await buildSession({
+      tools: [],
+      confirmationToolNames: new Set(),
+      responses: [fauxAssistantMessage('收到'), fauxAssistantMessage('仍未读')],
+    })
+    await session.prompt('第一问')
+    await session.prompt('第二问')
+    await session.close()
+
+    const firstUser = capturedContexts[0]?.messages.find(message => message.role === 'user')
+    const secondUser = capturedContexts[1]?.messages.filter(message => message.role === 'user').at(-1)
+    expect(textOf(firstUser?.content)).toContain('本会话尚未读取项目信息')
+    expect(textOf(secondUser?.content)).toContain('本会话尚未读取项目信息')
+  })
+
+  it('treats a discarded conversation id as a new session after the cursor is deleted', async () => {
+    projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-session-clear-'))
+    initProjectDatabase(projectRoot)
+    ProjectCoreRepository.init('测试书')
+    UpdateLedgerRepository.advanceConversationRead('conv-1', 'project_information')
+
+    const first = await buildSession({
+      tools: [],
+      confirmationToolNames: new Set(),
+      responses: [fauxAssistantMessage('已读')],
+    })
+    await first.session.prompt('先读过')
+    await first.session.close()
+    expect(textOf(capturedContexts[0]?.messages.find(message => message.role === 'user')?.content))
+      .not.toContain('本会话尚未读取项目信息')
+
+    UpdateLedgerRepository.deleteConversationCursor('conv-1')
+    const second = await buildSession({
+      tools: [],
+      confirmationToolNames: new Set(),
+      responses: [fauxAssistantMessage('清空后')],
+    })
+    await second.session.prompt('清空后再问')
+    await second.session.close()
+    expect(textOf(capturedContexts.at(-1)?.messages.find(message => message.role === 'user')?.content))
+      .toContain('本会话尚未读取项目信息')
+  })
+
+  it('appends update notices after tool-result truncation and does not add interface notices mid-turn', async () => {
+    projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-session-notice-'))
+    initProjectDatabase(projectRoot)
+    ProjectCoreRepository.init('测试书')
+    UpdateLedgerRepository.ensureInitialized()
+    UpdateLedgerRepository.advanceConversationRead('conv-1', 'project_information')
+
+    const longTool = {
+      name: 'long_read',
+      label: 'Long Read',
+      description: 'Return a long body.',
+      parameters: Type.Object({}),
+      execute: async () => {
+        ProjectCoreRepository.update({ coreOutline: '回合中被改掉的大纲' })
+        return {
+          content: [{
+            type: 'text',
+            text: Array.from({ length: TOOL_RESULT_MAX_LINES + 20 }, (_, index) => `line ${index + 1}`).join('\n'),
+          }],
+          details: {},
+        }
+      },
+    }
+
+    const { session } = await buildSession({
+      tools: [longTool] as never,
+      confirmationToolNames: new Set(),
+      responses: [
+        fauxAssistantMessage([fauxToolCall('long_read', {})], { stopReason: 'toolUse' }),
+        fauxAssistantMessage('看完了'),
+      ],
+    })
+    session.setEditorSnapshot({
+      tabs: [],
+      project: { open: true, name: '测试书', path: projectRoot },
+    })
+    await session.prompt('读一下')
+    session.setEditorSnapshot({
+      tabs: [{ name: 'notes.md', type: 'project-file', active: true, unsaved: true }],
+      project: { open: true, name: '测试书', path: projectRoot },
+    })
+    await session.close()
+
+    const toolText = capturedContexts[1]?.messages
+      .map(message => textOf((message as { content?: unknown }).content))
+      .join('\n') ?? ''
+    expect(toolText).toContain('项目信息已更新到修订')
+    expect(toolText).toContain('line 1')
+    expect(toolText).not.toContain(`line ${TOOL_RESULT_MAX_LINES + 20}`)
+    expect(toolText.indexOf('line 1')).toBeLessThan(toolText.indexOf('项目信息已更新到修订'))
+    expect(toolText).not.toContain('未保存')
+  })
+
+  it('puts an unread project update into the next user turn when the assistant is idle', async () => {
+    projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-session-idle-'))
+    initProjectDatabase(projectRoot)
+    ProjectCoreRepository.init('测试书')
+    UpdateLedgerRepository.ensureInitialized()
+    UpdateLedgerRepository.advanceConversationRead('conv-1', 'project_information')
+
+    const { session } = await buildSession({
+      tools: [],
+      confirmationToolNames: new Set(),
+      responses: [fauxAssistantMessage('先回答'), fauxAssistantMessage('看到更新')],
+    })
+    await session.prompt('第一问')
+    ProjectCoreRepository.update({ coreOutline: '闲置期间改掉的大纲' })
+    await session.prompt('第二问')
+    await session.close()
+
+    const secondUser = capturedContexts[1]?.messages.filter(message => message.role === 'user').at(-1)
+    expect(textOf(secondUser?.content)).toContain('项目信息已更新到修订')
+    expect(textOf(secondUser?.content)).toContain('read_project_information')
+  })
+
+  it('notifies a conversation of the same revision only once when two tools finish together', async () => {
+    projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-session-parallel-'))
+    initProjectDatabase(projectRoot)
+    ProjectCoreRepository.init('测试书')
+    UpdateLedgerRepository.ensureInitialized()
+    UpdateLedgerRepository.advanceConversationRead('conv-1', 'project_information')
+    ProjectCoreRepository.update({ coreOutline: '并行读取前已更新' })
+
+    const readTool = (name: string) => ({
+      name,
+      label: name,
+      description: 'Return a short body.',
+      parameters: Type.Object({}),
+      execute: async () => ({
+        content: [{ type: 'text', text: `${name} done` }],
+        details: {},
+      }),
+    })
+
+    const { session } = await buildSession({
+      tools: [readTool('read_left'), readTool('read_right')] as never,
+      confirmationToolNames: new Set(),
+      responses: [
+        fauxAssistantMessage([
+          fauxToolCall('read_left', {}),
+          fauxToolCall('read_right', {}),
+        ], { stopReason: 'toolUse' }),
+        fauxAssistantMessage('看完了'),
+      ],
+    })
+    await session.prompt('同时读')
+    await session.close()
+
+    const toolText = capturedContexts[1]?.messages
+      .map(message => textOf((message as { content?: unknown }).content))
+      .join('\n') ?? ''
+    expect(toolText.match(/项目信息已更新到修订/g)?.length).toBe(1)
+  })
+
+  it('omits the UI snapshot when interface state is off, but still sends unread project information and update notices', async () => {
+    projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-session-ui-off-'))
+    initProjectDatabase(projectRoot)
+    ProjectCoreRepository.init('测试书')
+    UpdateLedgerRepository.ensureInitialized()
+    UpdateLedgerRepository.saveWatchSettings({
+      projectInformation: true,
+      architecture: false,
+      blueprint: false,
+      characters: false,
+      narrativeThreads: false,
+      interfaceState: false,
+      files: [],
+    })
+
+    const { session } = await buildSession({
+      tools: [],
+      confirmationToolNames: new Set(),
+      responses: [fauxAssistantMessage('收到'), fauxAssistantMessage('看到更新')],
+    })
+    session.setEditorSnapshot({
+      tabs: [{ name: 'secret-ui-tab.md', type: 'project-file', active: true, unsaved: true }],
+      project: { open: true, name: '测试书', path: projectRoot },
+      layout: {
+        sidebarView: 'project',
+        rightView: 'agent',
+        bottomPanelOpen: false,
+        bottomTab: 'output',
+        settingsOpen: false,
+        newProjectOpen: false,
+      },
+    })
+    await session.prompt('第一问')
+    ProjectCoreRepository.update({ coreOutline: '关掉界面状态后改掉的大纲' })
+    await session.prompt('第二问')
+    await session.close()
+
+    const firstUser = capturedContexts[0]?.messages.find(message => message.role === 'user')
+    const firstText = textOf(firstUser?.content)
+    expect(firstText).toContain('第一问')
+    expect(firstText).toContain('本会话尚未读取项目信息')
+    expect(firstText).not.toContain('secret-ui-tab.md')
+    expect(firstText).not.toContain('## 应用状态')
+    expect(firstText).not.toContain('未保存')
+
+    const secondUser = capturedContexts[1]?.messages.filter(message => message.role === 'user').at(-1)
+    const secondText = textOf(secondUser?.content)
+    expect(secondText).toContain('第二问')
+    expect(secondText).toContain('项目信息已更新到修订')
+    expect(secondText).toContain('read_project_information')
+    expect(secondText).not.toContain('secret-ui-tab.md')
+    expect(secondText).not.toContain('## 应用状态')
+  })
 })

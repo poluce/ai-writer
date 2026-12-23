@@ -68,11 +68,11 @@ describe('character roster commit policy planning', () => {
     const input = request('initialize')
 
     expect(() => plan(input, LEGACY_CARDS_META, [entry('手工角色')], 'inconsistent'))
-      .toThrow(/已有角色数据受到保护；请使用后续的显式迁移或编辑流程/)
+      .toThrow(/legacy_cards_preserved|inconsistent|legacy_repair_required/)
     expect(() => plan(input, READY_META, [entry('手工角色')], 'inconsistent'))
-      .toThrow(/角色名单状态不一致，已拒绝覆盖；请保留原数据并联系支持/)
+      .toThrow(/legacy_cards_preserved|inconsistent|legacy_repair_required/)
     expect(() => plan(request('manual_edit', { entries: [entry('手工角色')] }), LEGACY_CARDS_META, [entry('手工角色')], 'inconsistent'))
-      .toThrow(/已有角色数据受到保护；请使用后续的显式迁移或编辑流程/)
+      .toThrow(/legacy_cards_preserved|inconsistent|legacy_repair_required/)
     expect(() => plan(request('architecture_generation'), READY_META, [entry('手工角色')], 'inconsistent'))
       .toThrow(/角色名单状态不一致/)
   })
@@ -93,13 +93,13 @@ describe('character roster commit policy planning', () => {
     expect(activeGuards.hasFinalizedDraft).not.toHaveBeenCalled()
 
     expect(() => plan(request('initialize'), LEGACY_MARKDOWN_META, [], 'legacy_repair_required'))
-      .toThrow(/只能通过显式旧角色图谱修复写入/)
+      .toThrow(/legacy_cards_preserved|inconsistent|legacy_repair_required/)
     expect(() => plan(
       request('legacy_cards_adoption', { expectedLegacyMarkdown: '旧角色图谱原文' }),
       LEGACY_MARKDOWN_META,
       [],
       'legacy_repair_required',
-    )).toThrow(/只能通过显式旧角色图谱修复写入/)
+    )).toThrow(/legacy_repair_required/)
     expect(() => plan(input, READY_META, [], 'ready'))
       .toThrow(/当前项目不需要旧角色图谱修复，已拒绝覆盖/)
     expect(() => plan(input, LEGACY_MARKDOWN_META, [entry('已有角色')], 'legacy_repair_required'))

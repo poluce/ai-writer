@@ -61,6 +61,7 @@ namespace AiNovelSecureFs {
     private const int STATUS_BUFFER_OVERFLOW = unchecked((int)0x80000005);
     private const int STATUS_NO_MORE_FILES = unchecked((int)0x80000006);
     private const int STATUS_OBJECT_NAME_NOT_FOUND = unchecked((int)0xC0000034);
+    private const int STATUS_OBJECT_NAME_COLLISION = unchecked((int)0xC0000035);
     private const int STATUS_OBJECT_PATH_NOT_FOUND = unchecked((int)0xC000003A);
     private const int STATUS_REPARSE_POINT_ENCOUNTERED = unchecked((int)0xC000050B);
     private const int STATUS_REPARSE_POINT_NOT_RESOLVED = unchecked((int)0xC0000280);
@@ -215,6 +216,9 @@ namespace AiNovelSecureFs {
       }
       if (status == STATUS_OBJECT_NAME_NOT_FOUND || status == STATUS_OBJECT_PATH_NOT_FOUND) {
         throw new SecureFsException("SECURE_FS_NOT_FOUND");
+      }
+      if (status == STATUS_OBJECT_NAME_COLLISION) {
+        throw new SecureFsException("SECURE_FS_ALREADY_EXISTS");
       }
       throw new SecureFsException("SECURE_FS_OPEN_FAILED");
     }
@@ -739,6 +743,87 @@ namespace AiNovelSecureFs {
       }
     }
 
+    public static void Delete(string rootPath, RootIdentity rootIdentity, string relativePath) {
+      string[] segments = RelativeSegments(relativePath);
+      if (segments.Length == 0) throw new SecureFsException("SECURE_FS_INVALID_PATH");
+      List<IntPtr> directories = OpenDirectoryChain(rootPath, rootIdentity, Prefix(segments), false, false);
+      IntPtr target = IntPtr.Zero;
+      try {
+        target = OpenRelative(
+          directories[directories.Count - 1],
+          segments[segments.Length - 1],
+          DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+          FILE_ATTRIBUTE_NORMAL,
+          FILE_OPEN,
+          0);
+        MarkDeleteOnClose(target);
+      } finally {
+        CloseHandle(ref target);
+        CloseDirectoryChain(directories);
+      }
+    }
+
+    public static void Rename(
+      string rootPath,
+      RootIdentity rootIdentity,
+      string relativePath,
+      string destRelativePath) {
+      string[] sourceSegments = RelativeSegments(relativePath);
+      string[] destSegments = RelativeSegments(destRelativePath);
+      if (sourceSegments.Length == 0 || destSegments.Length == 0) {
+        throw new SecureFsException("SECURE_FS_INVALID_PATH");
+      }
+      List<IntPtr> sourceDirectories = OpenDirectoryChain(rootPath, rootIdentity, Prefix(sourceSegments), false, false);
+      List<IntPtr> destDirectories = null;
+      IntPtr source = IntPtr.Zero;
+      try {
+        destDirectories = OpenDirectoryChain(rootPath, rootIdentity, Prefix(destSegments), false, false);
+        source = OpenRelative(
+          sourceDirectories[sourceDirectories.Count - 1],
+          sourceSegments[sourceSegments.Length - 1],
+          DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+          FILE_ATTRIBUTE_NORMAL,
+          FILE_OPEN,
+          0);
+        if (Exists(rootPath, rootIdentity, destRelativePath)) {
+          throw new SecureFsException("SECURE_FS_ALREADY_EXISTS");
+        }
+        RenameIntoDirectoryNoReplace(
+          source,
+          destDirectories[destDirectories.Count - 1],
+          destSegments[destSegments.Length - 1]);
+      } finally {
+        CloseHandle(ref source);
+        CloseDirectoryChain(sourceDirectories);
+        if (destDirectories != null) CloseDirectoryChain(destDirectories);
+      }
+    }
+
+    private static void RenameIntoDirectoryNoReplace(IntPtr fileHandle, IntPtr parentDirectory, string targetName) {
+      byte[] name = System.Text.Encoding.Unicode.GetBytes(targetName);
+      int lengthOffset = (int)Marshal.OffsetOf(typeof(RenameInformationHeader), "FileNameLength") + sizeof(uint);
+      IntPtr buffer = Marshal.AllocHGlobal(lengthOffset + name.Length);
+      try {
+        RenameInformationHeader header = new RenameInformationHeader {
+          ReplaceIfExists = 0,
+          RootDirectory = parentDirectory,
+          FileNameLength = checked((uint)name.Length),
+        };
+        Marshal.StructureToPtr(header, buffer, false);
+        Marshal.Copy(name, 0, IntPtr.Add(buffer, lengthOffset), name.Length);
+        IoStatusBlock ioStatus;
+        int status = NtSetInformationFile(
+          fileHandle,
+          out ioStatus,
+          buffer,
+          checked((uint)(lengthOffset + name.Length)),
+          FileRenameInformation);
+        if (status != STATUS_SUCCESS) ThrowForStatus(status);
+      } finally {
+        Marshal.FreeHGlobal(buffer);
+      }
+    }
+
     public static SecureDirectoryEntry[] ListDirectory(string rootPath, RootIdentity rootIdentity, string relativePath) {
       string[] segments = RelativeSegments(relativePath);
       List<IntPtr> directories = OpenDirectoryChain(rootPath, rootIdentity, segments, false, false);
@@ -886,6 +971,19 @@ try {
           ForEach-Object { [pscustomobject]@{ name = $_.Name; isDirectory = $_.IsDirectory } }
       )
       Write-HelperResponse ([pscustomobject]@{ ok = $true; entries = $entries })
+      break
+    }
+    'rename' {
+      if (($request.PSObject.Properties.Name -notcontains 'destRelativePath') -or $request.destRelativePath -isnot [string]) {
+        throw [AiNovelSecureFs.SecureFsException]::new('SECURE_FS_INVALID_PATH')
+      }
+      [AiNovelSecureFs.SecureHandleFileSystem]::Rename($request.rootPath, $rootIdentity, $request.relativePath, [string]$request.destRelativePath)
+      Write-HelperResponse ([pscustomobject]@{ ok = $true })
+      break
+    }
+    'remove' {
+      [AiNovelSecureFs.SecureHandleFileSystem]::Delete($request.rootPath, $rootIdentity, $request.relativePath)
+      Write-HelperResponse ([pscustomobject]@{ ok = $true })
       break
     }
     default {

@@ -32,7 +32,7 @@ interface NarrativeThreadEditorProps {
 }
 
 /**
- * Thin coordinator for the "剧情与线索" editor tab. It owns only tab
+ * Thin coordinator for the "剧情线索" editor tab. It owns only tab
  * navigation, request-driven view switching, source-to-plan highlighting and
  * wiring between feature hooks and focused presentational components:
  *
@@ -132,8 +132,8 @@ export default function NarrativeThreadEditor({
     <div className="h-full overflow-y-auto p-5" style={{ color: 'var(--color-text)' }}>
       <div className="mx-auto max-w-5xl space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{text('剧情与线索', 'Plot & threads')}</h2>
-          <div className="flex gap-2" role="tablist" aria-label={text('剧情与线索视图', 'Plot and thread views')}>
+          <h2 className="text-lg font-semibold">{text('剧情线索', 'Plot threads')}</h2>
+          <div className="flex gap-2" role="tablist" aria-label={text('剧情线索视图', 'Plot thread views')}>
             <Button
               size="sm"
               variant={view === 'plot-tree' ? 'default' : 'outline'}

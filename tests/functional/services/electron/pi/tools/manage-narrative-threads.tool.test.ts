@@ -8,6 +8,7 @@ import { closeProjectDatabase, initProjectDatabase } from '../../../../../../ele
 import { projectAccess } from '../../../../../../electron/services/project-access'
 import { seedFinalizedDrafts } from '../../repositories/finalized-draft-seed'
 import { NarrativeThreadRepository } from '../../../../../../electron/repositories/narrative-thread-repository'
+import { DraftRepository } from '../../../../../../electron/repositories/draft-repository'
 import { countDraftUnits } from '../../../../../../src/shared/draft-units'
 import { createManageNarrativeThreadsTool } from '../../../../../../electron/pi/tools/manage-narrative-threads.tool.ts'
 
@@ -98,6 +99,36 @@ describe('manage_narrative_threads', () => {
     expect(NarrativeThreadRepository.list()[0]?.events).toHaveLength(1)
   })
 
+  it('confirms a planted event against an unfinalized draft and labels it as draft evidence', async () => {
+    const plan = NarrativeThreadRepository.createPlan({
+      title: '手机秘密',
+      type: '伏笔',
+      targetStartChapter: 1,
+      targetEndChapter: 4,
+      authorIntent: '后续再揭示手机来历。',
+    })
+    const draftId = DraftRepository.create({
+      chapterNumber: 1,
+      source: 'write',
+      content: '他按灭了那部不该出现在这个年代的手机。',
+      wordCount: 20,
+    })
+    const tool = createManageNarrativeThreadsTool('zh-CN')
+    const result = await tool.execute('c-draft', {
+      action: 'confirm_event',
+      thread_id: plan.id,
+      draft_id: draftId,
+      event_type: 'planted',
+      evidence: '不该出现在这个年代的手机',
+      reason: '草稿阶段先入库。',
+    })
+    expect(textOf(result)).toContain('草稿证据')
+    expect(NarrativeThreadRepository.list()[0]?.events[0]).toMatchObject({
+      evidenceStage: 'draft',
+      evidence: '不该出现在这个年代的手机',
+    })
+  })
+
   it('rejects evidence that is not in the finalized chapter', async () => {
     const plan = NarrativeThreadRepository.createPlan({
       title: '旧码头的钥匙',
@@ -124,7 +155,7 @@ describe('manage_narrative_threads', () => {
   it('requires the create fields before writing', async () => {
     const tool = createManageNarrativeThreadsTool('zh-CN')
     await expect(tool.execute('c1', { action: 'create_plan', title: '只有标题' }))
-      .rejects.toThrow('创建叙事线索需要')
+      .rejects.toThrow('创建叙事线索缺少或无效：type、author_intent、target_start_chapter、target_end_chapter')
     expect(NarrativeThreadRepository.list()).toEqual([])
   })
 })

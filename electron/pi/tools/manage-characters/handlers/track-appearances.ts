@@ -81,5 +81,8 @@ export function handleTrackAppearances(
     )
   }
 
-  throw new Error(text('执行出场追踪时，必须提供 character_name（查个人轨迹）或 chapter_number（查单章阵容）', 'Either character_name or chapter_number is required for track_appearances'))
+  throw new Error(text(
+    '执行出场追踪时，必须提供 character_name（查个人轨迹）或 chapter_number（查单章阵容）。',
+    'Either character_name or chapter_number is required for track_appearances.',
+  ))
 }

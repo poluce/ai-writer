@@ -1,14 +1,13 @@
 import type { NovelConfigFieldKey } from '../../../shared/novel-config-fields'
 
-/** 正文可编辑字段：六个可交给助手生成的字段加上仅支持手填的参考作品。 */
-export type ProseFieldKey = NovelConfigFieldKey | 'referenceWorks'
+/** 正文可编辑字段：与可交给助手生成的设定字段一致。 */
+export type ProseFieldKey = NovelConfigFieldKey
 
 export const GENRES: readonly string[] = ['玄幻', '仙侠', '都市', '科幻', '历史', '军事', '游戏', '末世', '悬疑', '灵异', '言情', '古言', '现言', '奇幻', '武侠', '轻小说', '同人', '职场']
 
 export const AUTO_SAVE_DELAY_MS = 700
 export const DEFAULT_TOTAL_CHAPTERS = 100
 export const DEFAULT_WORDS_PER_CHAPTER = 3000
-export const DISCIPLINE_SECTION_ID = 'novel-settings-discipline'
 
 export const NOVEL_CONFIG_FIELD_IDS: Record<ProseFieldKey, string> = {
   coreOutline: 'novel-settings-core',
@@ -17,7 +16,6 @@ export const NOVEL_CONFIG_FIELD_IDS: Record<ProseFieldKey, string> = {
   protagonistProfile: 'novel-settings-protagonist',
   globalGuidance: 'novel-settings-global',
   writingStyle: 'novel-settings-style',
-  referenceWorks: 'novel-settings-reference',
 }
 
 export const EMPTY_COPY: Record<ProseFieldKey, readonly [string, string, string, string]> = {
@@ -57,12 +55,6 @@ export const EMPTY_COPY: Record<ProseFieldKey, readonly [string, string, string,
     'No writing-style guide yet.',
     'Constrain pacing, scene transitions, descriptive density, dialogue, and diction here.',
   ],
-  referenceWorks: [
-    '还没有参考作品。',
-    '用于约束文风与结构，不会直接喂给写作模型。',
-    'No reference works yet.',
-    'Used to constrain style and structure; they are not fed directly to the writing model.',
-  ],
 }
 
 export const FIELD_META: Record<ProseFieldKey, {
@@ -73,7 +65,6 @@ export const FIELD_META: Record<ProseFieldKey, {
   worldSetting: { title: ['世界观 / 初始设定', 'World / initial setting'], meta: ['世界观', 'World'] },
   goldenFinger: { title: ['金手指 / 核心卖点', 'Protagonist advantage / core hook'], meta: ['金手指', 'Advantage'] },
   protagonistProfile: { title: ['主角人设', 'Protagonist profile'], meta: ['主角人设', 'Protagonist'] },
-  globalGuidance: { title: ['全局写作要求', 'Global writing guidance'], meta: ['全局写作要求', 'Global guidance'] },
+  globalGuidance: { title: ['写作要求', 'Writing rules'], meta: ['写作要求', 'Writing rules'] },
   writingStyle: { title: ['文风配置', 'Writing style'], meta: ['文风配置', 'Writing style'] },
-  referenceWorks: { title: ['参考作品', 'Reference works'], meta: ['参考作品', 'Reference works'] },
 }

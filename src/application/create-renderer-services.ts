@@ -1,5 +1,8 @@
 import { captureAgentEditorSnapshot } from './agent/editor-snapshot'
 import { handleRendererAction } from './agent/renderer-actions'
+import { assistantTaskRouting } from './agent/assistant-task-routing'
+import { editorDraftLedger } from './editor/draft-ledger'
+import { draftEditorTabSync } from './editor/draft-tab-sync'
 import { createRendererGenerationRuntimeEnvironment } from './generation/renderer-environment'
 import { projectWorkflowGate } from './project/project-workflow-gate'
 import { projectLifecycleHooks } from './project/project-lifecycle-hooks'
@@ -20,5 +23,8 @@ export function createRendererServices(): RendererServices {
     agentRendererActionHandler: handleRendererAction,
     generationRuntimeEnvironment: createRendererGenerationRuntimeEnvironment,
     workflowRunStartedListener: onWorkflowRunStarted,
+    assistantTaskRouting,
+    editorDraftLedger,
+    draftEditorTabSync,
   }
 }

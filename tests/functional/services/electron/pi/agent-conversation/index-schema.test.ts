@@ -74,8 +74,8 @@ describe('parseConversationIndex', () => {
         vela: { 'session-config': { modelId: 'prof-1', thinkingLevel: 'high' } },
         'pi.lane.config': { main: { thinkingLevel: 'low' } },
       },
-      legacySources: ['/legacy/a.jsonl', '/legacy/b.jsonl'],
     })
+    expect('legacySources' in a).toBe(false)
     expect(a.cwd).toBe('/project')
 
     const b = parsed.get('conv-b-deep')!
@@ -145,7 +145,7 @@ describe('parseConversationIndexRecord', () => {
       .toEqual({ id: 'a', storageDir: 'a', createdAt: 1, modifiedAt: 5 })
   })
 
-  it('ignores malformed optional fields but keeps valid strings, values and sources', () => {
+  it('ignores malformed optional fields and obsolete leftover fields, but keeps valid strings and values', () => {
     const parsed = parseConversationIndexRecord({
       id: 'conv-a',
       storageDir: 'conv-a',
@@ -163,6 +163,7 @@ describe('parseConversationIndexRecord', () => {
       modifiedAt: 10,
       values: { vela: { 'session-config': { modelId: 'x' } } },
     })
+    expect(parsed && 'legacySources' in parsed).toBe(false)
 
     const noValues = parseConversationIndexRecord({
       id: 'conv-b',
@@ -173,7 +174,7 @@ describe('parseConversationIndexRecord', () => {
     }, durableRoot)
     expect(noValues).toEqual({ id: 'conv-b', storageDir: 'conv-b', createdAt: 10, modifiedAt: 10 })
     expect(noValues?.values).toBeUndefined()
-    expect(noValues?.legacySources).toBeUndefined()
+    expect(noValues && 'legacySources' in noValues).toBe(false)
   })
 
   it('rejects missing or empty cwd but keeps empty string names', () => {
@@ -195,15 +196,13 @@ describe('serializeConversationIndexRecord', () => {
       cwd: '/project',
       name: '标题',
       values: { vela: { 'session-config': { modelId: 'prof-1' } } },
-      legacySources: ['/legacy/a.jsonl'],
     }))
-    expect(Object.keys(full)).toEqual(['id', 'storageDir', 'createdAt', 'modifiedAt', 'cwd', 'name', 'values', 'legacySources'])
+    expect(Object.keys(full)).toEqual(['id', 'storageDir', 'createdAt', 'modifiedAt', 'cwd', 'name', 'values'])
 
     const minimal = serializeConversationIndexRecord(record({
       cwd: undefined,
       name: undefined,
       values: {} as DurableConversationValues,
-      legacySources: [],
     }))
     expect(minimal).toEqual({
       id: 'conv-a',
@@ -225,7 +224,6 @@ describe('formatConversationIndexFile', () => {
         id: 'conv-b',
         storageDir: 'conv-b',
         values: {},
-        legacySources: [],
       }),
       record({
         id: 'conv-a',
@@ -233,7 +231,6 @@ describe('formatConversationIndexFile', () => {
         cwd: '/project',
         name: '会话 A',
         values: { vela: { 'session-config': { modelId: 'prof-1' } } },
-        legacySources: ['/legacy/a.jsonl'],
       }),
     ]
 
@@ -249,7 +246,6 @@ describe('formatConversationIndexFile', () => {
           cwd: '/project',
           name: '会话 A',
           values: { vela: { 'session-config': { modelId: 'prof-1' } } },
-          legacySources: ['/legacy/a.jsonl'],
         },
         'conv-b': {
           id: 'conv-b',
@@ -265,7 +261,7 @@ describe('formatConversationIndexFile', () => {
     expect(formatted.text).toBe(`${JSON.stringify(expectedFile, null, 2)}\n`)
     expect(formatted.text.endsWith('\n')).toBe(true)
     expect([...formatted.saved.keys()]).toEqual(['conv-a', 'conv-b'])
-    // saved 保存的是规范化后的记录，空 values/legacySources 不会留在快照里。
+    // saved 保存的是规范化后的记录，空 values 不会留在快照里。
     expect(formatted.saved.get('conv-b')).toEqual(expectedFile.conversations['conv-b'])
     // 输入不被修改，且序列化结果与入参对象解耦。
     expect(unsorted[0].values).toEqual({})

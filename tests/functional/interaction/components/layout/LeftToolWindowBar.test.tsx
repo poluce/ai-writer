@@ -53,7 +53,7 @@ describe('LeftToolWindowBar', () => {
     }
 
     const tree = readFileSync(resolve(process.cwd(), 'src/components/panels/sidebar/ProjectTree.tsx'), 'utf8')
-    for (const label of ['故事大纲', '章节细纲', '剧情与线索']) {
+    for (const label of ['故事大纲', '章节细纲', '剧情线索']) {
       expect(tree).toContain(`text('${label}'`)
     }
     expect(tree).toContain("text('故事规划', 'Story planning')")

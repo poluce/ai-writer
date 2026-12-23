@@ -1,4 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../../../../../electron/pi/assistant-model-routing', () => ({
+  findConfiguredModel: (modelId: string) => (
+    modelId === 'deepseek-fast' ? { id: 'deepseek-fast' } : null
+  ),
+  availableGenerationModelIds: () => ['deepseek-fast', 'gemini-flash'],
+}))
+
 import { createDelegateToAssistantTool } from '../../../../../../electron/pi/tools/delegate-to-assistant.tool.ts'
 
 describe('createDelegateToAssistantTool', () => {
@@ -249,6 +257,35 @@ describe('createDelegateToAssistantTool', () => {
       chapter_number: 4,
     })).rejects.toThrow('写作前保存当前草稿失败：磁盘写入失败')
     expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('forwards a requested model id and rejects an unknown model with the available ids', async () => {
+    const handler = vi.fn().mockResolvedValue({
+      success: true,
+      result: '正文已写入。',
+      conversationId: 'writer-1',
+    })
+    const tool = createDelegateToAssistantTool('zh-CN', handler)
+
+    await tool.execute('call-model-1', {
+      assistant: 'writer',
+      task: '撰写第 1 章',
+      chapter_number: 1,
+      model_id: 'deepseek-fast',
+    })
+    expect(handler).toHaveBeenCalledWith({
+      target: 'writer',
+      task: '撰写第 1 章',
+      chapter_number: 1,
+      instructions: undefined,
+      model_id: 'deepseek-fast',
+    })
+
+    await expect(tool.execute('call-model-2', {
+      assistant: 'writer',
+      task: '撰写第 1 章',
+      model_id: 'missing-model',
+    })).rejects.toThrow('找不到模型「missing-model」。当前可用模型：deepseek-fast、gemini-flash。')
   })
 
   it('does not save drafts before delegating to architect or blueprint assistants', async () => {

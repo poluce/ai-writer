@@ -12,12 +12,15 @@ describe('manage_characters action lexicon', () => {
     expect(CHARACTER_ACTIONS).toEqual([
       'read',
       'track_appearances',
+      'read_knowledge',
+      'update_knowledge',
       'create',
       'batch_create',
       'update',
       'rename',
       'update_relationship',
       'delete',
+      'repair',
     ])
   })
 
@@ -25,6 +28,8 @@ describe('manage_characters action lexicon', () => {
     [undefined, 'read', 'read'],
     ['read', 'read', 'read'],
     ['track_appearances', 'track_appearances', 'track_appearances'],
+    ['read_knowledge', 'read_knowledge', 'read_knowledge'],
+    ['update_knowledge', 'update_knowledge', 'update_knowledge'],
     ['create', 'create', 'create'],
     ['batch_create', 'batch_create', 'batch_create'],
     ['update', 'update', 'update'],
@@ -61,11 +66,11 @@ describe('manage_characters action lexicon', () => {
   })
 
   it('treats every canonical write action as a write and reads/tracking as non-writes', () => {
-    for (const action of ['create', 'batch_create', 'update', 'rename', 'update_relationship', 'delete']) {
+    for (const action of ['create', 'batch_create', 'update', 'rename', 'update_relationship', 'delete', 'update_knowledge', 'repair']) {
       expect(isManageCharactersWrite({ action })).toBe(true)
       expect(resolveManageCharactersAction({ action })).toBe(action)
     }
-    for (const action of ['read', 'list', '读取', '查看', '列表', 'track_appearances', '出场追踪', '出场']) {
+    for (const action of ['read', 'list', '读取', '查看', '列表', 'track_appearances', '出场追踪', '出场', 'read_knowledge', '知情查询']) {
       expect(isManageCharactersWrite({ action })).toBe(false)
     }
   })

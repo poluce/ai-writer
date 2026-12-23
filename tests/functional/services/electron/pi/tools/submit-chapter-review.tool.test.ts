@@ -163,7 +163,7 @@ describe('submit_chapter_review tool', () => {
           // 缺 quote：warning / error 必须带原文引用。
         },
       ],
-    })).rejects.toThrow('审稿报告不符合合同')
+    })).rejects.toThrow('第 1 条是 warning，缺少原文引用 quote')
 
     expect(ReviewRepository.create).not.toHaveBeenCalled()
     expect(rendererAction).not.toHaveBeenCalled()

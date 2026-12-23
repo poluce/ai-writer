@@ -34,6 +34,16 @@ describe('renderer services composition root', () => {
     expect(services.agentRendererActionHandler).toEqual(expect.any(Function))
     expect(services.generationRuntimeEnvironment).toEqual(expect.any(Function))
     expect(services.workflowRunStartedListener).toEqual(expect.any(Function))
+    expect(services.assistantTaskRouting.persistModelId).toEqual(expect.any(Function))
+    expect(services.assistantTaskRouting.persistThinkingLevel).toEqual(expect.any(Function))
+    expect(services.assistantTaskRouting.listModels).toEqual(expect.any(Function))
+    expect(services.editorDraftLedger.readLedger).toEqual(expect.any(Function))
+    expect(services.editorDraftLedger.readLedgers).toEqual(expect.any(Function))
+    expect(services.editorDraftLedger.replaceLedgers).toEqual(expect.any(Function))
+    expect(services.editorDraftLedger.clearProjectLedgers).toEqual(expect.any(Function))
+    expect(services.editorDraftLedger.composeWriter).toEqual(expect.any(Function))
+    expect(services.draftEditorTabSync.readTabs).toEqual(expect.any(Function))
+    expect(services.draftEditorTabSync.settleMergedRevision).toEqual(expect.any(Function))
   })
 
   it('rejects a second installation instead of silently replacing active services', () => {
@@ -82,6 +92,46 @@ describe('renderer services composition root', () => {
       ['agentRendererActionHandler', { ...complete, agentRendererActionHandler: undefined }],
       ['generationRuntimeEnvironment', { ...complete, generationRuntimeEnvironment: undefined }],
       ['workflowRunStartedListener', { ...complete, workflowRunStartedListener: undefined }],
+      ['assistantTaskRouting.persistModelId', {
+        ...complete,
+        assistantTaskRouting: { ...complete.assistantTaskRouting, persistModelId: undefined },
+      }],
+      ['assistantTaskRouting.persistThinkingLevel', {
+        ...complete,
+        assistantTaskRouting: { ...complete.assistantTaskRouting, persistThinkingLevel: undefined },
+      }],
+      ['assistantTaskRouting.listModels', {
+        ...complete,
+        assistantTaskRouting: { ...complete.assistantTaskRouting, listModels: undefined },
+      }],
+      ['editorDraftLedger.readLedger', {
+        ...complete,
+        editorDraftLedger: { ...complete.editorDraftLedger, readLedger: undefined },
+      }],
+      ['editorDraftLedger.readLedgers', {
+        ...complete,
+        editorDraftLedger: { ...complete.editorDraftLedger, readLedgers: undefined },
+      }],
+      ['editorDraftLedger.replaceLedgers', {
+        ...complete,
+        editorDraftLedger: { ...complete.editorDraftLedger, replaceLedgers: undefined },
+      }],
+      ['editorDraftLedger.clearProjectLedgers', {
+        ...complete,
+        editorDraftLedger: { ...complete.editorDraftLedger, clearProjectLedgers: undefined },
+      }],
+      ['editorDraftLedger.composeWriter', {
+        ...complete,
+        editorDraftLedger: { ...complete.editorDraftLedger, composeWriter: undefined },
+      }],
+      ['draftEditorTabSync.readTabs', {
+        ...complete,
+        draftEditorTabSync: { ...complete.draftEditorTabSync, readTabs: undefined },
+      }],
+      ['draftEditorTabSync.settleMergedRevision', {
+        ...complete,
+        draftEditorTabSync: { ...complete.draftEditorTabSync, settleMergedRevision: undefined },
+      }],
     ]
 
     for (const [port, invalid] of cases) {
@@ -104,6 +154,12 @@ describe('renderer services composition root', () => {
     expect(String(readError)).toMatch(/not installed/)
     expect(() => captureAgentEditorSnapshot()).toThrow(/not installed/)
     expect(() => getGenerationRuntimeEnvironment()).toThrow(/not installed/)
+    const { persistAssistantModelId } = await import('../../../../../src/services/ports/assistant-task-routing-port')
+    const { readEditorDraftLedger } = await import('../../../../../src/services/ports/editor-draft-ledger-port')
+    const { readOpenEditorTabs } = await import('../../../../../src/services/ports/draft-editor-tab-sync-port')
+    expect(() => persistAssistantModelId('assistant', 'model-a')).toThrow(/not installed/)
+    expect(() => readEditorDraftLedger('character-editor-drafts')).toThrow(/not installed/)
+    expect(() => readOpenEditorTabs()).toThrow(/not installed/)
     expect(() => notifyWorkflowRunStarted('run-without-composition')).toThrow(/not installed/)
     await expect(confirmAndCancelProjectWorkflows('C:/novels/missing', 'close'))
       .rejects.toThrow(/not installed/)

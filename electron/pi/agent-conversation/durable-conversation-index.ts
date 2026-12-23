@@ -25,7 +25,7 @@ export interface ConversationIndexRepositoryInit {
  * - 每次操作先重读磁盘；缺失视为空索引，损坏的索引先备份为 `index.corrupt-<ts>.json` 再从空开始；
  * - 写盘走同目录临时文件 + rename 原子替换，成功后才替换内存快照；失败会清理临时文件并抛出。
  *
- * 锁只覆盖索引文件 I/O，不覆盖 transcript（JSONL）或旧会话文件操作；调用方（store）的
+ * 锁只覆盖索引文件 I/O，不覆盖 transcript（JSONL）读写；调用方（store）的
  * 变更队列负责把这些操作与索引提交串行化。
  */
 export class ConversationIndexRepository {

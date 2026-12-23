@@ -253,6 +253,31 @@ describe('resolveEditorTabContentRoute — other tab types', () => {
     )).toEqual({ kind: 'none' })
   })
 
+  it('routes project files only when the tab belongs to the current project', () => {
+    const filePath = `${projectPath}\\notes.md`
+    expect(resolveEditorTabContentRoute(
+      makeTab({
+        type: 'project-file',
+        id: filePath,
+        filePath,
+        content: '资料',
+        savedContent: '资料',
+      }),
+      projectPath,
+    )).toEqual({
+      kind: 'project-file',
+      tabId: filePath,
+      filePath,
+      projectKey: projectPath,
+      content: '资料',
+      savedContent: '资料',
+    })
+    expect(resolveEditorTabContentRoute(
+      makeTab({ type: 'project-file', filePath, projectKey: otherProjectPath }),
+      projectPath,
+    )).toEqual({ kind: 'none' })
+  })
+
   it('routes outline tabs without project scoping and falls back to a loading placeholder', () => {
     expect(resolveEditorTabContentRoute(
       makeTab({ type: 'outline', projectKey: undefined, content: '大纲正文' }),

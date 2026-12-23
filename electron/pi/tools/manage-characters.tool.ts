@@ -50,16 +50,22 @@ export function createManageCharactersTool(
     execute: async (_id, params) => {
       if (options.readOnly && isManageCharactersWrite(params)) {
         throw new Error(text(
-          '本助手为只读审稿角色，不能修改角色数据；请改用查询动作（read / track_appearances）。',
-          'This assistant is read-only for review and cannot modify character data. Use read or track_appearances instead.',
+          `本助手为只读审稿角色，不能执行写动作 ${String(params.action ?? '')}。`,
+          `This assistant is read-only for review and cannot run write action ${String(params.action ?? '')}.`,
         ))
       }
 
       if (!capturePiProjectContext()) {
-        throw new Error(text('未打开小说项目', 'No novel project is currently open'))
+        throw new Error(text(
+          '未打开小说项目：capturePiProjectContext() 没有返回当前项目会话。',
+          'No novel project is currently open: capturePiProjectContext() returned no project session.',
+        ))
       }
       if (!isProjectDatabaseOpen()) {
-        throw new Error(text('项目数据库未初始化', 'Project database is not initialized'))
+        throw new Error(text(
+          '项目数据库未初始化：isProjectDatabaseOpen() 为 false。',
+          'Project database is not initialized: isProjectDatabaseOpen() is false.',
+        ))
       }
 
       const action = resolveManageCharactersAction(params)

@@ -24,6 +24,16 @@ const BlueprintItemSchema = Type.Object({
   role: Type.Optional(Type.String({ description: '章节在全书或分卷中的作用（如：开端、发展、铺垫、转折、高潮、收尾）' })),
   purpose: Type.Optional(Type.String({ description: '本章核心目标与剧情推进动力' })),
   key_events: Type.Optional(Type.String({ description: '本章关键情节节拍与核心事件链' })),
+  beats: Type.Optional(Type.Array(Type.Union([
+    Type.String(),
+    Type.Object({
+      scene: Type.Optional(Type.String()),
+      conflict: Type.Optional(Type.String()),
+      characters: Type.Optional(Type.Array(Type.String())),
+      word_budget: Type.Optional(Type.Number()),
+      thread: Type.Optional(Type.String()),
+    }),
+  ]), { description: '结构化节拍列表。若提供且未给 key_events，将写成逐条关键事件。' })),
   characters: Type.Optional(Type.Union([
     Type.Array(Type.String(), { description: '本章出场角色名单' }),
     Type.String({ description: '角色名单（支持逗号或顿号分隔）' }),
@@ -45,6 +55,16 @@ const Schema = Type.Object({
   role: Type.Optional(Type.String({ description: '章节作用（如：开端、铺垫、发展、转折、高潮、收尾）' })),
   purpose: Type.Optional(Type.String({ description: '本章核心目标与推进目的' })),
   key_events: Type.Optional(Type.String({ description: '本章关键事件与剧情节拍' })),
+  beats: Type.Optional(Type.Array(Type.Union([
+    Type.String(),
+    Type.Object({
+      scene: Type.Optional(Type.String()),
+      conflict: Type.Optional(Type.String()),
+      characters: Type.Optional(Type.Array(Type.String())),
+      word_budget: Type.Optional(Type.Number()),
+      thread: Type.Optional(Type.String()),
+    }),
+  ]), { description: '结构化节拍。提供后会写入 key_events，便于逐条核对。' })),
   characters: Type.Optional(Type.Union([
     Type.Array(Type.String(), { description: '出场角色列表' }),
     Type.String({ description: '出场角色（逗号分隔）' }),
@@ -61,6 +81,30 @@ const Schema = Type.Object({
 })
 
 /** 判定某次 propose_chapter_blueprint 调用是否为写入操作。 */
+function serializeBlueprintBeats(beats: unknown): string | undefined {
+  if (!Array.isArray(beats) || beats.length === 0) return undefined
+  const lines = beats.map((beat, index) => {
+    if (typeof beat === 'string' && beat.trim()) return `${index + 1}. ${beat.trim()}`
+    if (!beat || typeof beat !== 'object' || Array.isArray(beat)) return ''
+    const item = beat as Record<string, unknown>
+    const parts = [
+      typeof item.scene === 'string' ? item.scene.trim() : '',
+      typeof item.conflict === 'string' ? `冲突：${item.conflict.trim()}` : '',
+      Array.isArray(item.characters) ? `出场：${item.characters.filter(name => typeof name === 'string').join('、')}` : '',
+      typeof item.word_budget === 'number' ? `字数：${item.word_budget}` : '',
+      typeof item.thread === 'string' ? `线索：${item.thread.trim()}` : '',
+    ].filter(Boolean)
+    return parts.length > 0 ? `${index + 1}. ${parts.join('；')}` : ''
+  }).filter(Boolean)
+  return lines.length > 0 ? lines.join('\n') : undefined
+}
+
+function withSerializedBeats<T extends { beats?: unknown; key_events?: string }>(params: T): T {
+  if (params.key_events?.trim() || !params.beats) return params
+  const keyEvents = serializeBlueprintBeats(params.beats)
+  return keyEvents ? { ...params, key_events: keyEvents } : params
+}
+
 export function isProposeChapterBlueprintWrite(params: Record<string, unknown>): boolean {
   const rawAction = String(params.action ?? 'upsert').toLowerCase().trim()
   return rawAction !== 'read' && rawAction !== '读取' && rawAction !== '查看'
@@ -91,7 +135,10 @@ export function createProposeChapterBlueprintTool(
         const chapterNumber = params.chapter_number
         if (!chapterNumber || chapterNumber <= 0) {
           return {
-            content: [{ type: 'text', text: text('删除失败：必须指定要删除的章节号 chapter_number。', 'Delete failed: chapter_number is required.') }],
+            content: [{ type: 'text', text: text(
+              '删除失败：必须指定要删除的章节号 chapter_number。',
+              'Delete failed: chapter_number is required.',
+            ) }],
             details: { status: 'failed' },
           }
         }
@@ -177,7 +224,8 @@ export function createProposeChapterBlueprintTool(
         const results: string[] = []
         let successCount = 0
 
-        for (const item of params.blueprints) {
+        for (const rawItem of params.blueprints) {
+          const item = withSerializedBeats(rawItem)
           const chNum = item.chapter_number
           if (!Number.isInteger(chNum) || chNum <= 0) {
             results.push(`章节号 ${chNum} 无效，已跳过`)
@@ -240,7 +288,7 @@ export function createProposeChapterBlueprintTool(
       const base: BlueprintData = current ?? defaultEmptyBlueprint(chapterNumber as number)
 
       const proposal = buildChapterBlueprintProposal(
-        params as Record<string, unknown>,
+        withSerializedBeats(params) as Record<string, unknown>,
         current,
         text,
       )

@@ -6,6 +6,7 @@ import {
 } from '../context'
 import { formatRosterListing, formatSingleCharacter } from '../format'
 import { filterRosterEntries, findReadTarget } from '../input'
+import { describeRosterRecovery } from '../recovery'
 import { readRosterSnapshot } from '../roster'
 import type { ManageCharactersParams } from '../schema'
 
@@ -15,6 +16,7 @@ export function handleRead(
 ): ManageCharactersResult {
   const { text, isEn } = context
   const snapshot = readRosterSnapshot()
+  const recovery = describeRosterRecovery(snapshot, text)
   const entries = filterRosterEntries(snapshot.entries, {
     role: params.role,
     stance: params.stance,
@@ -49,8 +51,8 @@ export function handleRead(
     }
 
     return textResult(
-      formatSingleCharacter(match, params.scope || 'all', isEn) + stateNote,
-      { total: 1, name: match.name, role: match.role },
+      [recovery, formatSingleCharacter(match, params.scope || 'all', isEn) + stateNote].filter(Boolean).join('\n\n'),
+      { total: 1, name: match.name, role: match.role, status: snapshot.status },
     )
   }
 
@@ -59,13 +61,13 @@ export function handleRead(
 
   if (visible.length === 0) {
     return textResult(
-      text('当前项目中暂无符合条件的角色。', 'No characters found in current project.'),
-      { total: 0 },
+      [recovery, text('当前项目中暂无符合条件的角色。', 'No characters found in current project.')].filter(Boolean).join('\n\n'),
+      { total: 0, status: snapshot.status },
     )
   }
 
   return textResult(
-    formatRosterListing(entries, visible, text, isEn),
-    { total: entries.length, returned: visible.length },
+    [recovery, formatRosterListing(entries, visible, text, isEn)].filter(Boolean).join('\n\n'),
+    { total: entries.length, returned: visible.length, status: snapshot.status },
   )
 }

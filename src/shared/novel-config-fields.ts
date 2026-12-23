@@ -14,7 +14,7 @@ export const NOVEL_CONFIG_FIELDS = [
   { key: 'worldSetting', labels: ['世界观 / 初始设定', 'World / initial setting'] },
   { key: 'goldenFinger', labels: ['金手指 / 核心卖点', 'Protagonist advantage / core hook'], toggle: 'needsGoldenFinger' },
   { key: 'protagonistProfile', labels: ['主角人设', 'Protagonist profile'] },
-  { key: 'globalGuidance', labels: ['全局写作要求', 'Global writing guidance'] },
+  { key: 'globalGuidance', labels: ['写作要求', 'Writing rules'] },
   { key: 'writingStyle', labels: ['文风配置', 'Writing style'] },
 ] as const satisfies readonly {
   key: string
@@ -22,7 +22,7 @@ export const NOVEL_CONFIG_FIELDS = [
   toggle?: keyof NovelConfigToggleConfig
 }[]
 
-/** 可编辑的设定正文字段；参考作品仍是手填字段，不在此列。 */
+/** 可编辑的设定正文字段。 */
 export type NovelConfigFieldKey = (typeof NOVEL_CONFIG_FIELDS)[number]['key']
 
 export const NOVEL_CONFIG_FIELD_KEYS: readonly NovelConfigFieldKey[] =

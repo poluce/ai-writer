@@ -4,7 +4,7 @@ import { renderAssistantIdentity } from '../../../../../src/services/agent/assis
 import { filterAgentSkillCatalog, type AgentSkillCatalogEntry } from '../../../../../src/shared/agent-skills'
 import { getBuiltinPromptTemplate } from '../../../../../src/services/prompt-templates'
 import type { ProjectCoreData } from '../../../../../electron/repositories/project-core-repository'
-import { buildAssistantSystemPrompt } from '../../../../../electron/pi/agent-system-prompt'
+import { buildAssistantProjectFactsBlock, buildAssistantSystemPrompt } from '../../../../../electron/pi/agent-system-prompt'
 import { resolveAssistantPromptBlocks } from '../../../../../electron/pi/assistant-prompt'
 
 function core(overrides: Partial<ProjectCoreData> = {}): ProjectCoreData {
@@ -45,14 +45,14 @@ const sceneSkill = {
 }
 
 describe('buildAssistantSystemPrompt', () => {
-  it('orders blocks as hard rules → identity → work rules → project facts', () => {
+  it('orders blocks as hard rules → identity → work rules → project-facts instruction', () => {
     const blocks = resolveAssistantPromptBlocks('general', 'zh-CN')
     const prompt = buildAssistantSystemPrompt(blocks, core())
     const order = [
       prompt.indexOf('【不可变系统合同】'),
       prompt.indexOf('长篇小说统筹与创作主助手'),
       prompt.indexOf('【多助手协同调度能力】'),
-      prompt.indexOf('当前项目上下文'),
+      prompt.indexOf('read_project_information'),
     ]
     expect(order.every(index => index >= 0)).toBe(true)
     expect([...order].sort((left, right) => left - right)).toEqual(order)
@@ -69,6 +69,10 @@ describe('buildAssistantSystemPrompt', () => {
     expect(prompt).not.toContain('创作协同与直接填充规则')
     expect(prompt).not.toContain('写前先读原则')
     expect(prompt).toContain('【工具协同规范】')
+    expect(prompt).toContain('项目事实以 read_project_information 为准')
+    expect(prompt).not.toContain('项目名称: 潮门')
+    expect(prompt).not.toContain('顾舟必须在终章前揭开潮门真相。')
+    expect(prompt).not.toMatch(/修订号是 \d+/)
   })
 
   it('keeps skills between work rules and project facts', () => {
@@ -80,7 +84,22 @@ describe('buildAssistantSystemPrompt', () => {
     expect(prompt).toContain('不要用 read_file 去读技能文件')
     const skillsIndex = prompt.indexOf('<available_skills>')
     expect(skillsIndex).toBeGreaterThan(prompt.indexOf('【多助手协同调度能力】'))
-    expect(skillsIndex).toBeLessThan(prompt.indexOf('当前项目上下文'))
+    expect(skillsIndex).toBeLessThan(prompt.indexOf('项目事实以 read_project_information 为准'))
+  })
+
+  it('非空规则文档插在技能目录和项目事实读取说明之间', () => {
+    const blocks = resolveAssistantPromptBlocks('general', 'zh-CN')
+    const prompt = buildAssistantSystemPrompt(blocks, core(), [sceneSkill], '每章结尾留下未解问题。')
+    expect(prompt).toContain('## 规则文档')
+    expect(prompt).toContain('每章结尾留下未解问题。')
+    expect(prompt.indexOf('<available_skills>')).toBeLessThan(prompt.indexOf('## 规则文档'))
+    expect(prompt.indexOf('## 规则文档')).toBeLessThan(prompt.indexOf('项目事实以 read_project_information 为准'))
+  })
+
+  it('规则文档为空时不插入该块', () => {
+    const blocks = resolveAssistantPromptBlocks('general', 'zh-CN')
+    const prompt = buildAssistantSystemPrompt(blocks, core(), undefined, '   ')
+    expect(prompt).not.toContain('## 规则文档')
   })
 
   it('omits the skill block when no skills are provided', () => {
@@ -96,9 +115,9 @@ describe('buildAssistantSystemPrompt', () => {
     expect(prompt).toContain('Lead Fiction Coordinator')
     expect(prompt).toContain('[Multi-Assistant Coordination]')
     expect(prompt).toContain('Writing Assistant ("writer")')
-    expect(prompt).toContain('Current project context')
-    expect(prompt).toContain('Project name: 潮门')
-    expect(prompt).toContain('Story structure: Three-act')
+    expect(prompt).toContain('Project facts come from read_project_information')
+    expect(prompt).not.toContain('Project name: 潮门')
+    expect(prompt).not.toContain('Current project context')
     expect(prompt).not.toContain('【不可变系统合同】')
     expect(prompt).not.toContain('长篇小说统筹与创作主助手')
   })
@@ -114,7 +133,8 @@ describe('buildAssistantSystemPrompt', () => {
     const prompt = buildAssistantSystemPrompt({ ...blocks, identity }, core())
     expect(prompt).toContain('你是潮门的连续性编辑。')
     expect(prompt).not.toContain('长篇小说统筹与创作主助手')
-    expect(prompt).toContain('项目名称: 潮门')
+    expect(prompt).not.toContain('项目名称: 潮门')
+    expect(prompt).toContain('read_project_information')
   })
 
   it('hides skills marked as not user-invocable from the model list', () => {
@@ -177,8 +197,8 @@ describe('sub-assistant default modules', () => {
     expect(prompt).toContain('首席架构师、总编剧与世界观设计师')
     expect(prompt).toContain('【不可变架构助手边界】')
     expect(prompt).toContain('严禁撰写具体章节正文')
-    expect(prompt).toContain('当前项目上下文')
-    expect(prompt).toContain('项目名称: 潮门')
+    expect(prompt).toContain('read_project_information')
+    expect(prompt).not.toContain('项目名称: 潮门')
     expect(prompt).not.toContain('长篇小说统筹与创作主助手')
   })
 
@@ -188,7 +208,8 @@ describe('sub-assistant default modules', () => {
     expect(prompt).toContain('Chief Story Architect')
     expect(prompt).toContain('[Immutable Architect Boundaries]')
     expect(prompt).toContain('do not draft chapter body prose')
-    expect(prompt).toContain('Project name: 潮门')
+    expect(prompt).toContain('read_project_information')
+    expect(prompt).not.toContain('Project name: 潮门')
   })
 
   it('assembles the blueprint identity with scene-beat guidance', () => {
@@ -200,30 +221,37 @@ describe('sub-assistant default modules', () => {
     expect(prompt).toContain('章末钩子')
     expect(prompt).toContain('propose_chapter_blueprint')
     expect(prompt).toContain('read_continuity_facts')
-    expect(prompt).toContain('故事结构: 三幕结构')
+    expect(prompt).not.toContain('故事结构: 三幕结构')
+    expect(prompt).toContain('read_project_information')
   })
 
-  it('takes the structural framework from the project setting, not from the identity prose', () => {
+  it('keeps structural framework facts out of the system prompt', () => {
     const blocks = resolveAssistantPromptBlocks('blueprint', 'zh-CN')
     const freeform = buildAssistantSystemPrompt(blocks, core({ plotStructure: 'freeform' }))
-    expect(freeform).toContain('故事结构: 自由结构')
-    expect(freeform).not.toContain('起承转合')
+    expect(freeform).not.toContain('故事结构: 自由结构')
+    expect(buildAssistantProjectFactsBlock(core({ plotStructure: 'freeform' }), 'zh-CN')).toContain('故事结构: 自由结构')
 
     const kishotenketsu = buildAssistantSystemPrompt(blocks, core({ plotStructure: 'kishotenketsu' }))
-    expect(kishotenketsu).toContain('故事结构: 起承转合')
+    expect(kishotenketsu).not.toContain('故事结构: 起承转合')
+    expect(buildAssistantProjectFactsBlock(core({ plotStructure: 'kishotenketsu' }), 'zh-CN')).toContain('故事结构: 起承转合')
   })
 
-  it('omits the golden-finger fact when the project marks it as not needed', () => {
+  it('keeps golden-finger facts in the preview block, not the system prompt', () => {
     const blocks = resolveAssistantPromptBlocks('architect', 'zh-CN')
     const disabled = buildAssistantSystemPrompt(blocks, core({
       goldenFinger: '前世记忆。',
       needsGoldenFinger: false,
     }))
     expect(disabled).not.toContain('前世记忆')
-    expect(disabled).toContain('金手指: 不需要')
+    expect(disabled).not.toContain('金手指: 不需要')
+    expect(buildAssistantProjectFactsBlock(core({
+      goldenFinger: '前世记忆。',
+      needsGoldenFinger: false,
+    }), 'zh-CN')).toContain('金手指: 不需要')
 
     const enabled = buildAssistantSystemPrompt(blocks, core({ goldenFinger: '前世记忆。' }))
-    expect(enabled).toContain('金手指: 前世记忆。')
+    expect(enabled).not.toContain('金手指: 前世记忆。')
+    expect(buildAssistantProjectFactsBlock(core({ goldenFinger: '前世记忆。' }), 'zh-CN')).toContain('金手指: 前世记忆。')
   })
 
   it('assembles the review identity with the review boundary', () => {
@@ -232,7 +260,8 @@ describe('sub-assistant default modules', () => {
     expect(prompt).toContain('资深长篇小说责编与连续性审稿人')
     expect(prompt).toContain('【不可变审稿助手边界】')
     expect(prompt).toContain('submit_chapter_review')
-    expect(prompt).toContain('当前项目上下文')
+    expect(prompt).toContain('read_project_information')
+    expect(prompt).not.toContain('当前项目上下文')
   })
 
   it('assembles the writer identity, work rules, and drafting skills in both languages', () => {

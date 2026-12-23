@@ -92,6 +92,27 @@ export async function openArchFile(filePath: string, name: string): Promise<void
   }
 }
 
+/** 打开项目目录中的普通文本文件 */
+export async function openProjectFile(filePath: string, name: string): Promise<void> {
+  const projectSession = captureProjectSession(useProjectStore.getState().currentProject)
+  if (!projectSession) return
+  const result = await fsReadFileWithSession(projectSession, filePath, projectSession.projectPath)
+  if (!result.success) {
+    if (isProjectSessionCurrent(projectSession)) reportFileReadFailure(result.error)
+    return
+  }
+  if (!isProjectSessionCurrent(projectSession)) return
+  useEditorStore.getState().openFile({
+    id: filePath,
+    name,
+    type: 'project-file',
+    filePath,
+    content: result.content,
+    savedContent: result.content,
+    projectKey: projectSession.projectPath,
+  })
+}
+
 /** 打开章节文件 */
 export async function openChapterFile(filePath: string, name: string): Promise<void> {
   const projectSession = captureProjectSession(useProjectStore.getState().currentProject)

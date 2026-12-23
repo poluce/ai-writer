@@ -6,12 +6,11 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { ChevronRight, ChevronDown, RefreshCw, CheckCircle2, Circle, FolderOpen, Copy, FolderTree, Trash2, MoreHorizontal } from 'lucide-react'
+import { ChevronRight, ChevronDown, RefreshCw, CheckCircle2, FolderOpen, Copy, FolderTree, Trash2, MoreHorizontal } from 'lucide-react'
 import { useProjectStore } from '../../../stores/project-store'
 import { useWorkflowStore } from '../../../stores/workflow-store'
 import { useDraftStore } from '../../../stores/draft-store'
 import { useEditorStore } from '../../../stores/editor-store'
-import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { confirm } from '../../ui/Confirm'
 import { toast } from '../../ui/Toast'
@@ -23,7 +22,6 @@ import { useOutsideClick } from '../../../hooks/useOutsideClick'
 
 import { LeafItem } from './SidebarShared'
 import { ARCH_FILES } from './sidebar-arch-files'
-import { GENRE_EN } from '../../editor/novel-config-labels'
 import {
   confirmCurrentProjectSession,
   openArchFile,
@@ -34,7 +32,9 @@ import { showSidebarMenu } from './sidebar-menu'
 import { createProjectArchTabId } from '../../editor/arch-file-refresh-policy'
 import DraftBoxGroup from './DraftBoxGroup'
 import ManuscriptGroup from './ManuscriptGroup'
+import ProjectFilesGroup from './ProjectFilesGroup'
 import { useI18n } from '../../i18n/use-i18n'
+import { summarizeNovelConfigProgress } from '../../editor/novel-config/novel-config-model'
 import { LatestRequestGate } from '../../editor/latest-request-gate'
 import { beginProjectTreeIdentityTransition } from './project-tree-refresh-policy'
 import {
@@ -43,6 +43,8 @@ import {
 } from '../../project-session-gate'
 import { onRefreshResource, onArchFileUpdated } from '../../../application/ui/events'
 import { shouldRefreshBlueprints } from '../../editor/blueprint-refresh'
+import { maxCoveredChapter, parseSynopsis } from '../../editor/synopsis-outline-nodes'
+import { countNarrativeThreadCoveredChapters } from '../../../shared/narrative-thread'
 
 const ARCH_FILE_EN: Record<string, { label: string; desc: string }> = {
   premise: { label: 'Premise', desc: 'Core premise and conflict' },
@@ -63,11 +65,21 @@ export default function ProjectTree() {
 
   // 存储各架构文件是否有实际内容（已生成）
   const [archStatus, setArchStatus] = useState<Record<string, boolean>>({})
+  const [synopsisCoveredChapters, setSynopsisCoveredChapters] = useState(0)
+  const [synopsisHasText, setSynopsisHasText] = useState(false)
+  const [threadCount, setThreadCount] = useState(0)
+  const [threadCoveredChapters, setThreadCoveredChapters] = useState(0)
   // 章节细纲数量
   const [blueprintCount, setBlueprintCount] = useState<number>(-1)
   const [refreshing, setRefreshing] = useState(false)
   const [clearDialogOpen, setClearDialogOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [sidebarSection, setSidebarSection] = useState<'project' | 'files' | null>('project')
+  const projectSectionOpen = sidebarSection === 'project'
+  const filesSectionOpen = sidebarSection === 'files'
+  const toggleSidebarSection = (section: 'project' | 'files') => {
+    setSidebarSection(current => current === section ? null : section)
+  }
   const menuRef = useRef<HTMLDivElement>(null)
   useOutsideClick(menuRef, () => setMenuOpen(false), menuOpen)
   const refreshRequestGate = useRef(new LatestRequestGate())
@@ -87,12 +99,14 @@ export default function ProjectTree() {
     setRefreshing(true)
     try {
       // 通过服务层获取架构状态和蓝图数量（避免直接进行进程通信）
-      const { checkArchStatus, getBlueprintCount } = await import('../../../services/architecture-service')
-      const [, , status, count] = await Promise.all([
+      const { checkArchStatus, getBlueprintCount, getSynopsisText, listNarrativeThreads } = await import('../../../services/architecture-service')
+      const [, , status, count, synopsisText, threads] = await Promise.all([
         useProjectStore.getState().refreshFileTree(projectPath, expectedProjectSessionEpoch, projectSession),
         useDraftStore.getState().loadAllDrafts(projectPath, projectSession),
         checkArchStatus(projectSession),
         getBlueprintCount(projectSession),
+        getSynopsisText(projectSession),
+        listNarrativeThreads(projectSession),
       ])
       if (
         !refreshRequestGate.current.isLatest(requestId)
@@ -101,6 +115,13 @@ export default function ProjectTree() {
       ) return
       setArchStatus(status)
       setBlueprintCount(count)
+      setSynopsisHasText(synopsisText.trim().length > 0)
+      setSynopsisCoveredChapters(maxCoveredChapter(parseSynopsis(synopsisText).nodes))
+      setThreadCount(threads.length)
+      setThreadCoveredChapters(countNarrativeThreadCoveredChapters(
+        threads,
+        useProjectStore.getState().currentProject?.novelConfig.totalChapters ?? 0,
+      ))
     } catch (error) {
       if (
         refreshRequestGate.current.isLatest(requestId)
@@ -215,18 +236,10 @@ export default function ProjectTree() {
     }))
 
   const nc = currentProject.novelConfig
-  const configTracked = [
-    nc.coreOutline,
-    nc.worldSetting,
-    ...(nc.needsGoldenFinger === false ? [] : [nc.goldenFinger]),
-    nc.protagonistProfile,
-    nc.globalGuidance,
-    nc.writingStyle,
-    nc.referenceWorks,
-  ]
-  const configFilledCount = configTracked.filter(value => Boolean(value?.trim())).length
-  const configTotal = configTracked.length
-  const configDone = configFilledCount === configTotal
+  const configProgress = summarizeNovelConfigProgress(nc)
+  const configFilledCount = configProgress.filledCount
+  const configTotal = configProgress.trackedFields.length
+  const configDone = configTotal > 0 && configFilledCount === configTotal
 
   const clearDisabled = activeRuns.length > 0
 
@@ -258,96 +271,83 @@ export default function ProjectTree() {
   })
 
   return (
-    <div className="writer-project-tree min-h-full text-sm py-1">
-      {/* 项目名 + 项目坐标摘要 */}
-      <div className="px-3 pt-2 pb-1.5 mb-0.5">
-        <div className="flex items-center justify-between gap-1">
-          <span className="font-semibold text-xs truncate" style={{ color: 'var(--color-text)' }}>
-            {currentProject.name}
-          </span>
-          <div className="flex flex-shrink-0 items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => { void refreshAll() }}
-              title={text('刷新', 'Refresh')}
-              disabled={refreshing}
-            >
-              <RefreshCw size={12} />
-            </Button>
-            <div className="relative" ref={menuRef}>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setMenuOpen(v => !v)}
-                title={text('更多项目操作', 'More project actions')}
+    <div className="writer-project-tree flex h-full min-h-0 flex-col text-sm">
+      <section className={`flex min-h-0 flex-col ${projectSectionOpen ? 'flex-1' : 'flex-none'}`}>
+        <SidebarSectionHeader
+          title={text('项目', 'Project')}
+          open={projectSectionOpen}
+          onToggle={() => toggleSidebarSection('project')}
+          actions={(
+            <span className="ml-auto flex items-center gap-0.5">
+              <button
+                type="button"
+                className="rounded p-0.5 hover:bg-[var(--color-hover)] disabled:opacity-50"
+                onClick={() => { void refreshAll() }}
+                title={text('刷新项目数据', 'Refresh project data')}
+                disabled={refreshing}
               >
-                <MoreHorizontal size={12} />
-              </Button>
-              {menuOpen && (
-                <div
-                  role="menu"
-                  aria-label={text('更多项目操作', 'More project actions')}
-                  className="absolute right-0 top-full z-50 mt-1 w-44 rounded-lg py-1"
-                  style={{
-                    backgroundColor: 'var(--color-sidebar)',
-                    border: '1px solid var(--color-border)',
-                    boxShadow: 'var(--shadow-popover)',
-                  }}
+                <RefreshCw size={12} />
+              </button>
+              <div className="relative" ref={menuRef}>
+                <button
+                  type="button"
+                  className="rounded p-0.5 hover:bg-[var(--color-hover)]"
+                  onClick={() => setMenuOpen(v => !v)}
+                  title={text('更多项目操作', 'More project actions')}
                 >
-                  <MenuItem
-                    label={text('刷新项目数据', 'Refresh project data')}
-                    icon={<RefreshCw size={13} />}
-                    disabled={refreshing}
-                    onClick={() => { setMenuOpen(false); void refreshAll() }}
-                  />
-                  <MenuItem
-                    label={text('清除项目生成内容', 'Clear generated project data')}
-                    icon={<Trash2 size={13} />}
-                    disabled={clearDisabled}
-                    disabledHint={text('工作流运行中', 'Workflow running')}
-                    onClick={() => { setMenuOpen(false); setClearDialogOpen(true) }}
-                  />
-                  <MenuItem
-                    label={text('删除项目', 'Delete project')}
-                    icon={<Trash2 size={13} />}
-                    danger
-                    onClick={() => void handleDeleteProject()}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="mt-0.5 truncate" style={{ color: 'var(--color-text-muted)', fontSize: 10.5 }}>
-          {nc.genre ? text(nc.genre, GENRE_EN[nc.genre] ?? nc.genre) : text('未设置类型', 'No genre')}
-          <span style={{ opacity: 0.55, margin: '0 5px' }}>·</span>
-          {nc.totalChapters
-            ? text(`计划 ${nc.totalChapters} 章`, `${nc.totalChapters} chapters planned`)
-            : text('未设置篇幅', 'No length set')}
-        </div>
-      </div>
-
+                  <MoreHorizontal size={12} />
+                </button>
+                {menuOpen && (
+                  <div
+                    role="menu"
+                    aria-label={text('更多项目操作', 'More project actions')}
+                    className="absolute right-0 top-full z-50 mt-1 w-44 rounded-lg py-1"
+                    style={{
+                      backgroundColor: 'var(--color-sidebar)',
+                      border: '1px solid var(--color-border)',
+                      boxShadow: 'var(--shadow-popover)',
+                    }}
+                  >
+                    <MenuItem
+                      label={text('清除项目生成内容', 'Clear generated project data')}
+                      icon={<Trash2 size={13} />}
+                      disabled={clearDisabled}
+                      disabledHint={text('工作流运行中', 'Workflow running')}
+                      onClick={() => { setMenuOpen(false); setClearDialogOpen(true) }}
+                    />
+                    <MenuItem
+                      label={text('删除项目', 'Delete project')}
+                      icon={<Trash2 size={13} />}
+                      danger
+                      onClick={() => void handleDeleteProject()}
+                    />
+                  </div>
+                )}
+              </div>
+            </span>
+          )}
+        />
+        {projectSectionOpen && (
+        <div className="min-h-0 flex-1 overflow-y-auto py-1">
       <ClearProjectDataDialog
         open={clearDialogOpen}
         onClose={() => setClearDialogOpen(false)}
         onCleared={refreshAll}
       />
 
-      <SidebarGroupLabel>{text('设定', 'Settings')}</SidebarGroupLabel>
+      <SidebarGroupLabel first>{text('设定', 'Settings')}</SidebarGroupLabel>
 
       <LeafItem
         iconName="book-open"
         label={text('作品设定', 'Story settings')}
-        desc={text('作品坐标与写作纪律', 'Project coordinates and writing rules')}
+        desc={text('作品坐标与设定正文', 'Project coordinates and settings')}
         badge={`${configFilledCount}/${configTotal}`}
         badgeDone={configDone}
+        doneLabel={text('已完成', 'Complete')}
         badgeColor={
-          configDone
-            ? 'var(--color-success-text)'
-            : configFilledCount > 0
-              ? 'var(--color-warning-text, #7A5414)'
-              : undefined
+          configFilledCount > 0
+            ? 'var(--color-warning-text, #7A5414)'
+            : undefined
         }
         onClick={openConfigEditor}
         onContextMenu={e => showSidebarMenu([
@@ -376,6 +376,16 @@ export default function ProjectTree() {
         iconName="book-open"
         label={text('故事大纲', 'Story outline')}
         desc={text('全书三幕结构、拐点节奏与伏笔闭环', 'Three-act structure, turning points, and payoff arcs')}
+        badge={
+          synopsisHasText
+            ? text(`${synopsisCoveredChapters}/${nc.totalChapters} 章`, `${synopsisCoveredChapters}/${nc.totalChapters} chapters`)
+            : text('待生成', 'Pending')
+        }
+        badgeColor={
+          synopsisHasText
+            ? 'var(--color-warning-text, #7A5414)'
+            : undefined
+        }
         onClick={() => openBuiltinEditor('synopsis-editor', text('故事大纲', 'Story outline'), 'synopsis')}
       />
 
@@ -385,13 +395,12 @@ export default function ProjectTree() {
         desc={text('AI 生成的逐章细纲，可编辑', 'Editable AI-generated per-chapter briefs')}
         badge={blueprintCount > 0 ? text(`${blueprintCount}/${nc.totalChapters} 章`, `${blueprintCount}/${nc.totalChapters} chapters`) : text('待生成', 'Pending')}
         badgeColor={
-          blueprintCount >= nc.totalChapters
-            ? 'var(--color-success-text)'
-            : blueprintCount > 0
-              ? 'var(--color-warning-text, #7A5414)'
-              : undefined
+          blueprintCount > 0
+            ? 'var(--color-warning-text, #7A5414)'
+            : undefined
         }
-        badgeDone={blueprintCount >= nc.totalChapters}
+        badgeDone={nc.totalChapters > 0 && blueprintCount >= nc.totalChapters}
+        doneLabel={text('已完成', 'Complete')}
         onClick={() => openBuiltinEditor('chapter-card-editor', text('章节细纲', 'Chapter briefs'), 'chapter-card')}
         onContextMenu={e => showSidebarMenu([
           {
@@ -405,9 +414,19 @@ export default function ProjectTree() {
 
       <LeafItem
         iconName="git-branch"
-        label={text('剧情与线索', 'Plot & threads')}
+        label={text('剧情线索', 'Plot threads')}
         desc={text('只读剧情总览与可编辑伏笔线索，集中在同一编辑器', 'Read-only plot overview and editable foreshadowing/threads in one editor')}
-        onClick={() => openBuiltinEditor('narrative-thread-editor', text('剧情与线索', 'Plot & threads'), 'narrative-thread', 'plot-tree')}
+        badge={
+          threadCount > 0
+            ? text(`${threadCoveredChapters}/${nc.totalChapters} 章`, `${threadCoveredChapters}/${nc.totalChapters} chapters`)
+            : text('待生成', 'Pending')
+        }
+        badgeColor={
+          threadCount > 0
+            ? 'var(--color-warning-text, #7A5414)'
+            : undefined
+        }
+        onClick={() => openBuiltinEditor('narrative-thread-editor', text('剧情线索', 'Plot threads'), 'narrative-thread', 'plot-tree')}
       />
 
       <SidebarGroupLabel>{text('写作', 'Writing')}</SidebarGroupLabel>
@@ -417,13 +436,56 @@ export default function ProjectTree() {
 
       {/* 正文章节 — 仅显示已定稿 */}
       <ManuscriptGroup files={manuscriptFiles} projectPath={p} />
+        </div>
+        )}
+      </section>
+
+      <ProjectFilesGroup
+        open={filesSectionOpen}
+        onToggle={() => toggleSidebarSection('files')}
+      />
     </div>
   )
 }
 
 
-function SidebarGroupLabel({ children }: { children: React.ReactNode }) {
-  return <div className="sidebar-group-label">{children}</div>
+function SidebarGroupLabel({
+  children,
+  first = false,
+}: {
+  children: React.ReactNode
+  first?: boolean
+}) {
+  return <div className={`sidebar-group-label${first ? ' first' : ''}`}>{children}</div>
+}
+
+function SidebarSectionHeader({
+  title,
+  open,
+  onToggle,
+  actions,
+}: {
+  title: string
+  open: boolean
+  onToggle: () => void
+  actions?: React.ReactNode
+}) {
+  return (
+    <div className="sidebar-section-header">
+      <button
+        type="button"
+        className="sidebar-section-header-toggle"
+        onClick={onToggle}
+        aria-expanded={open}
+      >
+        {open
+          ? <ChevronDown size={12} />
+          : <ChevronRight size={12} />}
+        <span>{title}</span>
+      </button>
+      {actions}
+    </div>
+  )
 }
 
 
@@ -462,19 +524,26 @@ function WorldBuildingGroup({
             : <ChevronRight size={12} style={{ color: 'var(--color-text-muted)' }} />
           }
         </span>
-        {/* 进度徽章 */}
-        <span
-          className="text-[0.7rem] flex-shrink-0 ml-auto"
-          style={{
-            color: allDone
-              ? 'var(--color-success-text)'
-              : doneCount > 0
+        {allDone ? (
+          <span
+            className="flex-shrink-0 ml-auto"
+            title={text('已完成', 'Complete')}
+            style={{ color: 'var(--color-success)', display: 'flex', alignItems: 'center' }}
+          >
+            <CheckCircle2 size={12} />
+          </span>
+        ) : (
+          <span
+            className="text-[0.7rem] flex-shrink-0 ml-auto"
+            style={{
+              color: doneCount > 0
                 ? 'var(--color-warning-text, #7A5414)'
                 : 'var(--color-text-muted)'
-          }}
-        >
-          {doneCount}/{ARCH_FILES.length}
-        </span>
+            }}
+          >
+            {doneCount}/{ARCH_FILES.length}
+          </span>
+        )}
       </div>
 
       {/* 子文件列表（点击直接在 Markdown 编辑器打开） */}
@@ -582,12 +651,6 @@ function ArchFileRow({
       ], e)}
       title={text(f.desc, english.desc)}
     >
-      <span style={{ width: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        {isGenerated
-          ? <CheckCircle2 size={11} style={{ color: 'var(--color-success)' }} />
-          : <Circle size={6} style={{ fill: 'transparent', stroke: 'var(--color-text-muted)' }} />
-        }
-      </span>
       <span className="flex-shrink-0" style={{ color: 'var(--color-text-muted)' }}>{renderIcon(f.iconName, 13)}</span>
       <span
         className="text-sm flex-1 truncate"
@@ -600,19 +663,14 @@ function ArchFileRow({
           {text('待生成', 'Pending')}
         </span>
       )}
-      {isGenerated && !isCharacterProjection && (
-        <button
-          type="button"
-          className="opacity-70 hover:opacity-100 rounded p-0.5"
-          title={text(`清空${f.label}`, `Clear ${english.label}`)}
-          onClick={(e) => {
-            e.stopPropagation()
-            clearArchFile()
-          }}
-          style={{ color: 'var(--color-text-muted)' }}
+      {isGenerated && (
+        <span
+          className="flex-shrink-0"
+          title={text('已完成', 'Complete')}
+          style={{ color: 'var(--color-success)', display: 'flex', alignItems: 'center' }}
         >
-          <Trash2 size={11} />
-        </button>
+          <CheckCircle2 size={12} />
+        </span>
       )}
     </div>
   )

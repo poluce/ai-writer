@@ -8,6 +8,7 @@
  * 路径仍可兼容，后续 ticket 再统一收口。
  */
 import { IdempotencyRepository, IDEMPOTENCY_SCOPES } from './idempotency-repository'
+import { UpdateLedgerRepository } from './update-ledger-repository'
 import type {
   CharacterRosterCommitReceipt,
   CharacterRosterCommitRequest,
@@ -103,7 +104,7 @@ export class CharacterRosterRepository {
           plan.renameByOriginal,
           new Set(plan.committedEntries.map(entry => entry.name)),
         )
-      } else if (!plan.isLegacyCardsAdoption) {
+      } else if (!plan.preserveCards) {
         upsertRosterCards(plan.committedEntries)
       }
       // 权威投影的唯一写入点留在公开 commit 事务内，保证 changes 守卫与
@@ -131,6 +132,7 @@ export class CharacterRosterRepository {
         projectionHash,
         factHash,
       )
+      UpdateLedgerRepository.recordCharactersChange()
       return {
         operationId: request.operationId,
         payloadHash: requestPayloadHash,

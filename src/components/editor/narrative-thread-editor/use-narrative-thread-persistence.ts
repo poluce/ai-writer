@@ -10,6 +10,7 @@ import {
 } from '../../../services/clients/narrative-client'
 import { useProjectStore } from '../../../stores/project-store'
 import { useI18n } from '../../i18n/use-i18n'
+import { emitRefreshResource } from '../../../application/ui/events'
 import { captureProjectSession, isProjectSessionCurrent, isProjectSessionPath } from '../../project-session-gate'
 import { toast } from '../../ui/Toast'
 import type { BoundEventCandidate } from './narrative-thread-candidates'
@@ -50,6 +51,7 @@ export function useNarrativeThreadPersistence({ projectKey, reload }: UseNarrati
       if (!result.success) throw new Error(result.error)
       if (!isProjectSessionCurrent(session)) return
       onSaved()
+      emitRefreshResource({ resources: ['all'], projectPath: session.projectPath, projectSession: session })
       await reload()
     } catch {
       if (isProjectSessionCurrent(session)) toast.error(text('保存伏笔与线索失败', 'Could not save narrative thread'))
@@ -65,7 +67,10 @@ export function useNarrativeThreadPersistence({ projectKey, reload }: UseNarrati
     try {
       const result = await dbNarrativeThreadPlanDeleteWithSession(session, id, projectKey)
       if (!result.success) throw new Error(result.error)
-      if (isProjectSessionCurrent(session)) await reload()
+      if (isProjectSessionCurrent(session)) {
+        emitRefreshResource({ resources: ['all'], projectPath: session.projectPath, projectSession: session })
+        await reload()
+      }
     } catch {
       if (isProjectSessionCurrent(session)) toast.error(text('删除伏笔与线索失败', 'Could not delete narrative thread'))
     } finally {
@@ -82,6 +87,7 @@ export function useNarrativeThreadPersistence({ projectKey, reload }: UseNarrati
       if (!result.success) throw new Error(result.error)
       if (!isProjectSessionCurrent(session)) return
       onConfirmed()
+      emitRefreshResource({ resources: ['all'], projectPath: session.projectPath, projectSession: session })
       await reload()
     } catch {
       if (isProjectSessionCurrent(session)) toast.error(text('保存伏笔与线索失败', 'Could not save narrative thread'))
@@ -103,6 +109,7 @@ export function useNarrativeThreadPersistence({ projectKey, reload }: UseNarrati
       if (!result.success) throw new Error(result.error)
       if (!isProjectSessionCurrent(session)) return
       onConfirmed()
+      emitRefreshResource({ resources: ['all'], projectPath: session.projectPath, projectSession: session })
       await reload()
     } catch {
       if (isProjectSessionCurrent(session)) toast.error(text('保存定稿事件失败', 'Could not save finalized event'))
@@ -127,6 +134,7 @@ export function useNarrativeThreadPersistence({ projectKey, reload }: UseNarrati
       }
       if (!isProjectSessionCurrent(session)) return
       handlers.onSaved()
+      emitRefreshResource({ resources: ['all'], projectPath: session.projectPath, projectSession: session })
       await reload()
     } catch {
       if (isProjectSessionCurrent(session)) toast.error(text('保存定稿事件失败', 'Could not save finalized event'))

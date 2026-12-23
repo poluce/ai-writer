@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import {
   ArrowRight,
   BookOpen,
@@ -68,9 +68,13 @@ function folderName(projectPath: string): string {
   return parts.length >= 2 ? parts[parts.length - 2] : ''
 }
 
-function percentOf(snapshot: RecentProjectSnapshot | undefined): number | null {
-  if (!snapshot?.totalChapters || !snapshot.lastChapterNumber) return null
-  return Math.min(100, Math.round((snapshot.lastChapterNumber / snapshot.totalChapters) * 100))
+function percentOf(snapshot: RecentProjectSnapshot | undefined): number {
+  if (!snapshot?.totalChapters) return 0
+  return Math.min(100, Math.round(((snapshot.lastChapterNumber ?? 0) / snapshot.totalChapters) * 100))
+}
+
+function formatHeroWords(count: number, locale: Locale): string {
+  return formatWords(count, locale) || (locale === 'zh-CN' ? '0 字' : '0 words')
 }
 
 function padIndex(index: number): string {
@@ -121,17 +125,16 @@ function LauncherHero({
 }) {
   const snapshot = project.snapshot
   const percent = percentOf(snapshot)
-  const words = snapshot ? formatWords(snapshot.totalWords, locale) : ''
+  const words = formatHeroWords(snapshot?.totalWords ?? 0, locale)
   const lastChapter = snapshot?.lastChapterNumber ?? 0
   const totalChapters = snapshot?.totalChapters ?? 0
   const finalized = snapshot?.finalizedChapters ?? 0
   const remaining = totalChapters > 0 ? Math.max(totalChapters - lastChapter, 0) : 0
-
-  const hasProgress = Boolean(snapshot && totalChapters > 0)
+  const excerpt = snapshot?.excerpt?.trim() || text('还没有正文', 'No prose yet')
 
   return (
     <section
-      className={`launcher-hero${hasProgress ? '' : ' launcher-hero-single'}`}
+      className="launcher-hero"
       aria-labelledby="launcher-continue-title"
     >
       <div className="launcher-hero-main">
@@ -154,78 +157,68 @@ function LauncherHero({
           </div>
         </div>
         <div className="launcher-meta">
-          {lastChapter > 0 && (
-            <span className="launcher-meta-strong">
-              {text(`第 ${lastChapter} 章`, `Chapter ${lastChapter}`)}
-            </span>
-          )}
+          <span className="launcher-meta-strong">
+            {text(`第 ${lastChapter} 章`, `Chapter ${lastChapter}`)}
+          </span>
           {snapshot?.lastChapterTitle && <span>{snapshot.lastChapterTitle}</span>}
-          {words && (
-            <>
-              <span className="launcher-meta-sep" aria-hidden="true" />
-              <span>{words}</span>
-            </>
-          )}
-          {finalized > 0 && (
-            <>
-              <span className="launcher-meta-sep" aria-hidden="true" />
-              <span>{text(`已定稿 ${finalized} 章`, `${finalized} finalized`)}</span>
-            </>
-          )}
-          {totalChapters > 0 && (
-            <>
-              <span className="launcher-meta-sep" aria-hidden="true" />
-              <span>{text(`计划 ${totalChapters} 章`, `${totalChapters} planned`)}</span>
-            </>
-          )}
+          <span className="launcher-meta-sep" aria-hidden="true" />
+          <span>{words}</span>
+          <span className="launcher-meta-sep" aria-hidden="true" />
+          <span>{text(`已定稿 ${finalized} 章`, `${finalized} finalized`)}</span>
+          <span className="launcher-meta-sep" aria-hidden="true" />
+          <span>
+            {totalChapters > 0
+              ? text(`计划 ${totalChapters} 章`, `${totalChapters} planned`)
+              : text('尚未写作', 'Not started')}
+          </span>
         </div>
 
-        {snapshot?.excerpt && (
-          <div className="launcher-excerpt">
-            <span className="launcher-excerpt-label">{text('上次写到', 'Last written')}</span>
-            <p className="launcher-excerpt-text">{snapshot.excerpt}</p>
-          </div>
-        )}
+        <div className="launcher-excerpt">
+          <span className="launcher-excerpt-label">{text('上次写到', 'Last written')}</span>
+          <p className={`launcher-excerpt-text${snapshot?.excerpt ? '' : ' is-empty'}`}>{excerpt}</p>
+        </div>
       </div>
 
-      {hasProgress && (
-        <aside className="launcher-progress" aria-label={text('进度', 'Progress')}>
-          <div className="launcher-progress-label">{text('进度', 'Progress')}</div>
-          <div className="launcher-progress-num">
-            <b>{lastChapter}</b>
-            <span>{text(`/ ${totalChapters} 章`, `/ ${totalChapters} chapters`)}</span>
-            {percent !== null && <em className="launcher-progress-percent">{percent}%</em>}
-          </div>
-          {totalChapters <= MAX_CHAPTER_DOTS
-            ? (
-              <ChapterGrid
-                written={lastChapter}
-                finalized={finalized}
-                total={totalChapters}
-              />
-            )
-            : (
-              <div className="launcher-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? 0}>
-                <span style={{ width: `${percent ?? 0}%` }} />
-              </div>
-            )}
-          <div className="launcher-legend">
-            <span>
-              <i className="is-written" aria-hidden="true" />
-              {text(`已写 ${lastChapter} 章`, `${lastChapter} drafted`)}
-            </span>
-            <span>
-              <i aria-hidden="true" />
-              {text(`待写 ${remaining} 章`, `${remaining} remaining`)}
-            </span>
-          </div>
-          <div className="launcher-stats">
-            <div><span>{text('已写章节', 'Drafted')}</span><b>{lastChapter}</b></div>
-            <div><span>{text('已定稿', 'Finalized')}</span><b>{finalized}</b></div>
-            <div><span>{text('待写章节', 'Remaining')}</span><b>{remaining}</b></div>
-          </div>
-        </aside>
-      )}
+      <aside className="launcher-progress" aria-label={text('进度', 'Progress')}>
+        <div className="launcher-progress-label">{text('进度', 'Progress')}</div>
+        <div className="launcher-progress-num">
+          <b>{lastChapter}</b>
+          <span>
+            {totalChapters > 0
+              ? text(`/ ${totalChapters} 章`, `/ ${totalChapters} chapters`)
+              : text('/ 0 章', '/ 0 chapters')}
+          </span>
+          <em className="launcher-progress-percent">{percent}%</em>
+        </div>
+        {totalChapters > MAX_CHAPTER_DOTS
+          ? (
+            <div className="launcher-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+              <span style={{ width: `${percent}%` }} />
+            </div>
+          )
+          : (
+            <ChapterGrid
+              written={lastChapter}
+              finalized={finalized}
+              total={totalChapters}
+            />
+          )}
+        <div className="launcher-legend">
+          <span>
+            <i className="is-written" aria-hidden="true" />
+            {text(`已写 ${lastChapter} 章`, `${lastChapter} drafted`)}
+          </span>
+          <span>
+            <i aria-hidden="true" />
+            {text(`待写 ${remaining} 章`, `${remaining} remaining`)}
+          </span>
+        </div>
+        <div className="launcher-stats">
+          <div><span>{text('已写章节', 'Drafted')}</span><b>{lastChapter}</b></div>
+          <div><span>{text('已定稿', 'Finalized')}</span><b>{finalized}</b></div>
+          <div><span>{text('待写章节', 'Remaining')}</span><b>{remaining}</b></div>
+        </div>
+      </aside>
     </section>
   )
 }
@@ -235,15 +228,17 @@ function LauncherRow({
   index,
   text,
   locale,
-  onOpen,
+  onSelect,
   onMore,
+  selected = false,
 }: {
   project: RecentProjectEntry
   index: number
   text: Translate
   locale: Locale
-  onOpen: () => void
+  onSelect: () => void
   onMore: (event: ReactMouseEvent<HTMLButtonElement>) => void
+  selected?: boolean
 }) {
   const snapshot = project.snapshot
   const meta = [
@@ -259,12 +254,13 @@ function LauncherRow({
   const time = relativeTime(project.updatedAt, locale)
 
   return (
-    <div className="launcher-row" role="listitem">
+    <div className={`launcher-row${selected ? ' is-selected' : ''}`} role="listitem">
       <button
         type="button"
         className="launcher-row-open focus-ring"
         title={project.path}
-        onClick={onOpen}
+        aria-pressed={selected}
+        onClick={onSelect}
       >
         <span className="launcher-row-index" aria-hidden="true">{padIndex(index)}</span>
         <span className="launcher-row-text">
@@ -274,7 +270,7 @@ function LauncherRow({
         <span className="launcher-row-tail">
           {time && <span className="launcher-row-date">{time}</span>}
           <span className="launcher-row-go" aria-hidden="true">
-            {text('继续 →', 'Continue →')}
+            {text('查看', 'View')}
           </span>
         </span>
       </button>
@@ -391,16 +387,21 @@ export function OpenProjectFirstPage({
   const [allProjectsOpen, setAllProjectsOpen] = useState(false)
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [query, setQuery] = useState('')
+  const [selectedPath, setSelectedPath] = useState<string | null>(null)
 
-  const latest = recentProjects[0]
-  const others = recentProjects.slice(1)
-  const filteredOthers = useMemo(() => {
+  const featured = recentProjects.find(project => project.path === selectedPath) ?? recentProjects[0]
+
+  useEffect(() => {
+    if (mode !== 'launcher') return
+    void useProjectStore.getState().loadRecentProjects()
+  }, [mode])
+  const filteredProjects = useMemo(() => {
     const keyword = query.trim().toLowerCase()
-    if (!keyword) return others
-    return others.filter(project =>
+    if (!keyword) return recentProjects
+    return recentProjects.filter(project =>
       project.name.toLowerCase().includes(keyword) || project.path.toLowerCase().includes(keyword),
     )
-  }, [others, query])
+  }, [recentProjects, query])
 
   const openNewProject = () => useLayoutStore.getState().openNewProject()
   const openSettings = () => useLayoutStore.getState().openSettings()
@@ -513,14 +514,14 @@ export function OpenProjectFirstPage({
             </div>
           </header>
 
-          {latest
+          {featured
             ? (
               <LauncherHero
-                project={latest}
+                project={featured}
                 text={text}
                 locale={locale as Locale}
-                onContinue={() => openProject(latest.path)}
-                onBlueprint={() => void openBlueprint(latest.path)}
+                onContinue={() => openProject(featured.path)}
+                onBlueprint={() => void openBlueprint(featured.path)}
               />
             )
             : (
@@ -531,14 +532,14 @@ export function OpenProjectFirstPage({
       />
             )}
 
-          {latest
+          {featured
             ? (
               <section className="launcher-projects" aria-labelledby="launcher-projects-title">
                 <div className="launcher-sec">
                   <h2 id="launcher-projects-title" className="launcher-sec-title">
                     {text('项目', 'Projects')}
                   </h2>
-                  <span className="launcher-sec-count">{others.length}</span>
+                  <span className="launcher-sec-count">{recentProjects.length}</span>
                   <div className="launcher-sec-tools">
                     <label className="launcher-search">
                       <Search size={12} aria-hidden="true" />
@@ -559,37 +560,24 @@ export function OpenProjectFirstPage({
                   </div>
                 </div>
                 <div className="launcher-rows" role="list">
-                  {filteredOthers.length > 0
-                    ? filteredOthers.map((project, index) => (
+                  {filteredProjects.length > 0
+                    ? filteredProjects.map((project) => (
                         <LauncherRow
                           key={project.path}
                           project={project}
-                          index={index}
+                          index={recentProjects.findIndex(item => item.path === project.path)}
                           text={text}
                           locale={locale as Locale}
-                          onOpen={() => openProject(project.path)}
+                          selected={project.path === featured.path}
+                          onSelect={() => setSelectedPath(project.path)}
                           onMore={event => openMenu(project, event)}
                         />
                       ))
                     : (
                       <p className="launcher-rows-empty">
-                        {query.trim()
-                          ? text('没有匹配的项目', 'No matching projects')
-                          : text('还没有其他项目', 'No other projects yet')}
+                        {text('没有匹配的项目', 'No matching projects')}
                       </p>
                     )}
-                  <button type="button" className="launcher-row-new focus-ring" onClick={openNewProject}>
-                    <span className="launcher-row-index" aria-hidden="true">+</span>
-                    <span className="launcher-row-text">
-                      <span className="launcher-row-name">{text('新建项目', 'New project')}</span>
-                      <span className="launcher-row-meta">
-                        {text('从一个核心前提开始', 'Start from a single premise')}
-                      </span>
-                    </span>
-                    <span className="launcher-row-tail">
-                      <span className="launcher-kbd" aria-hidden="true">{newProjectShortcut}</span>
-                    </span>
-                  </button>
                 </div>
               </section>
             )
@@ -615,7 +603,7 @@ export function OpenProjectFirstPage({
               </section>
             )}
 
-          {latest && (
+          {featured && (
       <LauncherStart
         text={text}
         onNew={openNewProject}
@@ -641,7 +629,11 @@ export function OpenProjectFirstPage({
                       index={index}
                       text={text}
                       locale={locale as Locale}
-                      onOpen={() => openProject(project.path)}
+                      selected={project.path === featured.path}
+                      onSelect={() => {
+                        setSelectedPath(project.path)
+                        setAllProjectsOpen(false)
+                      }}
                       onMore={event => openMenu(project, event)}
                     />
                   ))}

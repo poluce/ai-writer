@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   currentProjectPath: '',
   activeProjectId: 'project-A',
   assertCurrentProjectContext: vi.fn(),
+  importFiles: null as string[] | null,
 }))
 
 vi.mock('electron', () => ({
@@ -19,6 +20,9 @@ vi.mock('electron', () => ({
     handle: vi.fn((channel: string, handler: IpcHandler) => {
       mocks.handlers.set(channel, handler)
     }),
+  },
+  dialog: {
+    showOpenDialog: vi.fn(),
   },
 }))
 
@@ -57,10 +61,13 @@ const testFileSystem: WindowsSafeFileSystem = {
     return fsPromises.readFile(capabilityPath(capability), 'utf8')
   },
   async writeTextAtomically(capability, content, beforeReplace) {
+    await this.writeBytesAtomically(capability, Buffer.from(content, 'utf8'), beforeReplace)
+  },
+  async writeBytesAtomically(capability, content, beforeReplace) {
     const target = capabilityPath(capability)
     const temporary = `${target}.test-tmp`
     try {
-      await fsPromises.writeFile(temporary, content, 'utf8')
+      await fsPromises.writeFile(temporary, content)
       await beforeReplace?.()
       fs.renameSync(temporary, target)
     } finally {
@@ -78,6 +85,14 @@ const testFileSystem: WindowsSafeFileSystem = {
       name: entry.name,
       isDirectory: entry.isDirectory(),
     }))
+  },
+  async rename(capability, destination) {
+    fs.renameSync(capabilityPath(capability), capabilityPath(destination))
+  },
+  async remove(capability) {
+    const target = capabilityPath(capability)
+    if (fs.statSync(target).isDirectory()) fs.rmdirSync(target)
+    else fs.unlinkSync(target)
   },
 }
 
@@ -121,7 +136,7 @@ function expectLocalizedSecurityFailure(
 }
 
 beforeAll(() => {
-  registerFSController(testFileSystem)
+  registerFSController(testFileSystem, async () => mocks.importFiles)
 })
 
 beforeEach(() => {
@@ -334,5 +349,108 @@ describe('project-scoped filesystem boundary', () => {
     )
 
     expect(result).toMatchObject({ success: false, commitState: 'unknown' })
+  })
+
+  it('renames and deletes ordinary project files without leaving the project root', async () => {
+    const source = path.join(projectAPath, 'notes.md')
+    const renamed = path.join(projectAPath, 'research.md')
+    fs.writeFileSync(source, 'notes', 'utf8')
+
+    await expect(handler('fs:rename')({}, source, renamed, projectAPath)).resolves.toEqual({ success: true })
+    expect(fs.existsSync(source)).toBe(false)
+    expect(fs.readFileSync(renamed, 'utf8')).toBe('notes')
+
+    const folder = path.join(projectAPath, 'refs')
+    fs.mkdirSync(folder)
+    fs.writeFileSync(path.join(folder, 'a.md'), 'a', 'utf8')
+    await expect(handler('fs:delete')({}, folder, projectAPath)).resolves.toEqual({ success: true })
+    expect(fs.existsSync(folder)).toBe(false)
+  })
+
+  it('refuses to rename or delete the project root or hidden application files', async () => {
+    const hidden = path.join(projectAPath, '.vela')
+    fs.mkdirSync(hidden, { recursive: true })
+
+    const rootDelete = await handler('fs:delete')({}, projectAPath, projectAPath)
+    expect(rootDelete).toMatchObject({ success: false })
+
+    const hiddenDelete = await handler('fs:delete')({}, hidden, projectAPath)
+    expect(hiddenDelete).toMatchObject({ success: false })
+    expect(fs.existsSync(hidden)).toBe(true)
+  })
+
+  it('imports user-selected files into the project folder and skips names that already exist', async () => {
+    const sourceDir = path.join(temporaryRoot, 'incoming')
+    fs.mkdirSync(sourceDir, { recursive: true })
+    const source = path.join(sourceDir, 'notes.md')
+    fs.writeFileSync(source, 'imported notes', 'utf8')
+    fs.writeFileSync(path.join(projectAPath, 'notes.md'), 'existing', 'utf8')
+    const extra = path.join(sourceDir, 'research.txt')
+    fs.writeFileSync(extra, 'research', 'utf8')
+    mocks.importFiles = [source, extra]
+
+    const result = await handler('fs:import-files')({}, projectAPath, projectAPath)
+    expect(result).toEqual({
+      success: true,
+      imported: ['research.txt'],
+      skipped: ['notes.md'],
+    })
+    expect(fs.readFileSync(path.join(projectAPath, 'notes.md'), 'utf8')).toBe('existing')
+    expect(fs.readFileSync(path.join(projectAPath, 'research.txt'), 'utf8')).toBe('research')
+  })
+
+  it('imports dropped file contents into the project folder', async () => {
+    const result = await handler('fs:import-dropped-files')(
+      {},
+      projectAPath,
+      [{ name: 'dropped.md', content: new TextEncoder().encode('dropped notes') }],
+      projectAPath,
+    )
+    expect(result).toEqual({
+      success: true,
+      imported: ['dropped.md'],
+      skipped: [],
+    })
+    expect(fs.readFileSync(path.join(projectAPath, 'dropped.md'), 'utf8')).toBe('dropped notes')
+  })
+
+  it('rejects writing, renaming, deleting, or importing over the project-information projection file', async () => {
+    const projection = path.join(projectAPath, '项目信息.md')
+    fs.writeFileSync(projection, '只读投影', 'utf8')
+
+    const writeResult = await handler('fs:write-file')({}, projection, '试图改写', projectAPath)
+    expect(writeResult).toMatchObject({ success: false })
+    expect(String((writeResult as { error?: string }).error)).toMatch(/只读投影|read-only projection/)
+    expect(fs.readFileSync(projection, 'utf8')).toBe('只读投影')
+
+    const renameResult = await handler('fs:rename')({}, projection, path.join(projectAPath, '设定.md'), projectAPath)
+    expect(renameResult).toMatchObject({ success: false })
+    expect(String((renameResult as { error?: string }).error)).toMatch(/只读投影|read-only projection/)
+    expect(fs.existsSync(projection)).toBe(true)
+
+    const deleteResult = await handler('fs:delete')({}, projection, projectAPath)
+    expect(deleteResult).toMatchObject({ success: false })
+    expect(String((deleteResult as { error?: string }).error)).toMatch(/只读投影|read-only projection/)
+    expect(fs.existsSync(projection)).toBe(true)
+
+    const incoming = path.join(temporaryRoot, 'incoming-projection')
+    fs.mkdirSync(incoming, { recursive: true })
+    const source = path.join(incoming, '项目信息.md')
+    fs.writeFileSync(source, '导入覆盖', 'utf8')
+    mocks.importFiles = [source]
+    const importResult = await handler('fs:import-files')({}, projectAPath, projectAPath)
+    expect(importResult).toMatchObject({ success: false })
+    expect(String((importResult as { error?: string }).error)).toMatch(/只读投影|read-only projection/)
+    expect(fs.readFileSync(projection, 'utf8')).toBe('只读投影')
+
+    const droppedResult = await handler('fs:import-dropped-files')(
+      {},
+      projectAPath,
+      [{ name: '项目信息.md', content: new TextEncoder().encode('拖放覆盖') }],
+      projectAPath,
+    )
+    expect(droppedResult).toMatchObject({ success: false })
+    expect(String((droppedResult as { error?: string }).error)).toMatch(/只读投影|read-only projection/)
+    expect(fs.readFileSync(projection, 'utf8')).toBe('只读投影')
   })
 })

@@ -3,8 +3,9 @@ import type { EditorTab } from './contracts/editor-tab'
 /**
  * 后台编辑器草稿账本的纯数据模型与操作。
  *
- * 这里只处理不可变账本值与写入器契约，不读取任何 Zustand store；store 层
- * 组合由 `src/stores/editor-store.ts` 的写入器/读取适配提供。
+ * 这里只处理不可变账本值与写入器契约，不读取任何 Zustand store；领域 store
+ * 与 editor-store 通过组合根 `editorDraftLedger` 端口读写，Tab/账本组合由
+ * 应用层实现。
  */
 export interface ProjectEditorDraft<T> {
   projectKey: string

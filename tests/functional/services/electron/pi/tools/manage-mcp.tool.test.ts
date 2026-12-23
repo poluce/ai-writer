@@ -157,4 +157,12 @@ describe('manage_mcp agent tool', () => {
     await expect(tool.execute('c1', { action: 'add', server_id: 'bad id', command: 'node' }))
       .rejects.toThrow('服务器 ID 不能为空')
   })
+
+  it('names the server when saving fails without a manager error message', async () => {
+    saveServer.mockResolvedValue({ success: false })
+
+    const tool = createManageMcpTool('zh-CN')
+    await expect(tool.execute('c1', { action: 'add', server_id: 'docs', command: 'node' }))
+      .rejects.toThrow('保存 MCP 服务器「docs」失败，配置层没有返回具体原因')
+  })
 })

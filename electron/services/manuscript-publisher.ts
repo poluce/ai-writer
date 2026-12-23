@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { recordWatchedFileChange } from './project-file-watch'
+
 const WINDOWS_ILLEGAL_FILE_NAME_CHARS = /[<>:"/\\|?*]/g
 const WINDOWS_RESERVED_FILE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i
 
@@ -115,6 +117,7 @@ export async function publishManuscript(input: PublishManuscriptInput): Promise<
   try {
     fs.writeFileSync(temporary.absolutePath, serialized, { encoding: 'utf8', flag: 'wx' })
     fs.renameSync(temporary.absolutePath, target.absolutePath)
+    recordWatchedFileChange(target.absolutePath, { projectRoot: input.projectRoot })
   } finally {
     if (fs.existsSync(temporary.absolutePath)) {
       fs.unlinkSync(temporary.absolutePath)
@@ -132,6 +135,7 @@ export async function removePublishedManuscript(
   const target = resolveStoredManuscriptTarget(projectRoot, targetFileName)
   if (!fs.existsSync(target.absolutePath)) return
   fs.unlinkSync(target.absolutePath)
+  recordWatchedFileChange(target.absolutePath, { deleted: true, projectRoot })
 }
 
 export const manuscriptPublisher = {

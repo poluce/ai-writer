@@ -23,6 +23,10 @@ interface SwitchProps {
   className?: string
   /** 无障碍标签 */
   'aria-label'?: string
+  /** 关联说明文本 */
+  'aria-describedby'?: string
+  /** 原生悬停提示 */
+  title?: string
 }
 
 /**

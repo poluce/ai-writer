@@ -2,20 +2,24 @@ import {
   CHAPTER_CARD_TAB_ID,
   discardChapterCardProjectDraft,
   parseChapterCardDraftLedger,
-  persistChapterCardDraftLedger} from '../shared/chapter-card-draft-ledger'
-import { useCharacterStore } from './character-store'
-import { composeEditorDraftTabWriter, useEditorStore } from './editor-store'
-import { useProjectStore } from './project-store'
+  persistChapterCardDraftLedger,
+} from '../../shared/chapter-card-draft-ledger'
+import { useCharacterStore } from '../../stores/character-store'
+import { composeEditorDraftTabWriter } from '../../services/ports/editor-draft-ledger-port'
+import { useEditorStore } from '../../stores/editor-store'
+import { useProjectStore } from '../../stores/project-store'
 import {
   CHARACTER_DRAFT_TAB,
   CONFIG_DRAFT_TAB,
   createEmptyProjectEditorDraftLedger,
-  parseProjectEditorDraftLedger} from '../shared/project-editor-draft-ledger'
-import type { ProjectSessionContext } from '../shared/ipc-channels'
+  parseProjectEditorDraftLedger,
+} from '../../shared/project-editor-draft-ledger'
+import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import {
   projectSessionContextFromProject,
   sameProjectPathKey,
-  sameProjectSessionContext} from '../shared/project-session-context'
+  sameProjectSessionContext,
+} from '../../shared/project-session-context'
 
 function isExpectedProjectSessionCurrent(
   projectKey: string,
@@ -37,7 +41,8 @@ function discardDirtyTabs(dirtyTabIds: ReadonlySet<string>): void {
           ? {
               ...tab,
               content: tab.savedContent ?? tab.content,
-              dirty: false}
+              dirty: false,
+            }
           : tab
       ))
     const activeTabId = state.activeTabId && dirtyTabIds.has(state.activeTabId)
@@ -170,7 +175,8 @@ export function discardAllEditorChanges(): void {
   )
   persistChapterCardDraftLedger(writer, {
     ...chapterLedger,
-    projects: []})
+    projects: [],
+  })
 
   discardDirtyTabs(dirtyTabIds)
 }

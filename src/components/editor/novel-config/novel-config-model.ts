@@ -7,7 +7,6 @@ import type { I18nLocale, I18nText } from '../../i18n/use-i18n'
 import {
   DEFAULT_TOTAL_CHAPTERS,
   DEFAULT_WORDS_PER_CHAPTER,
-  DISCIPLINE_SECTION_ID,
   FIELD_META,
   GENRES,
   NOVEL_CONFIG_FIELD_IDS,
@@ -104,15 +103,6 @@ export function normalizeWordsPerChapterOnBlur(value: number | '' | undefined): 
   return null
 }
 
-/** 写作纪律的三项均已填写数量。 */
-export function countDisciplineFilled(
-  config: Pick<NovelConfig, 'globalGuidance' | 'writingStyle' | 'referenceWorks'>,
-): number {
-  return [config.globalGuidance, config.writingStyle, config.referenceWorks]
-    .filter(hasFieldContent)
-    .length
-}
-
 export function resolveGoldenFingerEnabled(config: NovelConfig | null | undefined): boolean {
   return config ? isGoldenFingerEnabled(config) : true
 }
@@ -145,7 +135,6 @@ export function summarizeNovelConfigProgress(config: NovelConfig | null): NovelC
     { key: 'protagonistProfile', label: FIELD_META.protagonistProfile.meta, filled: hasFieldContent(config.protagonistProfile) },
     { key: 'globalGuidance', label: FIELD_META.globalGuidance.meta, filled: hasFieldContent(config.globalGuidance) },
     { key: 'writingStyle', label: FIELD_META.writingStyle.meta, filled: hasFieldContent(config.writingStyle) },
-    { key: 'referenceWorks', label: FIELD_META.referenceWorks.meta, filled: hasFieldContent(config.referenceWorks) },
   ]
   const filledCount = trackedFields.filter(field => field.filled).length
   const missingFields = trackedFields.filter(field => !field.filled)
@@ -165,24 +154,38 @@ export function localizeFactsForLocale(
     : EMPTY_LOCALIZED_FACTS
 }
 
-/** 顶部标题下的作品坐标摘要（已过滤空项）。 */
-export function buildTaggedContext(
+export interface NovelConfigCoordinateGroup {
+  key: 'genre' | 'audience' | 'structure' | 'pov' | 'language' | 'length'
+  label: readonly [string, string]
+  text: string
+}
+
+/** 顶部标题下的作品坐标摘要：按表单顺序分组，空组不出现。 */
+export function buildCoordinateSummary(
   config: NovelConfig | null,
   locale: I18nLocale,
   text: I18nText,
-): string[] {
+): NovelConfigCoordinateGroup[] {
   if (!config) return []
   const localizedFacts = localizeFactsForLocale(config, locale)
-  return [
-    localizedFacts.genre,
-    config.subGenre,
-    localizedFacts.targetAudience,
-    localizedFacts.plotStructure,
-    localizedFacts.narrativePOV,
+  const genreText = [localizedFacts.genre, config.subGenre?.trim()].filter(Boolean).join(' / ')
+  const lengthText = [
     config.totalChapters ? text(`${config.totalChapters} 章`, `${config.totalChapters} chapters`) : '',
     config.wordsPerChapter ? text(`每章 ${config.wordsPerChapter} 字`, `${config.wordsPerChapter} words/chapter`) : '',
-    resolveWritingLanguage(config.writingLanguage) === 'en-US' ? 'English' : text('简体中文', 'Simplified Chinese'),
-  ].filter(Boolean)
+  ].filter(Boolean).join(' · ')
+  const languageText = resolveWritingLanguage(config.writingLanguage) === 'en-US'
+    ? 'English'
+    : text('简体中文', 'Simplified Chinese')
+
+  const groups: NovelConfigCoordinateGroup[] = [
+    { key: 'genre', label: ['类型', 'Genre'], text: genreText },
+    { key: 'audience', label: ['受众', 'Audience'], text: localizedFacts.targetAudience },
+    { key: 'structure', label: ['结构', 'Structure'], text: localizedFacts.plotStructure },
+    { key: 'pov', label: ['视角', 'POV'], text: localizedFacts.narrativePOV },
+    { key: 'language', label: ['语言', 'Language'], text: languageText },
+    { key: 'length', label: ['篇幅', 'Length'], text: lengthText },
+  ]
+  return groups.filter(group => group.text)
 }
 
 /** 目录/滚动监听使用的章节锚点顺序（金手指关闭时跳过其锚点）。 */
@@ -192,12 +195,14 @@ export function navigationSectionIds(goldenFingerEnabled: boolean): string[] {
     NOVEL_CONFIG_FIELD_IDS.worldSetting,
     ...(goldenFingerEnabled ? [NOVEL_CONFIG_FIELD_IDS.goldenFinger] : []),
     NOVEL_CONFIG_FIELD_IDS.protagonistProfile,
-    DISCIPLINE_SECTION_ID,
+    NOVEL_CONFIG_FIELD_IDS.globalGuidance,
+    NOVEL_CONFIG_FIELD_IDS.writingStyle,
   ]
 }
 
 export const SCROLL_SPY_TOP_OFFSET = 96
 export const SCROLL_SPY_BOTTOM_TOLERANCE = 24
+export const SCOPE_STICKY_TOP_TOLERANCE = 2
 
 export interface ActiveSectionInput {
   current: string
@@ -231,6 +236,26 @@ export function resolveActiveSectionId({
   }
   if (scrollTop + clientHeight >= scrollHeight - SCROLL_SPY_BOTTOM_TOLERANCE) {
     next = sectionIds[sectionIds.length - 1]
+  }
+  return next
+}
+
+/**
+ * 正文顶部当前作用域：只钉住已经到达顶部的那一节。
+ * 下一节标题还没到顶时，继续保留上一节，避免两个章节头叠在一起。
+ */
+export function resolveScopeSectionId({
+  current,
+  sectionIds,
+  sectionTops,
+  containerTop,
+}: ActiveSectionInput): string {
+  if (sectionIds.length === 0) return current
+  const threshold = containerTop + SCOPE_STICKY_TOP_TOLERANCE
+  let next = sectionIds[0]
+  for (const id of sectionIds) {
+    const top = sectionTops[id]
+    if (typeof top === 'number' && top <= threshold) next = id
   }
   return next
 }

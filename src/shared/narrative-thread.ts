@@ -31,10 +31,13 @@ export interface NarrativeThreadEventInput {
   reason: string
 }
 
+export type NarrativeThreadEvidenceStage = 'draft' | 'finalized'
+
 export interface NarrativeThreadEvent extends NarrativeThreadEventInput {
   id: number
   chapterNumber: number
   chapterTitle: string
+  evidenceStage?: NarrativeThreadEvidenceStage
   createdAt: string
 }
 
@@ -59,4 +62,19 @@ export interface NarrativeThreadChapterContext {
   title: string
   keyEvents: string
   characters: string[]
+}
+
+/** 统计线索计划覆盖到的章数，章号限制在 1 到全书计划章数之间。 */
+export function countNarrativeThreadCoveredChapters(
+  threads: readonly Pick<NarrativeThreadPlanInput, 'targetStartChapter' | 'targetEndChapter'>[],
+  totalChapters: number,
+): number {
+  if (totalChapters <= 0) return 0
+  const covered = new Set<number>()
+  for (const thread of threads) {
+    const start = Math.max(1, Math.min(thread.targetStartChapter, thread.targetEndChapter))
+    const end = Math.min(totalChapters, Math.max(thread.targetStartChapter, thread.targetEndChapter))
+    for (let chapter = start; chapter <= end; chapter += 1) covered.add(chapter)
+  }
+  return covered.size
 }

@@ -17,6 +17,7 @@ import {
   writingLanguageText,
   type WritingLanguage,
 } from '../../../src/shared/writing-language'
+import { caughtErrorText } from './tool-outcome'
 
 /**
  * 数据库驱动的内置页面不需要文件路径；只有 file 目标才读取物理文件。
@@ -87,11 +88,17 @@ export function createOpenEditorTool(
       if (target === 'draft') {
         const chapterNumber = params.chapter_number
         if (!chapterNumber || chapterNumber < 1) {
-          throw new Error(text('target=draft 时必须提供大于 0 的 chapter_number', 'chapter_number is required when target is "draft"'))
+          throw new Error(text(
+            'target=draft 时必须提供大于 0 的 chapter_number。',
+            'chapter_number is required when target is "draft".',
+          ))
         }
         const draft = DraftRepository.getLatestByChapter(chapterNumber)
         if (!draft) {
-          throw new Error(text(`找不到第 ${chapterNumber} 章的草稿`, `No draft found for Chapter ${chapterNumber}`))
+          throw new Error(text(
+            `找不到第 ${chapterNumber} 章的草稿。当前有草稿的章节：${[...new Set(DraftRepository.listAll().map(draft => draft.chapterNumber))].sort((a, b) => a - b).join('、') || '无'}。`,
+            `No draft found for Chapter ${chapterNumber}. Chapters that currently have drafts: ${[...new Set(DraftRepository.listAll().map(draft => draft.chapterNumber))].sort((a, b) => a - b).join(', ') || 'none'}.`,
+          ))
         }
         rendererAction({
           type: 'open_editor',
@@ -122,12 +129,18 @@ export function createOpenEditorTool(
 
       const filePath = params.file_path
       if (!filePath) {
-        throw new Error(text('target=file 时必须提供 file_path', 'file_path is required when target is "file"'))
+        throw new Error(text(
+          'target=file 时必须提供 file_path',
+          'file_path is required when target is "file"',
+        ))
       }
 
       const projectPath = capturePiProjectContext()?.rootPath
       if (!projectPath) {
-        throw new Error(text('未打开项目', 'No project is open'))
+        throw new Error(text(
+          '未打开小说项目：capturePiProjectContext() 没有返回当前项目会话。',
+          'No novel project is currently open: capturePiProjectContext() returned no project session.',
+        ))
       }
 
       const fullPath = path.resolve(projectPath, filePath)
@@ -144,8 +157,11 @@ export function createOpenEditorTool(
       try {
         const capability = createSecureFileCapability(projectPath, fullPath)
         content = await windowsSafeFileSystem.readText(capability)
-      } catch {
-        throw new Error(text('文件读取失败', 'Could not read the file'))
+      } catch (error) {
+        throw new Error(text(
+          `文件读取失败：「${filePath}」。${caughtErrorText(error, language)}`,
+          `Could not read the file "${filePath}": ${caughtErrorText(error, language)}`,
+        ))
       }
 
       const fileName = filePath.split(/[\\/]/).pop() ?? filePath

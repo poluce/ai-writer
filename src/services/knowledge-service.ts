@@ -1,17 +1,13 @@
 /**
- * knowledge-service — 知识库数据访问服务
+ * knowledge-service — 知识库结果解包与共享类型。
  *
- * 封装 KnowledgeOverview 和 KnowledgePanel 中的 IPC 调用，
- * 避免组件直接与 IPC 通信。
+ * 界面通过 knowledge-client 的会话接口访问知识库；这里只保留错误解包和数据类型。
  */
-
 
 import type {
   AppErrorCode,
   AppFailure,
 } from '../shared/ipc-channels'
-import { kbBackfillVectors, kbClearAll, kbGetVectorlessCount, kbListDocuments, kbRemoveDocument, kbStats } from './clients/knowledge-client'
-
 export class KnowledgeBaseServiceError extends Error {
   constructor(public readonly code: AppErrorCode, message?: string) {
     super(message ?? code)
@@ -65,34 +61,4 @@ export interface VectorRebuildStatus {
   totalChunks: number
   vectorlessCount: number
   activeVectorDimension: number
-}
-
-/** 加载文档列表 */
-export async function listDocuments(expectedProjectPath: string): Promise<KBDocument[]> {
-  return unwrapKnowledgeValue(await kbListDocuments(expectedProjectPath))
-}
-
-/** 获取知识库统计 */
-export async function getStats(expectedProjectPath: string): Promise<KBStatsData> {
-  return unwrapKnowledgeValue(await kbStats(expectedProjectPath))
-}
-
-/** 获取缺失向量的文档块数量 */
-export async function getVectorlessCount(expectedProjectPath: string): Promise<number> {
-  const result = unwrapKnowledgeValue(await kbGetVectorlessCount(expectedProjectPath))
-  return result.count
-}
-
-/** 执行向量回填 */
-export async function backfillVectors(expectedProjectPath: string): Promise<{ success: boolean; processed: number; failed: number; error?: string }> {
-  return kbBackfillVectors(expectedProjectPath) as Promise<{ success: boolean; processed: number; failed: number; error?: string }>
-}
-
-/** 清空当前项目知识库 */
-export async function clearKnowledgeBase(expectedProjectPath: string): Promise<{ success: boolean; error?: string }> {
-  return kbClearAll(expectedProjectPath)
-}
-
-export async function removeKnowledgeDocument(docId: string, expectedProjectPath: string) {
-  return kbRemoveDocument(docId, expectedProjectPath)
 }

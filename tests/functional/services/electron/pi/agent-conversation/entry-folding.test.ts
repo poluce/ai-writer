@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PiSessionEntry } from '../../../../../../electron/pi/agent-session-store'
+import type { PiSessionEntry } from '../../../../../../electron/pi/agent-conversation/session-entry'
 import { foldEntriesToMessages } from '../../../../../../electron/pi/agent-conversation/entry-folding'
 
 type RawMessage = Record<string, unknown>

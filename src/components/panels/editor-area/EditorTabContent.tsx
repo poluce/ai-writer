@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import ArchFileViewer from '../../editor/ArchFileViewer'
+import ProjectFileViewer from '../../editor/ProjectFileViewer'
 import ChapterCardEditor from '../../editor/ChapterCardEditor'
 import CharacterEditor from '../../editor/CharacterEditor'
 import DraftEditor from '../../editor/DraftEditor'
@@ -129,6 +130,18 @@ export function EditorTabContent({
     case 'arch-file':
       content = (
         <ArchFileViewer
+          key={route.tabId}
+          tabId={route.tabId}
+          filePath={route.filePath}
+          projectKey={route.projectKey}
+          content={route.content}
+          savedContent={route.savedContent}
+        />
+      )
+      break
+    case 'project-file':
+      content = (
+        <ProjectFileViewer
           key={route.tabId}
           tabId={route.tabId}
           filePath={route.filePath}

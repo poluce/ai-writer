@@ -245,6 +245,11 @@ export class FinalizationRepository {
         SET status = 'finalized', word_count = ?, updated_at = datetime('now')
         WHERE id = ?
       `).run(countDraftUnits(input.content), input.draftId)
+      const draftColumns = db.prepare('PRAGMA table_info(drafts)').all() as Array<{ name: string }>
+      if (draftColumns.some(column => column.name === 'recommended')) {
+        db.prepare('UPDATE drafts SET recommended = 0 WHERE chapter_number = ?').run(input.chapterNumber)
+        db.prepare('UPDATE drafts SET recommended = 1 WHERE id = ?').run(input.draftId)
+      }
       db.prepare(`
         INSERT INTO finalization_outbox (
           finalization_id, draft_id, chapter_number, chapter_title,

@@ -1,4 +1,7 @@
 import type { FileWriteCommitState, ProjectSessionContext } from './ipc-channels'
+import type { ToolArtifact } from './agent-artifacts'
+import type { AssistantThinkingLevel } from './agent-runtime'
+import type { AssistantType } from './agent-conversation-archive'
 
 /** Renderer tool-call card. Richer than the main-process PiToolCallInfo stream. */
 export interface ToolCallInfo {
@@ -18,4 +21,28 @@ export interface ToolCallInfo {
 export interface ConfigImpactBlueprintProposal {
   readonly name: 'propose_chapter_blueprint'
   readonly arguments: Record<string, unknown>
+}
+
+export type AgentMode = 'planning' | 'fast'
+
+export interface AgentMessage {
+  id: string
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  createdAt: number
+  streaming?: boolean
+  toolCalls?: ToolCallInfo[]
+  artifacts?: ToolArtifact[]
+}
+
+export interface AgentConversation {
+  id: string
+  title: string
+  messages: AgentMessage[]
+  createdAt: number
+  updatedAt: number
+  mode: AgentMode
+  modelId: string | null
+  thinkingLevel: AssistantThinkingLevel | null
+  assistantType?: AssistantType
 }

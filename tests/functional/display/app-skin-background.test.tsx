@@ -22,8 +22,8 @@ describe('应用图片皮肤背景的对外接口', () => {
     const lfSource = [
       '/* ===== 图片皮肤 ===== */',
       "[data-skin-readability='high-contrast'] :is(",
-      '  .writer-shell-surface,',
-      '  .writer-panel-card',
+      '  .writer-panel-card,',
+      '  .skin-workspace-page',
       ') {}',
       '/* ===== 图片皮肤结束 ===== */',
     ].join('\n')
@@ -96,7 +96,6 @@ describe('应用图片皮肤背景的对外接口', () => {
     expect(skinCss).toContain('--skin-control-surface: color-mix(in srgb, var(--color-panel) 88%, transparent)')
     expect(skinCss).toContain("[role='dialog']")
     expect(skinCss).toContain("[role='menu']")
-    expect(skinCss).toContain('.skin-solid-surface')
   })
 
   it('keeps image-skin surfaces transparent while declaring explicit high-contrast text, border, and control tokens', () => {
@@ -121,11 +120,10 @@ describe('应用图片皮肤背景的对外接口', () => {
     expect(skinCss).toContain('--color-text-muted: color-mix(in srgb, var(--skin-text-secondary) 78%, var(--skin-text-primary))')
     expect(skinCss).toContain('--color-warning-text: var(--skin-text-primary)')
     expect(skinCss).toContain('--color-border: var(--skin-border)')
-    expect(skinCss).toContain('--skin-welcome-surface: color-mix(in srgb, var(--color-bg) 64%, transparent)')
     expect(skinCss).toContain('--skin-panel-surface: color-mix(in srgb, var(--color-panel) 72%, transparent)')
     expect(skinCss).toContain('--skin-main-surface: color-mix(in srgb, var(--skin-editor-base) 78%, transparent)')
     expect(skinCss).toContain('--skin-background-scrim: color-mix(in srgb, var(--color-bg) 12%, transparent)')
-    expect(skinCss).toContain("[data-skin-readability='high-contrast'] :is(\n  .writer-shell-surface,")
+    expect(skinCss).toContain("[data-skin-readability='high-contrast'] :is(\n  .writer-project-tree,")
     expect(skinCss).toContain('color: var(--skin-text-primary)')
     expect(skinCss).toContain("[data-skin-readability='high-contrast'] .writer-panel-card")
     expect(skinCss).toContain('background: var(--skin-panel-surface) !important')
@@ -148,7 +146,6 @@ describe('应用图片皮肤背景的对外接口', () => {
     expect(writerCss).toContain(':root,\n  .paper,\n  .light,\n  .dark,\n  .galaxy')
     expect(writerCss).not.toContain("[data-theme='light']")
     expect(writerCss).toContain(".app-skin-root[data-skin='classic'][data-theme='galaxy']")
-    expect(writerCss).toContain(".app-skin-root[data-skin='classic'][data-theme='dark']")
 
     for (const declaration of [
       '--writer-surface-topbar: var(--color-titlebar)',
@@ -157,7 +154,6 @@ describe('应用图片皮肤背景的对外接口', () => {
       '--writer-surface-project-tree: var(--color-sidebar)',
       '--writer-surface-ai-panel: var(--color-panel)',
       '--writer-surface-task-table: var(--color-panel)',
-      '--writer-surface-shell: var(--color-bg)',
       '--writer-surface-card: var(--color-raised)',
       '--writer-text-primary: var(--color-text)',
     ]) {
@@ -171,7 +167,6 @@ describe('应用图片皮肤背景的对外接口', () => {
       '.writer-project-tree',
       '.writer-ai-panel',
       '.writer-task-table',
-      '.writer-shell-surface',
       '.writer-panel-card',
     ]) {
       expect(writerCss).toContain(selector)

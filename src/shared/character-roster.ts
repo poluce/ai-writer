@@ -121,6 +121,8 @@ export type CharacterRosterCommitIntent =
   | 'legacy_repair'
   /** 旧项目已有卡片时，由用户显式确认后只重建只读图谱，不改写卡片。 */
   | 'legacy_cards_adoption'
+  /** 角色卡仍在、但名单校验或投影失配时，按当前角色卡重建图谱与哈希。 */
+  | 'roster_repair'
   /** 角色管理的完整手工快照；允许新增、改名、删除和空名单。 */
   | 'manual_edit'
   /** 资料导入或角色提取产生的角色候选，保守合并到现有名单。 */

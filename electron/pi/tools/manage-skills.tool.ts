@@ -59,13 +59,13 @@ const ScopeEnum = StringEnum([
 const Schema = Type.Object({
   action: Type.Optional(StringEnum(MANAGE_SKILLS_ACTIONS, {
     description: '技能操作类型：' +
-      '"list"（列出所有已安装与内置技能，默认）、' +
-      '"load"（读取指定技能的完整指引正文）、' +
-      '"create"（新建一个自定义写作技能）、' +
-      '"update"（修改已有技能的正文或元数据）、' +
-      '"delete"（删除指定的用户/项目技能）、' +
-      '"inspect"（只读预检远程 GitHub 技能包）、' +
-      '"install"（从 GitHub 地址安装技能）。',
+      '.' +
+      '.' +
+      '.' +
+      '.' +
+      '.' +
+      '.' +
+      '.',
   })),
   name: Type.Optional(Type.String({
     description: '技能唯一名称（小写短横线规范，如 "scene-design", "review-chapter"；load / create / update / delete 必填）',
@@ -184,7 +184,10 @@ export function createManageSkillsTool(
 
         case 'load': {
           const name = params.name?.trim()
-          if (!name) throw new Error(text('缺少 name 参数（请指定要加载的技能名）', 'The name parameter is required to load a skill'))
+          if (!name) throw new Error(text(
+            '缺少 name 参数（请指定要加载的技能名）。',
+            'The name parameter is required to load a skill.',
+          ))
           const skill = byName.get(name)
           if (!skill) {
             throw new Error(text(
@@ -192,9 +195,17 @@ export function createManageSkillsTool(
               `No skill named "${name}". Available skills: ${available.map(item => item.name).join(', ') || '(none)'}`,
             ))
           }
-          const content = (readSkillFromDisk(skill.location, skillRoots) ?? skill.content)?.trim()
+          const diskContent = readSkillFromDisk(skill.location, skillRoots)
+          const content = (diskContent ?? skill.content)?.trim()
           if (!content) {
-            throw new Error(text(`技能“${name}”没有可读正文。`, `Skill "${name}" has no readable body.`))
+            throw new Error(text(
+              diskContent === null && !skill.content?.trim()
+                ? `技能“${name}”没有可读正文：磁盘路径 ${skill.location} 读取失败或文件为空，目录里也没有缓存正文。`
+                : `技能“${name}”没有可读正文：读取结果为空。路径 ${skill.location}。`,
+              diskContent === null && !skill.content?.trim()
+                ? `Skill "${name}" has no readable body: reading ${skill.location} failed or the file is empty, and the catalog has no cached body.`
+                : `Skill "${name}" has no readable body: the loaded content is empty. Path: ${skill.location}.`,
+            ))
           }
           const formatted = formatSkillInvocation({
             name: skill.name,
@@ -216,9 +227,15 @@ export function createManageSkillsTool(
 
         case 'create': {
           const name = params.name?.trim()
-          if (!name) throw new Error(text('缺少 name 参数', 'The name parameter is required'))
+          if (!name) throw new Error(text(
+            'create 缺少 name 参数。',
+            'The name parameter is required for create.',
+          ))
           const content = params.content?.trim()
-          if (!content) throw new Error(text('缺少 content 参数（技能指导正文）', 'The content parameter is required'))
+          if (!content) throw new Error(text(
+            '缺少 content 参数（技能指导正文）',
+            'The content parameter is required',
+          ))
 
           const scope = params.scope as ('project' | 'user') | undefined
 
@@ -252,7 +269,10 @@ export function createManageSkillsTool(
 
         case 'update': {
           const name = params.name?.trim()
-          if (!name) throw new Error(text('缺少 name 参数（请指定要修改的技能名）', 'The name parameter is required'))
+          if (!name) throw new Error(text(
+            'update 缺少 name 参数。',
+            'The name parameter is required for update.',
+          ))
 
           const result = await updateCustomWritingSkill({
             name,
@@ -278,7 +298,10 @@ export function createManageSkillsTool(
 
         case 'delete': {
           const name = params.name?.trim()
-          if (!name) throw new Error(text('缺少 name 参数（请指定要删除的技能名）', 'The name parameter is required'))
+          if (!name) throw new Error(text(
+            'delete 缺少 name 参数。',
+            'The name parameter is required for delete.',
+          ))
 
           const result = await deleteCustomWritingSkill({
             name,
@@ -301,7 +324,10 @@ export function createManageSkillsTool(
 
         case 'inspect': {
           const sourceUrl = params.source_url?.trim()
-          if (!sourceUrl) throw new Error(text('缺少 source_url 参数', 'The source_url parameter is required'))
+          if (!sourceUrl) throw new Error(text(
+            '缺少 source_url 参数',
+            'The source_url parameter is required',
+          ))
           const result = await inspectWritingSkill(sourceUrl)
           if (!result.success) throw new Error(result.error)
           return {
@@ -326,7 +352,10 @@ export function createManageSkillsTool(
 
         case 'install': {
           const sourceUrl = params.source_url?.trim()
-          if (!sourceUrl) throw new Error(text('缺少 source_url 参数', 'The source_url parameter is required'))
+          if (!sourceUrl) throw new Error(text(
+            '缺少 source_url 参数',
+            'The source_url parameter is required',
+          ))
           const result = await installWritingSkill(sourceUrl)
           if (!result.success) throw new Error(result.error)
           return {
@@ -342,7 +371,10 @@ export function createManageSkillsTool(
         }
 
         default:
-          throw new Error(text(`不支持的操作类型: ${action}`, `Unsupported action: ${action}`))
+          throw new Error(text(
+            `不支持的操作类型: ${action}`,
+            `Unsupported action: ${action}`,
+          ))
       }
     },
   }

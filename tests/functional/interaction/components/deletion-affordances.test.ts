@@ -103,7 +103,6 @@ describe('generated content deletion affordances', () => {
 
   it('supports clearing the entire knowledge base from the knowledge page', () => {
     const knowledgePage = source('src/components/pages/KnowledgeOverview.tsx')
-    const knowledgeService = source('src/services/knowledge-service.ts')
     const kbController = source('electron/controllers/kb-controller.ts')
     const ipcChannels = ipcChannelContracts()
 
@@ -112,7 +111,6 @@ describe('generated content deletion affordances', () => {
     expect(knowledgePage).toContain('captureProjectSession(currentProject)')
     expect(knowledgePage).toContain('isProjectSessionCurrent(projectSession)')
     expect(knowledgePage).toContain('kbClearAllWithSession(projectSession, expectedProjectPath)')
-    expect(knowledgeService).toContain('kbClearAll(expectedProjectPath)')
     expect(kbController).toContain("'kb:clear-all'")
     expect(ipcChannels).toContain("'kb:clear-all'")
   })
@@ -143,6 +141,6 @@ describe('generated content deletion affordances', () => {
     expect(settingSections).toContain("text('清除', 'Clear')")
     expect(novelConfigEditor).toContain('handleFieldClear')
     expect(novelConfigEditor).toContain("confirmText: text('清除', 'Clear')")
-    expect(novelConfigEditor).toContain("onClear={() => void handleFieldClear('coreOutline'")
+    expect(novelConfigEditor).toContain('onClear={(field, fieldLabel) => void handleFieldClear(field, fieldLabel)}')
   })
 })

@@ -15,9 +15,6 @@ export function fsCheckExistsWithSession(projectSession: ProjectSessionContext, 
 export function fsGrantMkdir(...args: AllInvokeChannels['fs:grant-mkdir']['args']): Promise<AllInvokeChannels['fs:grant-mkdir']['return']> {
   return ipc.invoke('fs:grant-mkdir', ...args)
 }
-export function fsGrantReadFile(...args: AllInvokeChannels['fs:grant-read-file']['args']): Promise<AllInvokeChannels['fs:grant-read-file']['return']> {
-  return ipc.invoke('fs:grant-read-file', ...args)
-}
 export function fsGrantWriteFile(...args: AllInvokeChannels['fs:grant-write-file']['args']): Promise<AllInvokeChannels['fs:grant-write-file']['return']> {
   return ipc.invoke('fs:grant-write-file', ...args)
 }
@@ -27,6 +24,22 @@ export function fsListDirWithSession(projectSession: ProjectSessionContext, ...a
 
 export function fsMkdirWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['fs:mkdir']['args']): Promise<AllInvokeChannels['fs:mkdir']['return']> {
   return ipc.invokeWithProjectSession(projectSession, 'fs:mkdir', ...args)
+}
+
+export function fsRenameWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['fs:rename']['args']): Promise<AllInvokeChannels['fs:rename']['return']> {
+  return ipc.invokeWithProjectSession(projectSession, 'fs:rename', ...args)
+}
+
+export function fsDeleteWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['fs:delete']['args']): Promise<AllInvokeChannels['fs:delete']['return']> {
+  return ipc.invokeWithProjectSession(projectSession, 'fs:delete', ...args)
+}
+
+export function fsImportFilesWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['fs:import-files']['args']): Promise<AllInvokeChannels['fs:import-files']['return']> {
+  return ipc.invokeWithProjectSession(projectSession, 'fs:import-files', ...args)
+}
+
+export function fsImportDroppedFilesWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['fs:import-dropped-files']['args']): Promise<AllInvokeChannels['fs:import-dropped-files']['return']> {
+  return ipc.invokeWithProjectSession(projectSession, 'fs:import-dropped-files', ...args)
 }
 
 export function fsReadFileWithSession(projectSession: ProjectSessionContext, ...args: AllInvokeChannels['fs:read-file']['args']): Promise<AllInvokeChannels['fs:read-file']['return']> {

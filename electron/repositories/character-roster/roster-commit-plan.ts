@@ -32,6 +32,7 @@ export interface RosterCommitPlan {
   renameByOriginal: Map<string, string>
   isManualEdit: boolean
   isLegacyCardsAdoption: boolean
+  preserveCards: boolean
 }
 
 export function planRosterCommit(
@@ -45,17 +46,21 @@ export function planRosterCommit(
   const maySafelyRegenerate = intent === 'architecture_generation'
   const isLegacyRepair = intent === 'legacy_repair'
   const isLegacyCardsAdoption = intent === 'legacy_cards_adoption'
+  const isRosterRepair = intent === 'roster_repair'
   const isManualEdit = isManualEditIntent(intent)
   const isIncremental = intent === 'blueprint_sync' || intent === 'chapter_progress'
   const isNovelImport = intent === 'novel_import'
   if (currentStatus === 'legacy_repair_required' && !isLegacyRepair) {
-    throw new Error('检测到旧角色图谱且没有角色卡；只能通过显式旧角色图谱修复写入')
+    throw new Error('检测到旧角色图谱且没有角色卡：当前状态为 legacy_repair_required，角色卡数量为 0。')
   }
-  if (currentStatus === 'inconsistent' && !isLegacyCardsAdoption) {
+  if (currentStatus === 'inconsistent' && !isLegacyCardsAdoption && !isRosterRepair) {
     if (meta.migration_state === 'legacy_cards_preserved') {
-      throw new Error('已有角色数据受到保护；请使用后续的显式迁移或编辑流程')
+      throw new Error('已有角色卡受到保护：migration_state 为 legacy_cards_preserved，当前写入不是 repair。')
     }
-    throw new Error('角色名单状态不一致，已拒绝覆盖；请保留原数据并联系支持')
+    throw new Error('角色名单状态不一致，已拒绝覆盖：当前状态为 inconsistent。')
+  }
+  if (isRosterRepair && existingEntries.length === 0) {
+    throw new Error('当前没有可修复的角色卡：repair 需要至少一张现有角色卡，实际数量为 0。')
   }
   if (isLegacyRepair) {
     if (currentStatus !== 'legacy_repair_required' || existingEntries.length > 0) {
@@ -84,13 +89,14 @@ export function planRosterCommit(
     && !isManualEdit
     && !isIncremental
     && !isNovelImport
+    && !isRosterRepair
     && (meta.migration_state !== 'empty' || existingEntries.length > 0)
   ) {
     throw new Error('已有角色数据受到保护；请使用后续的显式迁移或编辑流程')
   }
 
   let renameByOriginal = new Map<string, string>()
-  const committedEntries = isLegacyCardsAdoption
+  const committedEntries = isLegacyCardsAdoption || isRosterRepair
     ? existingEntries
     : isManualEdit
       ? (() => {
@@ -115,5 +121,6 @@ export function planRosterCommit(
     renameByOriginal,
     isManualEdit,
     isLegacyCardsAdoption,
+    preserveCards: isLegacyCardsAdoption || isRosterRepair,
   }
 }

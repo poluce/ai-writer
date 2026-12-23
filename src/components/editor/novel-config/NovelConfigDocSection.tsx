@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { PenLine, RefreshCw, Trash2 } from 'lucide-react'
+import { PenLine, RefreshCw } from 'lucide-react'
 import type { I18nText } from '../../i18n/use-i18n'
 import { Button } from '../../ui/Button'
 import { formatFieldSize, hasFieldContent } from './novel-config-model'
@@ -18,10 +18,10 @@ export interface NovelConfigDocSectionProps {
   onDone: () => void
   onChange: (value: string) => void
   onGenerate?: () => void
-  onClear?: () => void
   text: I18nText
   locale: string
   sub?: boolean
+  scope?: boolean
 }
 
 /** 单段正文的文档视图：展示、就地编辑、交给助手生成/重新生成与清除操作。 */
@@ -39,10 +39,10 @@ export function NovelConfigDocSection({
   onDone,
   onChange,
   onGenerate,
-  onClear,
   text,
   locale,
   sub = false,
+  scope = false,
 }: NovelConfigDocSectionProps) {
   const content = value ?? ''
   const hasContent = hasFieldContent(content)
@@ -51,9 +51,9 @@ export function NovelConfigDocSection({
   return (
     <section
       id={id}
-      className={sub ? 'novel-settings-subfield' : 'novel-settings-section'}
+      className={sub ? 'novel-settings-subfield' : `novel-settings-section${scope ? ' is-scope' : ''}`}
     >
-      <div className="novel-settings-section-head">
+      <div className="novel-settings-section-head" hidden={!sub}>
         {sub
           ? <h3 className="novel-settings-subtitle">{title}</h3>
           : <h2 className="novel-settings-section-title">{title}</h2>}
@@ -79,27 +79,12 @@ export function NovelConfigDocSection({
       </div>
 
       {editing ? (
-        <>
-          <AutoGrowTextarea
-            value={content}
-            onChange={onChange}
-            placeholder={placeholder}
-            label={title}
-          />
-          {hasContent && onClear && (
-            <div style={{ marginTop: 6 }}>
-              <button
-                type="button"
-                className="novel-settings-action"
-                style={{ color: 'var(--color-text-muted)' }}
-                onClick={onClear}
-              >
-                <Trash2 size={12} />
-                {text('清除内容', 'Clear content')}
-              </button>
-            </div>
-          )}
-        </>
+        <AutoGrowTextarea
+          value={content}
+          onChange={onChange}
+          placeholder={placeholder}
+          label={title}
+        />
       ) : hasContent ? (
         <div className="novel-settings-prose" role="textbox" tabIndex={0} onClick={onEdit} onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
@@ -148,8 +133,22 @@ function AutoGrowTextarea({
   useEffect(() => {
     const element = ref.current
     if (!element) return
-    element.style.height = 'auto'
-    element.style.height = `${Math.max(element.scrollHeight, 96)}px`
+
+    const fitHeight = () => {
+      if (element.clientWidth <= 0) return
+      element.style.height = 'auto'
+      element.style.height = `${Math.max(element.scrollHeight, 96)}px`
+    }
+
+    fitHeight()
+    let lastWidth = element.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === lastWidth) return
+      lastWidth = element.clientWidth
+      fitHeight()
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
   }, [value])
 
   useEffect(() => {

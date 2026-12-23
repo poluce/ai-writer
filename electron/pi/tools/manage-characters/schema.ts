@@ -47,7 +47,7 @@ const SingleCharacterPayloadSchema = Type.Object({
 
 export const ManageCharactersSchema = Type.Object({
   action: Type.Optional(StringEnum(CHARACTER_ACTIONS, {
-    description: 'Operation action: "read" (inspect roster or character, default), "track_appearances" (trace chapter appearances), "create" (add new character), "batch_create" (add group), "update" (modify profile or state), "rename" (cascade rename), "update_relationship" (update relationship), "delete" (delete character).',
+    description: 'Operation action: "read" (inspect roster or character, default), "track_appearances" (trace chapter appearances), "read_knowledge" (query who knows which story facts), "update_knowledge" (record a character knowledge state), "create" (add new character), "batch_create" (add group), "update" (modify profile or state), "rename" (cascade rename), "update_relationship" (update relationship), "delete" (delete character), "repair" (rebuild roster checks from current cards, or finish legacy repair with characters).',
   })),
 
   // === 查询与目标定位参数 ===
@@ -79,7 +79,7 @@ export const ManageCharactersSchema = Type.Object({
   state_patch: Type.Optional(StateFieldsSchema),
 
   // === 批量创建参数 ===
-  characters: Type.Optional(Type.Array(SingleCharacterPayloadSchema, { description: '批量创建的角色列表（batch_create 专用）' })),
+  characters: Type.Optional(Type.Array(SingleCharacterPayloadSchema, { description: '批量创建的角色列表（batch_create 专用）；旧图谱修复时也可交给 repair' })),
 
   // === 改名参数 ===
   original_name: Type.Optional(Type.String({ description: '原角色名（rename 专用）' })),
@@ -92,6 +92,16 @@ export const ManageCharactersSchema = Type.Object({
   relationship_operation: Type.Optional(StringEnum(['add', 'remove'] as const, {
     description: 'Relationship operation: "add" (add or update, default) or "remove" (delete relationship).',
   })),
+
+  // === 知情矩阵 ===
+  fact_key: Type.Optional(Type.String({ description: '故事事实标识，例如 phone_secret。read_knowledge / update_knowledge 使用' })),
+  fact_summary: Type.Optional(Type.String({ description: '事实摘要，例如：顾晨持有装着本地模型的手机' })),
+  knowledge_state: Type.Optional(StringEnum(['knows', 'suspects', 'unaware', 'misinformed'] as const, {
+    description: '角色对该事实的知情状态：knows 知道，suspects 怀疑，unaware 不知道，misinformed 误信。',
+  })),
+  knowledge_evidence: Type.Optional(Type.String({ description: '知情状态的正文或设定证据' })),
+  knowledge_note: Type.Optional(Type.String({ description: '知情备注' })),
+  draft_id: Type.Optional(Type.Integer({ minimum: 1, description: '知情状态所依据的草稿 ID' })),
 })
 
 export type ManageCharactersParams = Static<typeof ManageCharactersSchema>

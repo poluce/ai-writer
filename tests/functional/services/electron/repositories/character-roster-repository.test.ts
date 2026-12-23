@@ -176,7 +176,8 @@ describe('角色名册数据仓库的公开读取与提交入口', () => {
     })
     const committed = CharacterRosterRepository.commit(request)
     const legacyEntries = committed.snapshot.entries.map((entry) => {
-      const { stance: _stance, ...withoutStance } = entry
+      const withoutStance = { ...entry }
+      delete withoutStance.stance
       if (!withoutStance.currentState) return withoutStance
       const currentState = { ...withoutStance.currentState }
       delete currentState.provenance
@@ -228,6 +229,28 @@ describe('角色名册数据仓库的公开读取与提交入口', () => {
 
     expect(receipt.snapshot.renderedMarkdown).toContain('## 龙套：苏绾')
     expect(receipt.snapshot.renderedMarkdown).not.toContain('## 次要角色：苏绾')
+  })
+
+  it('角色卡未改、只是图谱旧标签过期时，仍允许再次保存并重写投影', () => {
+    const first = CharacterRosterRepository.commit(commitRequest())
+    const outdatedProjection = first.snapshot.renderedMarkdown.replace('## 配角：苏绾', '## 重要配角：苏绾')
+    db.prepare("UPDATE project_core SET characters_arch = ? WHERE id = 'main'").run(outdatedProjection)
+    db.prepare("UPDATE character_roster_meta SET projection_hash = ? WHERE id = 'main'")
+      .run(createHash('sha256').update(outdatedProjection, 'utf8').digest('hex'))
+
+    expect(CharacterRosterRepository.read()).toMatchObject({
+      status: 'ready',
+      revision: first.revision,
+    })
+
+    const saved = CharacterRosterRepository.commit(commitRequest({
+      operationId: 'rewrite-outdated-projection-labels',
+      expectedRevision: first.revision,
+      intent: 'manual_edit',
+    }))
+    expect(saved.snapshot.status).toBe('ready')
+    expect(saved.snapshot.renderedMarkdown).toContain('## 配角：苏绾')
+    expect(ProjectCoreRepository.get()?.charactersArch).toBe(saved.snapshot.renderedMarkdown)
   })
 
   it('renders an English project roster without Chinese projection labels', () => {
@@ -407,6 +430,16 @@ describe('角色名册数据仓库的公开读取与提交入口', () => {
       expectedRevision: first.revision,
       intent: 'architecture_generation',
     }))).toThrow(/状态不一致/)
+    expect(CharacterRepository.getByName('林舟')?.notes).toBe('旧旁路直接改写了角色事实')
+
+    const repaired = CharacterRosterRepository.commit({
+      operationId: 'repair-after-direct-card-write',
+      expectedRevision: first.revision,
+      schemaVersion: 1,
+      intent: 'roster_repair',
+      entries: CharacterRosterRepository.read().entries,
+    })
+    expect(repaired.snapshot.status).toBe('ready')
     expect(CharacterRepository.getByName('林舟')?.notes).toBe('旧旁路直接改写了角色事实')
   })
 
@@ -670,7 +703,7 @@ describe('角色名册数据仓库的公开读取与提交入口', () => {
       })],
     })
     expect(() => CharacterRosterRepository.commit(commitRequest()))
-      .toThrow(/已有角色数据受到保护/)
+      .toThrow(/inconsistent|legacy_cards_preserved/)
     expect(CharacterRosterRepository.read().entries).toEqual([
       expect.objectContaining({ name: '手工角色', notes: '用户手工填写' }),
     ])
@@ -852,7 +885,7 @@ describe('角色名册数据仓库的公开读取与提交入口', () => {
     expect(() => CharacterRosterRepository.commit(commitRequest({
       operationId: 'normal-generation-must-not-migrate-legacy-markdown',
       intent: 'architecture_generation',
-    }))).toThrow(/只能通过显式旧角色图谱修复/)
+    }))).toThrow(/legacy_repair_required/)
 
     expect(rawRosterStorage()).toEqual(before)
     expect(CharacterRosterRepository.read()).toMatchObject({

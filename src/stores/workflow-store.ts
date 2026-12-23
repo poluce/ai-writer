@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { randomUUID } from '../utils/id'
 import { globalEventBus } from '../shared/event-bus'
-import type { ProjectSessionContext } from '../shared/ipc-channels'
 import { resolveWritingLanguage } from '../shared/writing-language'
 import type { Locale } from '../i18n/types'
 import { getIncompleteCompletionFailureCode } from '../services/workflows/completion-failure'
@@ -13,10 +12,7 @@ import {
 import { readActiveProject, readActiveProjectSession } from '../services/active-project'
 import { readActiveLocale } from '../shared/active-locale'
 import { notifyWorkflowRunStarted } from '../services/workflows/workflow-ui-port'
-import {
-  normalizeWorkflowResourceKeys,
-  workflowResourceClaimsConflict,
-} from '../shared/workflow-resource-claims'
+import { normalizeWorkflowResourceKeys } from '../shared/workflow-resource-claims'
 import {
   workflowResourceConflictMessage,
   workflowResourceKey,
@@ -41,34 +37,15 @@ export type {
   WorkflowStep,
   WorkflowType,
 } from '../services/workflows/workflow-contracts'
-function isCurrentWorkflowSession(
-  projectPath: string,
-  projectSession: ProjectSessionContext,
-): boolean {
-  if (!sameProjectPathKey(projectSession.projectPath, projectPath)) return false
-  return sameProjectSessionContext(
-    projectSession,
-    readActiveProjectSession(),
-  )
-}
-
-function normalizeGenerationModelId(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined
-}
-
-function findResourceConflict(
-  activeRuns: readonly WorkflowRun[],
-  definition: Pick<WorkflowDefinition, 'projectPath' | 'resourceKeys' | 'readResourceKeys'>,
-): WorkflowRun | null {
-  return activeRuns.find(run => (
-    sameProjectPathKey(run.projectPath, definition.projectPath)
-    && workflowResourceClaimsConflict(run, definition)
-  )) ?? null
-}
-
-function uiText(locale: Locale, zhCNText: string, enUSText: string): string {
-  return locale === 'en-US' ? enUSText : zhCNText
-}
+import {
+  computeCompat,
+  errorCodeFromUnknown,
+  findResourceConflict,
+  isCurrentWorkflowSession,
+  normalizeGenerationModelId,
+  prependRunHistory,
+  uiText,
+} from '../services/workflows/workflow-run-helpers'
 
 // ===== Store =====
 
@@ -134,28 +111,6 @@ const continueResolveRefs = new Map<string, () => void>()
 const pauseResolveRefs = new Map<string, () => void>()
 const cancelRequestedHooks = new Map<string, (context: WorkflowContext) => void | Promise<void>>()
 const cancelBoundaryHooks = new Map<string, (context: WorkflowContext) => void | Promise<void>>()
-
-/** 计算兼容字段的辅助函数 */
-function computeCompat(activeRuns: WorkflowRun[], waitingRuns: Record<string, { waitingForConfirm: boolean; waitingAfterStepIndex: number }>) {
-  const currentRun = activeRuns.length > 0 ? activeRuns[0] : null
-  const firstRunId = currentRun?.id ?? ''
-  const firstWaiting = waitingRuns[firstRunId]
-  return {
-    currentRun,
-    waitingForConfirm: firstWaiting?.waitingForConfirm ?? false,
-    waitingAfterStepIndex: firstWaiting?.waitingAfterStepIndex ?? -1,
-  }
-}
-
-function prependRunHistory(history: WorkflowRun[], run: WorkflowRun): WorkflowRun[] {
-  return [run, ...history.filter(previous => previous.id !== run.id)].slice(0, 50)
-}
-
-function errorCodeFromUnknown(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null) return undefined
-  const code = (error as { code?: unknown }).code
-  return typeof code === 'string' && code.trim().length > 0 ? code : undefined
-}
 
 export const useWorkflowStore = create<WorkflowState>()((set, get) => ({
   activeRuns: [],

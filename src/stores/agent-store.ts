@@ -1,17 +1,16 @@
 import { create } from 'zustand'
-import { useLLMStore } from './llm-store'
+import {
+  listAssistantModels,
+  persistAssistantModelId,
+  persistAssistantThinkingLevel,
+} from '../services/ports/assistant-task-routing-port'
 import type { ToolCallInfo } from '../shared/agent-ui-types'
 import { skillRegistry, type LoadedSkill } from '../services/agent/skill-registry'
 import { buildAgentSkillCatalog, skillDisplayName } from '../services/agent/skill-catalog'
-import {
-  getAllMentionTargets,
-  getAllSlashCommands,
-  parseSlashCommand,
-} from '../services/agent/intent-router'
+import { parseSlashCommand } from '../services/agent/intent-router'
 import {
   artifactFromToolResult,
   type ArtifactContext,
-  type ToolArtifact,
 } from '../shared/agent-artifacts'
 import { captureAgentEditorSnapshot } from '../services/ports/agent-editor-snapshot-port'
 import { dispatchAgentRendererAction } from '../services/ports/agent-renderer-action-port'
@@ -19,7 +18,7 @@ import { createAgentExecutionContext } from '../services/agent/project-context'
 import { writingLanguageText } from '../shared/writing-language'
 import { projectSessionContextFromProject } from '../shared/project-session-context'
 import { readActiveProject } from '../services/active-project'
-import type { CreationTaskKey, ProjectSessionContext } from '../shared/ipc-channels'
+import type { ProjectSessionContext } from '../shared/ipc-channels'
 import type { AssistantThinkingLevel } from '../shared/agent-runtime'
 import {
   ASSISTANT_TYPES,
@@ -28,7 +27,6 @@ import {
   toAgentPromptHistory,
   type AgentConversationArchive,
   type AssistantType,
-  type PersistedAgentConversation,
 } from '../shared/agent-conversation-archive'
 import {
   formatDraftPassageCitations,
@@ -44,47 +42,24 @@ import type {
   RendererActionResult,
 } from '../shared/agent-events'
 import { readActiveLocale } from '../shared/active-locale'
+import {
+  ACTIVE_CONVERSATION_FIELD,
+  DEFAULT_CONVERSATION_TITLES,
+  HISTORY_VISIBLE_FIELD,
+  activeConversationPatch,
+  assistantTaskKey,
+  fromPersistedConversation,
+  genId,
+  generateTitle,
+  historyVisiblePatch,
+} from '../shared/agent-conversation-state'
+import { generateHelpText } from '../services/agent/assistant-help-text'
+import type { AgentConversation, AgentMessage, AgentMode } from '../shared/agent-ui-types'
 import type { Locale } from '../i18n/types'
 import { localize } from '../i18n/core'
 import { agentAbort, agentConfirm, agentDiscardSession, agentPrompt, agentRenameConversation, agentRendererActionResult, onAgentConversationsUpdated, onAgentEvent, onAgentRendererAction } from '../services/clients/agent-client'
 
-
-// ===== 类型定义 =====
-
-/** 对话模式：Planning（深度推理）/ Fast（快速执行） */
-export type AgentMode = 'planning' | 'fast'
-
-/** 单条消息 */
-export interface AgentMessage {
-  id: string
-  role: 'user' | 'assistant' | 'system'
-  content: string
-  createdAt: number
-  /** 是否正在流式生成中 */
-  streaming?: boolean
-  /** Tool 调用信息（Agent 回复时） */
-  toolCalls?: ToolCallInfo[]
-  /** 产物列表（Agent 创建/修改的文件、触发的工作流等） */
-  artifacts?: ToolArtifact[]
-}
-
-/** 单个会话 */
-export interface AgentConversation {
-  id: string
-  /** 会话标题（取自第一条用户消息前 20 个字符） */
-  title: string
-  messages: AgentMessage[]
-  createdAt: number
-  updatedAt: number
-  /** 当前会话使用的模式 */
-  mode: AgentMode
-  /** 当前会话使用的模型 ID（null 表示使用默认） */
-  modelId: string | null
-  /** 会话级思考等级；null 表示不指定（Pi 默认的 off）。 */
-  thinkingLevel: AssistantThinkingLevel | null
-  /** 助手类型：通用写作助手（general）或架构助手（architect） */
-  assistantType?: AssistantType
-}
+export type { AgentConversation, AgentMessage, AgentMode }
 
 // ===== Store 状态接口 =====
 
@@ -170,157 +145,6 @@ export interface AgentState {
   addComposerCitation: (citation: DraftPassageCitation) => void
   removeComposerCitation: (id: string) => void
   setComposerDraft: (assistantType: AssistantType, draft: string) => void
-}
-
-// ===== 工具函数 =====
-
-type ActiveConversationField =
-  | 'activeConversationId'
-  | 'activeArchitectConversationId'
-  | 'activeBlueprintConversationId'
-  | 'activeWriterConversationId'
-  | 'activeReviewConversationId'
-
-type HistoryVisibleField =
-  | 'showHistory'
-  | 'showArchitectHistory'
-  | 'showBlueprintHistory'
-  | 'showWriterHistory'
-  | 'showReviewHistory'
-
-const ACTIVE_CONVERSATION_FIELD: Record<AssistantType, ActiveConversationField> = {
-  general: 'activeConversationId',
-  architect: 'activeArchitectConversationId',
-  blueprint: 'activeBlueprintConversationId',
-  writer: 'activeWriterConversationId',
-  review: 'activeReviewConversationId',
-}
-
-const HISTORY_VISIBLE_FIELD: Record<AssistantType, HistoryVisibleField> = {
-  general: 'showHistory',
-  architect: 'showArchitectHistory',
-  blueprint: 'showBlueprintHistory',
-  writer: 'showWriterHistory',
-  review: 'showReviewHistory',
-}
-
-/** 每个助手新建会话的默认标题（zh, en）。 */
-const DEFAULT_CONVERSATION_TITLES: Record<AssistantType, readonly [string, string]> = {
-  general: ['新对话', 'New conversation'],
-  architect: ['新架构推演', 'New architecture discussion'],
-  blueprint: ['新章节蓝图推演', 'New chapter blueprint'],
-  writer: ['新写作会话', 'New writing session'],
-  review: ['审稿对话', 'New review'],
-}
-
-function assistantTaskKey(type: AssistantType): CreationTaskKey {
-  if (type === 'review') return 'review'
-  if (type === 'writer') return 'drafting'
-  if (type === 'architect' || type === 'blueprint') return 'planning'
-  return 'assistant'
-}
-
-/** 切换助手面板的活跃会话，并收起历史面板。 */
-function activeConversationPatch(
-  type: AssistantType,
-  conversationId: string | null,
-): Partial<Pick<AgentState, ActiveConversationField | HistoryVisibleField>> {
-  switch (type) {
-    case 'architect':
-      return { activeArchitectConversationId: conversationId, showArchitectHistory: false }
-    case 'blueprint':
-      return { activeBlueprintConversationId: conversationId, showBlueprintHistory: false }
-    case 'writer':
-      return { activeWriterConversationId: conversationId, showWriterHistory: false }
-    case 'review':
-      return { activeReviewConversationId: conversationId, showReviewHistory: false }
-    case 'general':
-      return { activeConversationId: conversationId, showHistory: false }
-  }
-}
-
-function historyVisiblePatch(
-  type: AssistantType,
-  show: boolean,
-): Partial<Pick<AgentState, HistoryVisibleField>> {
-  switch (type) {
-    case 'architect':
-      return { showArchitectHistory: show }
-    case 'blueprint':
-      return { showBlueprintHistory: show }
-    case 'writer':
-      return { showWriterHistory: show }
-    case 'review':
-      return { showReviewHistory: show }
-    case 'general':
-      return { showHistory: show }
-  }
-}
-
-/** 生成唯一 ID */
-const genId = () => crypto.randomUUID()
-
-function fromPersistedConversation(
-  conversation: PersistedAgentConversation,
-): AgentConversation {
-  return {
-    id: conversation.id,
-    title: conversation.title,
-    createdAt: conversation.createdAt,
-    updatedAt: conversation.updatedAt,
-    mode: conversation.mode,
-    modelId: conversation.modelId,
-    thinkingLevel: conversation.thinkingLevel ?? null,
-    assistantType: conversation.assistantType ?? assistantTypeFromConversationId(conversation.id),
-    messages: conversation.messages.map(message => ({
-      id: message.id,
-      role: message.role,
-      content: message.content,
-      createdAt: message.createdAt,
-      toolCalls: Array.isArray(message.toolCalls) ? message.toolCalls as ToolCallInfo[] : undefined,
-      artifacts: Array.isArray(message.artifacts) ? message.artifacts as ToolArtifact[] : undefined,
-    })),
-  }
-}
-
-/** 从消息内容生成会话标题 */
-const generateTitle = (content: string): string => {
-  const cleaned = content.replace(/\s+/g, ' ').trim()
-  return cleaned.length > 24 ? cleaned.slice(0, 24) + '…' : cleaned
-}
-
-/** 生成 /help 命令的帮助文本 */
-const generateHelpText = (locale: Locale): string => {
-  const text = (zhCN: string, enUS: string) => locale === 'en-US' ? enUS : zhCN
-  const skillCount = skillRegistry.listAll().length
-  const commands = getAllSlashCommands(locale)
-  const lines: string[] = [
-    text('## AI Writer AI 助手 — 帮助', '## AI Writer Assistant — Help'),
-    '',
-    text('### 可用命令', '### Available commands'),
-    ...commands
-      .filter(command => command.source === 'builtin_command')
-      .map(command => `- \`/${command.name}\` — ${command.description}`),
-    '',
-    text('### @ 提及', '### @ mentions'),
-    text(
-      '输入 `@` 可提示助手用工具读取项目上下文：故事架构、角色卡、蓝图、知识库等。提及不会预先塞进消息。',
-      `Type \`@\` to hint that the assistant should use tools for project context: ${getAllMentionTargets(locale).map(target => target.displayName).join(', ')}. Mentions are not prefetched into the message.`,
-    ),
-    '',
-    text('### 可用工具', '### Available tools'),
-    text(
-      `读写与工作流工具在主进程执行。当前已加载 **${skillCount}** 个 Skill。`,
-      `Read, write, and workflow tools run in the main process. Currently loaded: **${skillCount}** skills.`,
-    ),
-    '',
-    text('### Skill 命令', '### Skill commands'),
-  ]
-  for (const command of commands.filter(command => command.source === 'skill')) {
-    lines.push(`- \`/${command.name}\` — ${command.description}`)
-  }
-  lines.push('', text('有任何创作问题，直接问我即可！', 'Ask me whenever you need help with your story.'))
-  return lines.join('\n')
 }
 
 // ===== 主进程 Agent 会话状态 =====
@@ -644,12 +468,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
     }))
     // 助手选择的模型自动持久化保存到对应的创作环节预设
     if (modelId) {
-      const taskKey = assistantTaskKey(type)
-      const currentRouting = useLLMStore.getState().taskModelRouting[taskKey]
-      void useLLMStore.getState().setTaskConfig(taskKey, {
-        ...currentRouting,
-        modelId,
-      })
+      persistAssistantModelId(assistantTaskKey(type), modelId)
     }
   },
 
@@ -662,12 +481,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
     }))
     // 助手选择的思考档位自动持久化保存到对应的创作环节预设
     if (thinkingLevel) {
-      const taskKey = assistantTaskKey(type)
-      const currentRouting = useLLMStore.getState().taskModelRouting[taskKey]
-      void useLLMStore.getState().setTaskConfig(taskKey, {
-        ...currentRouting,
-        thinkingLevel: thinkingLevel === 'off' ? 'off' : thinkingLevel,
-      })
+      persistAssistantThinkingLevel(assistantTaskKey(type), thinkingLevel)
     }
   },
 
@@ -745,7 +559,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
     }
     const convId = conv.id
     const resolvedAssistantType = conv.assistantType ?? type
-    const allModels = useLLMStore.getState().models
+    const allModels = listAssistantModels()
     let modelId = conv.modelId ?? undefined
     if (modelId && allModels.length > 0) {
       const match = allModels.find(m => m.id === modelId)

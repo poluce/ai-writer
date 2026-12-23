@@ -9,6 +9,9 @@ import { useEditorStore } from '../../stores/editor-store'
 import { getI18nState } from '../ui/i18n'
 import { openReviewReportTab } from '../editor/open-review-report'
 import { useProjectStore } from '../../stores/project-store'
+import { useLLMStore } from '../../stores/llm-store'
+import { useAgentStore } from '../../stores/agent-store'
+import { assistantTaskKey } from '../../shared/agent-conversation-state'
 import { countDraftUnits } from '../../shared/draft-units'
 import { dbDraftGetFullWithSession, dbDraftGetLatestWithSession, dbDraftGetMetaWithSession, dbDraftUpdateContentWithSession } from '../../services/clients/draft-client'
 
@@ -99,6 +102,18 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
           error: error instanceof Error ? error.message : String(error),
         }
       }
+    }
+    case 'refresh_model_routing': {
+      await useLLMStore.getState().reloadTaskRouting()
+      const llm = useLLMStore.getState()
+      useAgentStore.setState(state => ({
+        conversations: state.conversations.map((conversation) => {
+          const assistantType = conversation.assistantType ?? 'general'
+          const modelId = llm.resolveTaskModelId(assistantTaskKey(assistantType))
+          return modelId ? { ...conversation, modelId } : conversation
+        }),
+      }))
+      return
     }
     case 'refresh_project_config': {
       const project = useProjectStore.getState().currentProject

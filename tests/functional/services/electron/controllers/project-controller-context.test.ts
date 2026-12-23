@@ -139,6 +139,34 @@ vi.mock('../../../../../electron/services/project-access', () => ({
   projectAccess: mocks.projectAccess,
 }))
 
+vi.mock('../../../../../electron/repositories/update-ledger-repository', () => ({
+  UpdateLedgerRepository: {
+    ensureInitialized: vi.fn(),
+    getWatchSettings: vi.fn(() => ({
+      projectInformation: true,
+      architecture: false,
+      blueprint: false,
+      characters: false,
+      narrativeThreads: false,
+      interfaceState: true,
+      files: [],
+    })),
+    saveWatchSettings: vi.fn(),
+  },
+}))
+
+vi.mock('../../../../../electron/services/project-information-projection-publisher', () => ({
+  publishProjectInformationProjection: vi.fn(() => true),
+}))
+
+vi.mock('../../../../../electron/services/project-agents-file', () => ({
+  ensureProjectAgentsFile: vi.fn(() => true),
+}))
+
+vi.mock('../../../../../electron/services/project-compact-file', () => ({
+  ensureProjectCompactFile: vi.fn(() => true),
+}))
+
 import { registerProjectController } from '../../../../../electron/controllers/project-controller'
 
 function handler(channel: string): IpcHandler {

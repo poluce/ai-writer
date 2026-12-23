@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client'
 
 import { UpdateSection } from '../../../src/components/updates/UpdateSection'
 import { UpdateNotifier } from '../../../src/components/updates/UpdateNotifier'
+import { createRendererServices } from '../../../src/application/create-renderer-services'
+import { installRendererServices } from '../../../src/services/ports/renderer-services'
 import { useEditorStore } from '../../../src/stores/editor-store'
 import { useLocaleStore } from '../../../src/stores/locale-store'
 import { useWorkflowStore, type WorkflowStatus } from '../../../src/stores/workflow-store'
@@ -148,6 +150,7 @@ const api: HarnessApi = {
 
 ;(window as unknown as { velaAPI: HarnessApi }).velaAPI = api
 window.__updateHarness = harness
+installRendererServices(createRendererServices())
 useLocaleStore.setState({ locale: 'zh-CN', initialized: true })
 useEditorStore.setState({
   tabs: [{ id: 'dirty-chapter', name: '未保存章节', type: 'chapter', dirty: true }],

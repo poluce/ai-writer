@@ -3,7 +3,7 @@ import { isAssistantType, type AssistantType } from '../../../src/shared/agent-c
 import type { ModelProfile } from '../../../src/shared/ipc-channels'
 import { normalizeModelProfiles } from '../../../src/shared/model-profile'
 import { MODELS_CONFIG_PATH, readJsonFile } from '../../utils/config-utils'
-import { AGENT_LANE_NAME } from '../agent-session-store'
+import { AGENT_LANE_NAME } from './session-entry'
 import type { DurableConversationValues } from '../durable-conversation-store'
 import { isRecord } from './value-guards'
 
@@ -23,9 +23,9 @@ function readConfiguredModelProfiles(): readonly ModelProfile[] {
 }
 
 /**
- * 把旧 lane 配置里的 provider `modelName` 映射回 Vela 的 `ModelProfile.id`：
+ * 把 lane 配置里的 provider `modelName` 映射回 Vela 的 `ModelProfile.id`：
  * 先按 id 精确匹配，再按 modelName + provider 匹配，最后忽略 provider 按 modelName 匹配；
- * 都找不到时保留原始 modelId（与旧 store 的宽松回退一致）。
+ * 都找不到时保留原始 modelId。
  */
 export function resolveConversationModelId(
   rawModelId: string,
@@ -40,7 +40,7 @@ export function resolveConversationModelId(
 
 /**
  * 从侧车 `values` 解析会话配置：优先 `vela/session-config`（权威快照），
- * 缺 modelId/thinkingLevel 时回退旧 `pi.lane.config/main`，并按旧逻辑用
+ * 缺 modelId/thinkingLevel 时回退 `pi.lane.config/main`，并用
  * `normalizeModelProfiles` 把 provider 的 modelName 映射回 Vela 的 ModelProfile.id。
  *
  * 纯计算入口（文件读取可由 `deps.loadModelProfiles` 替换）；配置缺失、损坏或模型配置

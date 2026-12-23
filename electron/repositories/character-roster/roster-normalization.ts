@@ -106,6 +106,7 @@ export function isCommitIntent(value: unknown): value is CharacterRosterCommitIn
     || value === 'architecture_generation'
     || value === 'legacy_repair'
     || value === 'legacy_cards_adoption'
+    || value === 'roster_repair'
     || value === 'manual_edit'
     || value === 'novel_import'
     || value === 'blueprint_sync'

@@ -78,6 +78,14 @@ export type EditorTabContentRoute =
       content: string
       savedContent: string
     }
+  | {
+      kind: 'project-file'
+      tabId: string
+      filePath: string
+      projectKey: string
+      content: string
+      savedContent: string
+    }
   | { kind: 'version-history'; projectKey: string }
   | {
       kind: 'review-report'
@@ -166,6 +174,16 @@ export function resolveEditorTabContentRoute(
       if (!tab.filePath || !projectKey) return { kind: 'none' }
       return {
         kind: 'arch-file',
+        tabId: tab.id,
+        filePath: tab.filePath,
+        projectKey,
+        content: tab.content ?? '',
+        savedContent: tab.savedContent ?? tab.content ?? '',
+      }
+    case 'project-file':
+      if (!tab.filePath || projectKey !== projectPath) return { kind: 'none' }
+      return {
+        kind: 'project-file',
         tabId: tab.id,
         filePath: tab.filePath,
         projectKey,

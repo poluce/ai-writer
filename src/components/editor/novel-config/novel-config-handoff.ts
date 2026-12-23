@@ -8,7 +8,6 @@ import type { I18nText } from '../../i18n/use-i18n'
 
 export type FillGapsAction =
   | { kind: 'handoff'; field: NovelConfigFieldKey }
-  | { kind: 'manual-reference' }
   | { kind: 'complete' }
 
 /** 避免用户误以为需要手动拼接上下文：只展示按钮会交给主助手的读取范围。 */
@@ -38,6 +37,5 @@ export function resolveFillGapsAction(config: NovelConfig): FillGapsAction {
     && !String(config[item.key] ?? '').trim()
   ))
   if (next) return { kind: 'handoff', field: next.key }
-  if (!String(config.referenceWorks ?? '').trim()) return { kind: 'manual-reference' }
   return { kind: 'complete' }
 }

@@ -21,7 +21,7 @@ export const CONFIG_LABELS: Record<string, readonly [string, string]> = {
   coreOutline: ['核心大纲', 'Core outline'], worldSetting: ['世界设定', 'World setting'],
   goldenFinger: ['金手指', 'Special advantage'], protagonistProfile: ['主角设定', 'Protagonist profile'],
   globalGuidance: ['全局指导', 'Global guidance'], writingStyle: ['写作风格', 'Writing style'],
-  referenceWorks: ['参考作品', 'Reference works'], writingLanguage: ['写作语言', 'Writing language'],
+  writingLanguage: ['写作语言', 'Writing language'],
   needsGoldenFinger: ['金手指开关', 'Special advantage'],
 }
 export const BLUEPRINT_LABELS: Record<string, readonly [string, string]> = {

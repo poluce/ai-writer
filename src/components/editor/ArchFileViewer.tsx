@@ -1,11 +1,10 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { Save, RefreshCw, Sparkles, AlertTriangle, FileText, Pencil, Check, Plus } from 'lucide-react'
+import { Save, RefreshCw, Sparkles, AlertTriangle, FileText } from 'lucide-react'
 import { renderIcon } from '../panels/sidebar/sidebar-icons'
 
 import { registerEditorExitSaveHandler, useEditorStore } from '../../stores/editor-store'
 import { Button } from '../ui/Button'
-import { SettingDocument, SettingSection, MarkdownDocumentBody } from './SettingSections'
-import { ArchSectionComposer } from './ArchSectionComposer'
+import { SettingDocument } from './SettingSections'
 import {
   parseDynamicArchSections,
   serializeDynamicArchSections,
@@ -13,7 +12,13 @@ import {
 } from './arch-structured-sections'
 
 import { requireIpcSuccess } from '../../services/ipc-result'
-import { CORE_FIELD_MAP, parseCoreField } from '../../services/vela-protocol'
+import { parseCoreField } from '../../services/vela-protocol'
+import {
+  ARCH_META,
+  ARCHITECTURE_STEP_KEYS,
+  detectArchStepKey,
+} from './arch-file/arch-file-meta'
+import { ArchFileStructuredDocument } from './arch-file/ArchFileStructuredDocument'
 import { appErrorMessage } from '../../i18n/app-errors'
 import { toast } from '../ui/Toast'
 import CodeMirrorEditor from './CodeMirrorEditor'
@@ -43,30 +48,6 @@ import {
 import { fsReadFileWithSession, fsWriteFileWithSession } from '../../services/clients/file-client'
 import { dbProjectCoreGetWithSession, dbProjectCoreUpdateWithSession } from '../../services/clients/project-data-client'
 
-
-type ArchStepKey = 'premise' | 'characters' | 'worldbuilding' | 'synopsis'
-
-/** 情节大纲已拆为独立页面，不再参与故事架构的批量生成。 */
-const ARCHITECTURE_STEP_KEYS = ['premise', 'worldbuilding', 'characters'] as const
-
-/** 与 Sidebar / WorldBuildingEditor 保持一致的架构文件元信息 */
-const ARCH_META: Record<ArchStepKey, { iconName: string; label: string; labelEn: string; desc: string; descEn: string }> = {
-  premise: { iconName: 'target', label: '前提概要', labelEn: 'Premise', desc: '一句话前提、核心冲突、金手指定位', descEn: 'Logline, central conflict, and story hook' },
-  characters: { iconName: 'users', label: '人物', labelEn: 'Characters', desc: '人物格局', descEn: 'Cast overview' },
-  worldbuilding: { iconName: 'globe', label: '环境', labelEn: 'Setting', desc: '核心规则、阶层断层、深层危机', descEn: 'Core rules, social divides, and deeper crises' },
-  synopsis: { iconName: 'map', label: '情节', labelEn: 'Plot', desc: '三幕式情节骨架', descEn: 'Three-act story structure' }}
-
-/** 从文件路径推断出 ArchStepKey */
-function detectStepKey(filePath: string): ArchStepKey | null {
-  const field = parseCoreField(filePath)
-  const coreKey = Object.keys(CORE_FIELD_MAP).find(key => CORE_FIELD_MAP[key] === field)
-  if (coreKey) return coreKey as ArchStepKey
-  if (filePath.endsWith('premise.md')) return 'premise'
-  if (filePath.endsWith('characters.md')) return 'characters'
-  if (filePath.endsWith('worldbuilding.md')) return 'worldbuilding'
-  if (filePath.endsWith('synopsis.md')) return 'synopsis'
-  return null
-}
 
 interface Props {
   tabId: string
@@ -98,7 +79,7 @@ function ArchFileViewerSession({
   projectKey,
   content: initialContent,
   savedContent: initialSavedContent}: Props) {
-  const stepKey = detectStepKey(filePath)
+  const stepKey = detectArchStepKey(filePath)
   const isCharacterProjection = stepKey === 'characters'
   const isStructuredStep = stepKey === 'premise' || stepKey === 'worldbuilding'
   const architectureStepKey = stepKey && (ARCHITECTURE_STEP_KEYS as readonly string[]).includes(stepKey)
@@ -438,159 +419,38 @@ function ArchFileViewerSession({
 
   if (isStructuredStep) {
     return (
-      <div className="h-full overflow-y-auto">
-        <div className="w-full px-8 py-6">
-          {/* 头部：与小说配置风格完全统一 */}
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-                {meta ? text(meta.label, meta.labelEn) : text('架构文档', 'Architecture document')}
-              </h2>
-              <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
-                {meta ? text(meta.desc, meta.descEn) : ''}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {/* 字数 */}
-              {activeCharCount > 0 && (
-                <span className="text-xs tabular-nums mr-1" style={{ color: 'var(--color-text-muted)' }}>
-                  {activeCharCount.toLocaleString()} {text('字', 'characters')}
-                </span>
-              )}
-
-              {/* 保存状态提示灯 */}
-              {saving && (
-                <span className="text-xs mr-1" style={{ color: 'var(--color-accent)' }}>{text('保存中...', 'Saving...')}</span>
-              )}
-              {isDirty && !saving && (
-                <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 mr-1" style={{ backgroundColor: 'var(--color-warning)' }} title={text('有未保存的修改', 'Unsaved changes')} />
-              )}
-
-              {/* 刷新按钮 */}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  void handleReload()
-                  if (isCharacterProjection) void loadCharacterRosterStatus()
-                }}
-                title={text('从磁盘重新加载（AI 生成完成后可点击刷新）', 'Reload from disk (refresh after AI generation completes)')}
-                disabled={loading || !projectMatches}
-              >
-                <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-              </Button>
-
-              {/* AI 助手按钮 */}
-              {architectureStepKey && (
-                <Button
-                  variant="ai"
-                  size="sm"
-                  onClick={handleOpenArchitect}
-                  disabled={!projectMatches}
-                  title={generated
-                    ? text(`交给架构助手完善「${meta?.label}」`, `Refine “${meta?.labelEn}” with architect`)
-                    : text(`交给架构助手构思「${meta?.label}」`, `Plan “${meta?.labelEn}” with architect`)}
-                >
-                  <Sparkles size={12} />
-                  {generated ? text('AI 完善', 'AI refine') : text('AI 构思', 'AI plan')}
-                </Button>
-              )}
-
-              {/* 保存按钮 */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleSave(currentContentRef.current)}
-                disabled={saving || !projectMatches}
-                title={text('保存（Cmd+S）', 'Save (Cmd+S)')}
-              >
-                <Save size={13} />
-                {saving ? text('保存中...', 'Saving...') : text('保存', 'Save')}
-              </Button>
-            </div>
-          </div>
-
-          {visibleBlockedMessage && (
-            <div
-              role="status"
-              className="flex items-center gap-2 p-3 mb-4 rounded-lg text-xs"
-              style={{
-                color: 'var(--color-warning-text)',
-                backgroundColor: 'var(--color-editor-bg)',
-                border: '1px solid var(--color-border)'}}
-            >
-              <AlertTriangle size={13} className="flex-shrink-0" />
-              <span>{visibleBlockedMessage}</span>
-            </div>
-          )}
-
-          {isContentBlank && (
-            <div className="p-3 mb-4 rounded-lg text-xs" style={{ backgroundColor: 'var(--color-editor-bg)', color: 'var(--color-text-muted)', border: '1px solid var(--color-border)' }}>
-              {text(
-                '尚未填写内容，点击右上角「AI 构思」或直接在此编辑...',
-                'No content yet. Click “AI plan” in the top-right or start editing here...',
-              )}
-            </div>
-          )}
-
-          {/* 卡片文档 SettingDocument */}
-          <SettingDocument>
-            {sections.map(section => {
-              const isEditing = Boolean(editingSectionIds[section.id])
-              return (
-                <SettingSection
-                  key={section.id}
-                  title={section.title}
-                  collapsed={Boolean(collapsedSections[section.id])}
-                  onToggle={() => setCollapsedSections(c => ({ ...c, [section.id]: !c[section.id] }))}
-                  clearDisabled={!section.content.trim()}
-                  onClear={() => handleClearSection(section.id)}
-                  extraActions={
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setEditingSectionIds(c => ({ ...c, [section.id]: !c[section.id] }))}
-                      title={isEditing ? text('完成编辑并渲染', 'Done and render') : text('编辑小节内容', 'Edit section')}
-                      className="gap-1 text-xs"
-                    >
-                      {isEditing ? <Check size={11} /> : <Pencil size={11} />}
-                      {isEditing ? text('完成', 'Done') : text('编辑', 'Edit')}
-                    </Button>
-                  }
-                >
-                  <MarkdownDocumentBody
-                    value={section.content}
-                    onChange={(val) => handleSectionChange(section.id, val)}
-                    placeholder={section.placeholder}
-                    isEditing={isEditing}
-                    onStartEdit={() => setEditingSectionIds(c => ({ ...c, [section.id]: true }))}
-                    onEndEdit={() => setEditingSectionIds(c => ({ ...c, [section.id]: false }))}
-                  />
-                </SettingSection>
-              )
-            })}
-            {!addingSection ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="mt-2 h-auto w-full gap-1.5 border border-dashed border-[var(--color-border)] py-2"
-                title={text('在文档末尾手动新增一个小节', 'Add a section manually at the end of the document')}
-                onClick={() => setAddingSection(true)}
-              >
-                <Plus size={13} />
-                {text('新增小节', 'Add section')}
-              </Button>
-            ) : (
-              <ArchSectionComposer
-                text={text}
-                onAdd={handleAddSection}
-                onCancel={() => setAddingSection(false)}
-              />
-            )}
-          </SettingDocument>
-        </div>
-      </div>
+      <ArchFileStructuredDocument
+        meta={meta}
+        text={text}
+        activeCharCount={activeCharCount}
+        saving={saving}
+        isDirty={isDirty}
+        loading={loading}
+        projectMatches={projectMatches}
+        architectureStepKey={architectureStepKey}
+        generated={generated}
+        visibleBlockedMessage={visibleBlockedMessage}
+        isContentBlank={isContentBlank}
+        sections={sections}
+        collapsedSections={collapsedSections}
+        editingSectionIds={editingSectionIds}
+        addingSection={addingSection}
+        onReload={() => {
+          void handleReload()
+          if (isCharacterProjection) void loadCharacterRosterStatus()
+        }}
+        onOpenArchitect={handleOpenArchitect}
+        onSave={() => { void handleSave(currentContentRef.current) }}
+        onToggleSection={(id) => setCollapsedSections(c => ({ ...c, [id]: !c[id] }))}
+        onClearSection={handleClearSection}
+        onToggleEditing={(id) => setEditingSectionIds(c => ({ ...c, [id]: !c[id] }))}
+        onSectionChange={handleSectionChange}
+        onStartEdit={(id) => setEditingSectionIds(c => ({ ...c, [id]: true }))}
+        onEndEdit={(id) => setEditingSectionIds(c => ({ ...c, [id]: false }))}
+        onStartAddSection={() => setAddingSection(true)}
+        onAddSection={handleAddSection}
+        onCancelAddSection={() => setAddingSection(false)}
+      />
     )
   }
 

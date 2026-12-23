@@ -1,4 +1,4 @@
-import { discardAllEditorChanges } from '../../stores/editor-discard'
+import { discardAllEditorChanges } from '../../application/editor/editor-discard'
 
 /**
  * 更新安装前先同步放弃编辑状态。

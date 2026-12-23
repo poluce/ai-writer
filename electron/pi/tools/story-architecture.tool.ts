@@ -88,7 +88,10 @@ export function createStoryArchitectureTool(
     execute: async (_id, params) => {
       const core = ProjectCoreRepository.get()
       if (!core) {
-        throw new Error(text('项目架构未初始化或未打开项目', 'Project architecture is not initialized or project is not open'))
+        throw new Error(text(
+          '项目架构未初始化或未打开项目：ProjectCoreRepository.get() 没有返回项目核心记录。',
+          'Project architecture is not initialized or project is not open: ProjectCoreRepository.get() returned no project core.',
+        ))
       }
 
       const isUpdate = isStoryArchitectureWrite(params as Record<string, unknown>)
@@ -147,7 +150,10 @@ export function createStoryArchitectureTool(
         const rawSection = params.section ?? 'synopsis'
         const targetSection = SECTION_ALIASES[rawSection] ?? 'synopsis'
         if (targetSection === 'all') {
-          throw new Error(text('局部替换时请指定具体故事架构模块（premise / worldbuilding / synopsis）', 'Please specify a concrete section for targeted replacement'))
+          throw new Error(text(
+            '局部替换时请指定具体故事架构模块（premise / worldbuilding / synopsis）。',
+            'Please specify a concrete section for targeted replacement.',
+          ))
         }
         const currentVal = String(core[targetSection] ?? '')
         if (!currentVal.includes(params.old_text)) {
@@ -188,7 +194,7 @@ export function createStoryArchitectureTool(
         if (!targetSection || targetSection === 'all') {
           throw new Error(text(
             '更新故事架构时请指定具体部分（premise / worldbuilding / synopsis）',
-            'Please specify a concrete section (premise, worldbuilding, or synopsis) when updating architecture',
+            'Please specify a concrete section when updating architecture',
           ))
         }
         updates[targetSection] = params.content
@@ -196,7 +202,10 @@ export function createStoryArchitectureTool(
 
       const updatedKeys = Object.keys(updates) as Array<'premise' | 'worldbuilding' | 'synopsis'>
       if (updatedKeys.length === 0) {
-        throw new Error(text('未提供需要填充或更新的架构内容', 'No architecture content was provided for update'))
+        throw new Error(text(
+          '未提供需要填充或更新的架构内容。',
+          'No architecture content was provided for update.',
+        ))
       }
 
       ProjectCoreRepository.update(updates)

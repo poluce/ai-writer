@@ -18,27 +18,21 @@ import {
 import { openNodeJsonlStorage } from '@earendil-works/pi-durable/storage/jsonl/node'
 
 import {
-  AGENT_LANE_NAME,
   AgentConversationStore,
   DURABLE_INDEX_FILE,
   DURABLE_INDEX_VERSION,
   DURABLE_SESSIONS_DIR,
   DurableConversationSession,
-  InMemoryPiSessionRepo,
-  MemorySessionRepo,
-  PiSession,
-  SESSIONS_DIR,
-  VELA_SESSION_CONFIG,
-  durableEntriesToLegacyEntries,
+  durableEntriesToSessionEntries,
   foldEntriesToMessages,
-  laneConfig,
-  legacyEntriesToDurablePlans,
   readDurableConversationEntries,
   safeDurableStorageDirName,
   type DurableConversationIndexFile,
   type DurableMessagePlan,
   type PiSessionEntry,
 } from '../../../../../electron/pi/agent-conversation-store'
+import { AGENT_LANE_NAME } from '../../../../../electron/pi/agent-conversation/session-entry'
+import { VELA_SESSION_CONFIG } from '../../../../../electron/pi/agent-session'
 import { MODELS_CONFIG_PATH } from '../../../../../electron/utils/config-utils'
 
 const roots: string[] = []
@@ -187,121 +181,9 @@ const WRAPPED_AUTHOR_MESSAGE = [
   '</user_message>',
 ].join('\n')
 
-interface FixtureMessage {
-  id: string
-  seq: number
-  role: 'user' | 'assistant' | 'toolResult'
-  content: string | Array<Record<string, unknown>>
-  timestamp: number
-  toolCallId?: string
-  toolName?: string
-  isError?: boolean
-}
 
-interface LegacyFixtureOptions {
-  id?: string
-  createdAt?: number
-  cwd: string
-  name?: string
-  laneConfig?: { modelId: string; provider?: string; thinkingLevel: string }
-  sessionConfig?: { modelId?: string; modelName?: string; thinkingLevel?: string; assistantType?: string }
-  messages?: FixtureMessage[]
-}
-
-/**
- * 按真实旧版第 4 版会话文件的结构写一份测试数据：第一行是文件头，接下来一行是
- * 操作数组，其余每行一个操作（条目、值、列表的形状与旧会话实例一致）。
- * 只写入临时项目目录，绝不触碰真实用户项目。
- */
-function writeLegacySession(projectPath: string, options: LegacyFixtureOptions): {
-  id: string
-  filePath: string
-  createdAt: number
-} {
-  const id = options.id ?? 'legacy-conversation'
-  const createdAt = options.createdAt ?? 1_700_000_000_000
-  const encodedCwd = `--${options.cwd.replace(/[:\\/]/g, '-')}--`
-  const dir = path.join(projectPath, '.vela', SESSIONS_DIR, encodedCwd)
-  fs.mkdirSync(dir, { recursive: true })
-  const filePath = path.join(dir, `2026-09-18T07-05-20-090Z_${id}.jsonl`)
-
-  const header = { v: 4, kind: 'header', id, storageVersion: 1, createdAt, cwd: options.cwd }
-  const ops: Array<Record<string, unknown>> = []
-  let seq = 1
-  ops.push({ kind: 'value', op: 'set', seq: seq++, namespace: 'pi.branch.tip', key: 'main', value: null })
-  ops.push({
-    kind: 'value',
-    op: 'set',
-    seq: seq++,
-    namespace: 'pi.lane.state',
-    key: 'main',
-    value: { currentOperationId: null, lastOperationId: null, inbox: [] },
-  })
-  if (options.laneConfig) {
-    ops.push({
-      kind: 'value',
-      op: 'set',
-      seq: seq++,
-      namespace: 'pi.lane.config',
-      key: 'main',
-      value: {
-        model: { provider: options.laneConfig.provider ?? 'gemini', modelId: options.laneConfig.modelId },
-        thinkingLevel: options.laneConfig.thinkingLevel,
-        activeToolNames: ['read', 'bash'],
-      },
-    })
-  }
-  if (options.sessionConfig) {
-    ops.push({
-      kind: 'value',
-      op: 'set',
-      seq: seq++,
-      namespace: 'vela',
-      key: 'session-config',
-      value: options.sessionConfig,
-    })
-  }
-  if (options.name) {
-    // 旧 harness 的 Session.setName 写入 pi.session.name / ''（不是 kind:'name'）。
-    ops.push({ kind: 'value', op: 'set', seq: seq++, namespace: 'pi.session.name', key: '', value: options.name })
-  }
-  for (const msg of options.messages ?? []) {
-    ops.push({
-      kind: 'entry',
-      id: msg.id,
-      parentId: null,
-      type: 'message',
-      message: {
-        role: msg.role,
-        content: typeof msg.content === 'string' ? [{ type: 'text', text: msg.content }] : msg.content,
-        timestamp: msg.timestamp,
-        ...(msg.toolCallId !== undefined ? { toolCallId: msg.toolCallId } : {}),
-        ...(msg.toolName !== undefined ? { toolName: msg.toolName } : {}),
-        ...(msg.isError !== undefined ? { isError: msg.isError } : {}),
-      },
-      seq: msg.seq,
-      timestamp: msg.timestamp,
-    })
-  }
-  const lastMessage = [...(options.messages ?? [])].sort((a, b) => a.seq - b.seq).at(-1)
-  ops.push({
-    kind: 'value',
-    op: 'set',
-    seq: seq++,
-    namespace: 'pi.branch.tip',
-    key: 'main',
-    value: lastMessage?.id ?? null,
-  })
-
-  // 第一行事务用数组包裹（真实 v4 文件既有数组行也有单 op 行）。
-  const arrayCount = Math.min(2, ops.length)
-  const lines = [
-    JSON.stringify(header),
-    JSON.stringify(ops.slice(0, arrayCount)),
-    ...ops.slice(arrayCount).map(op => JSON.stringify(op)),
-  ]
-  fs.writeFileSync(filePath, `${lines.join('\n')}\n`, 'utf8')
-  return { id, filePath, createdAt }
+function laneConfig(name: string = AGENT_LANE_NAME): { namespace: string; key: string } {
+  return { namespace: 'pi.lane.config', key: name }
 }
 
 function writeModelsConfig(): void {
@@ -335,7 +217,7 @@ describe('AgentConversationStore (pi-durable backed)', () => {
     expect(session!.metadata.createdAt).toBeGreaterThan(0)
     expect(session!.metadata.modifiedAt).toBeGreaterThanOrEqual(session!.metadata.createdAt)
 
-    // 每个会话一个独立的 pi-durable JSONL 目录，位于旧 sessions 目录的兄弟目录下。
+    // 每个会话一个独立的 pi-durable JSONL 目录。
     const durableRoot = DURABLE_ROOT(projectPath)
     expect(session!.storageDir).toBe(path.join(durableRoot, 'conv-1'))
     expect(fs.existsSync(session!.storageDir)).toBe(true)
@@ -357,7 +239,6 @@ describe('AgentConversationStore (pi-durable backed)', () => {
       createdAt: session!.metadata.createdAt,
       modifiedAt: session!.metadata.modifiedAt,
     })
-    expect(index.conversations['conv-1'].legacySources).toBeUndefined()
 
     // 同一 store 内重复 open 返回缓存中的同一门面。
     expect(await store.open('conv-1')).toBe(session)
@@ -504,7 +385,7 @@ describe('AgentConversationStore (pi-durable backed)', () => {
       messages: [],
     })
 
-    // 传 undefined 删除某个 value（与旧 PiSession 语义一致）。
+    // 传 undefined 删除某个 value。
     await session!.setValue(laneConfig(AGENT_LANE_NAME), undefined)
     expect(await session!.getValue(laneConfig(AGENT_LANE_NAME))).toBeUndefined()
     index = readIndex(projectPath)
@@ -701,7 +582,7 @@ describe('AgentConversationStore (pi-durable backed)', () => {
     const listAfter = await store.listConversations()
     expect(listAfter).toHaveLength(1)
     expect(listAfter[0].title).toBe('自定义新标题')
-    // 重命名刷新索引 modifiedAt，与旧 store 追加 name 记录后的排序语义一致。
+    // 重命名刷新索引 modifiedAt。
     expect(listAfter[0].updatedAt).toBeGreaterThanOrEqual(updatedBefore)
 
     const index = readIndex(projectPath)
@@ -824,407 +705,49 @@ describe('AgentConversationStore (pi-durable backed)', () => {
     expect((await store.listConversations()).map(c => c.id).sort()).toEqual([weirdId, '..'].sort())
     await store.close()
   })
-})
 
-describe('AgentConversationStore legacy v4 migration', () => {
-  it('auto-migrates a legacy v4 session (ops arrays, toolResult, config, name) into pi-durable storage', async () => {
+  it('打开项目时忽略残留的旧会话目录，不会把其中的文件导入 durable 存储', async () => {
     const projectPath = temporaryProject()
-    const fixture = writeLegacySession(projectPath, {
-      id: 'legacy-review-1',
-      cwd: projectPath,
-      createdAt: 1_700_000_000_000,
-      name: '旧审稿会话',
-      laneConfig: { modelId: 'gemini-3.8-flash-high', provider: 'gemini', thinkingLevel: 'high' },
-      sessionConfig: {
-        modelId: 'prof-review',
-        modelName: 'gemini-3.8-flash-high',
-        thinkingLevel: 'medium',
-        assistantType: 'writer',
-      },
-      messages: [
-        { id: 'e-1', seq: 7, role: 'user', content: '帮我审查第一章的草稿。', timestamp: 1_700_000_010_000 },
-        {
-          id: 'e-2',
-          seq: 11,
-          role: 'assistant',
-          content: [
-            { type: 'text', text: '好的，我先读取第一章。' },
-            { type: 'toolCall', id: 'c1', name: 'novel_config', arguments: { chapter: 1 } },
-          ],
-          timestamp: 1_700_000_020_000,
-        },
-        {
-          id: 'e-3',
-          seq: 12,
-          role: 'toolResult',
-          content: '设置已读取',
-          timestamp: 1_700_000_025_000,
-          toolCallId: 'c1',
-          toolName: 'novel_config',
-          isError: false,
-        },
-        {
-          id: 'e-4',
-          seq: 13,
-          role: 'assistant',
-          content: [{ type: 'text', text: '审稿完成。' }],
-          timestamp: 1_700_000_030_000,
-        },
-      ],
-    })
-    expect(fixture.filePath).toContain(path.join('.vela', SESSIONS_DIR, '--'))
-    const rawBefore = fs.readFileSync(fixture.filePath, 'utf8')
-
-    // 仅 listConversations 就会自动迁移；旧文件保持原样不改写。
-    const store = AgentConversationStore.forProject(projectPath)
-    const list = await store.listConversations()
-    expect(list).toHaveLength(1)
-    const conv = list[0]
-    expect(conv.id).toBe('legacy-review-1')
-    expect(conv.title).toBe('旧审稿会话')
-    expect(conv.createdAt).toBe(1_700_000_000_000)
-    expect(conv.modelId).toBe('prof-review')
-    expect(conv.thinkingLevel).toBe('medium')
-    expect(conv.assistantType).toBe('writer')
-    expect(conv.messages.map(m => m.role)).toEqual(['user', 'assistant'])
-    expect(conv.messages[0].content).toBe('帮我审查第一章的草稿。')
-    expect(conv.messages[1].content).toBe('好的，我先读取第一章。\n\n审稿完成。')
-    const toolCalls = conv.messages[1].toolCalls as Array<Record<string, unknown>>
-    expect(toolCalls).toHaveLength(1)
-    expect(toolCalls[0]).toMatchObject({
-      id: 'c1',
-      toolName: 'novel_config',
-      arguments: { chapter: 1 },
-      status: 'completed',
-      result: '设置已读取',
-      source: 'builtin',
-    })
-    expect(conv.updatedAt).toBeGreaterThanOrEqual(1_700_000_030_000)
-    expect(conv.mode).toBe('planning')
-
-    // 旧文件未被改动；durable 存储与侧车索引已生成。
-    expect(fs.readFileSync(fixture.filePath, 'utf8')).toBe(rawBefore)
-    const index = readIndex(projectPath)
-    const record = index.conversations['legacy-review-1']
-    expect(record.storageDir).toBe('legacy-review-1')
-    expect(record.legacySources).toEqual([fixture.filePath])
-    expect(record.values?.vela?.['session-config']).toMatchObject({
-      modelId: 'prof-review',
-      thinkingLevel: 'medium',
-      assistantType: 'writer',
-    })
-    expect(record.name).toBe('旧审稿会话')
-    const durableDir = path.join(DURABLE_ROOT(projectPath), 'legacy-review-1')
-    expect(fs.existsSync(path.join(durableDir, 'main.jsonl'))).toBe(true)
-    // 旧文件仍留在 .vela/agent-sessions 里，没有被删除或追加。
-    expect(fs.existsSync(fixture.filePath)).toBe(true)
-
-    const session = await store.open('legacy-review-1')
-    expect(session).not.toBeNull()
-    expect(session).toBeInstanceOf(DurableConversationSession)
-    expect(session!.metadata.id).toBe('legacy-review-1')
-    expect(session!.metadata.createdAt).toBe(1_700_000_000_000)
-    expect(session!.metadata.cwd).toBe(projectPath)
-    expect(session!.storageDir).toBe(durableDir)
-    expect(await session!.getName()).toBe('旧审稿会话')
-    expect(await session!.getValue(VELA_SESSION_CONFIG)).toMatchObject({
-      value: { modelId: 'prof-review', thinkingLevel: 'medium', assistantType: 'writer' },
-    })
-
-    // 幂等：重复 list / getConversation / open（含新 store 实例）不会重复导入条目。
-    const durableEntriesBefore = await readDurableConversationEntries(durableDir)
-    expect(durableEntriesBefore).toHaveLength(4)
-    expect(durableEntriesBefore.map(entry => entry.kind)).toEqual([
-      'pi.user',
-      'pi.assistant',
-      'pi.tool-result',
-      'pi.assistant',
-    ])
-    const mainBefore = fs.readFileSync(path.join(durableDir, 'main.jsonl'), 'utf8')
-    expect((await store.listConversations())[0].messages.map(m => m.content)).toEqual(conv.messages.map(m => m.content))
-    expect((await store.getConversation('legacy-review-1'))?.messages.map(m => m.role)).toEqual(['user', 'assistant'])
-    await store.close()
-
-    const reopened = AgentConversationStore.forProject(projectPath)
-    const listAgain = await reopened.listConversations()
-    expect(listAgain).toHaveLength(1)
-    expect(listAgain[0].messages.map(m => m.content)).toEqual(conv.messages.map(m => m.content))
-    expect(await readDurableConversationEntries(durableDir)).toHaveLength(4)
-    expect(fs.readFileSync(path.join(durableDir, 'main.jsonl'), 'utf8')).toBe(mainBefore)
-    expect(fs.readFileSync(fixture.filePath, 'utf8')).toBe(rawBefore)
-    expect(readIndex(projectPath).conversations['legacy-review-1'].legacySources).toEqual([fixture.filePath])
-    await reopened.close()
-  })
-
-  it('auto-migrates app-owned vela-v1 flat session files left by the previous store', async () => {
-    const projectPath = temporaryProject()
-    const sessionsRoot = path.join(projectPath, '.vela', SESSIONS_DIR)
-    const oldFile = path.join(sessionsRoot, 'old-vela-v1.jsonl')
-    const previous = await PiSession.createFile({
-      filePath: oldFile,
-      id: 'old-vela-v1',
-      cwd: projectPath,
-      createdAt: 1_700_000_950_000,
-    })
-    await previous.appendMessage({ role: 'user', content: '旧版新格式消息', timestamp: 1_700_000_951_000 })
-    await previous.appendMessage({ role: 'assistant', content: [{ type: 'text', text: '旧版回复' }], timestamp: 1_700_000_952_000 })
-    await previous.setName('旧版标题')
-    await previous.setValue(VELA_SESSION_CONFIG, { modelId: 'prof-old', thinkingLevel: 'low', assistantType: 'general' })
-    await previous.close()
-    const rawBefore = fs.readFileSync(oldFile, 'utf8')
+    const leftoverDir = path.join(projectPath, '.vela', 'agent-sessions', '--legacy--')
+    fs.mkdirSync(leftoverDir, { recursive: true })
+    const leftoverFile = path.join(leftoverDir, '2026-09-18T07-05-20-090Z_legacy-conv.jsonl')
+    fs.writeFileSync(leftoverFile, '{"v":4,"kind":"header","id":"legacy-conv"}\n', 'utf8')
+    const leftoverBefore = fs.readFileSync(leftoverFile, 'utf8')
 
     const store = AgentConversationStore.forProject(projectPath)
-    const list = await store.listConversations()
-    expect(list).toHaveLength(1)
-    expect(list[0]).toMatchObject({
-      id: 'old-vela-v1',
-      title: '旧版标题',
-      modelId: 'prof-old',
-      thinkingLevel: 'low',
-      assistantType: 'general',
-      createdAt: 1_700_000_950_000,
-    })
-    expect(list[0].messages.map(m => m.content)).toEqual(['旧版新格式消息', '旧版回复'])
-    // 旧版 vela-v1 文件同样只读不改，消息与配置已迁入 durable。
-    expect(fs.readFileSync(oldFile, 'utf8')).toBe(rawBefore)
-    const record = readIndex(projectPath).conversations['old-vela-v1']
-    expect(record.legacySources).toEqual([oldFile])
-    expect(record.values?.vela?.['session-config']).toEqual({
-      modelId: 'prof-old',
-      thinkingLevel: 'low',
-      assistantType: 'general',
-    })
-    expect(fs.existsSync(path.join(DURABLE_ROOT(projectPath), 'old-vela-v1', 'main.jsonl'))).toBe(true)
-    await store.close()
-  })
-
-  it('restores legacy lane configuration and maps a provider model name to a profile id', async () => {
-    const projectPath = temporaryProject()
-    writeModelsConfig()
-    const fixture = writeLegacySession(projectPath, {
-      id: 'architect-legacy-lane',
-      cwd: projectPath,
-      laneConfig: { modelId: 'gemini-2.5-pro', provider: 'google', thinkingLevel: 'high' },
-      messages: [{ id: 'e-1', seq: 1, role: 'user', content: '规划故事架构', timestamp: 1_700_000_500_000 }],
-    })
-    expect(fixture.filePath).toContain(SESSIONS_DIR)
-
-    const store = AgentConversationStore.forProject(projectPath)
-    const list = await store.listConversations()
-    expect(list).toHaveLength(1)
-    expect(list[0].modelId).toBe('prof-gemini-pro')
-    expect(list[0].thinkingLevel).toBe('high')
-    // 没有 vela session-config 时，助手类型从会话 id 前缀推导。
-    expect(list[0].assistantType).toBe('architect')
-
-    // 迁移后把归一化后的配置写进侧车 vela/session-config，后续水合不再依赖旧文件。
-    const record = readIndex(projectPath).conversations['architect-legacy-lane']
-    expect(record.values?.vela?.['session-config']).toEqual({
-      modelId: 'prof-gemini-pro',
-      thinkingLevel: 'high',
-    })
-    await store.close()
-  })
-
-  it('restores legacy name and seq order, and keeps the legacy file untouched', async () => {
-    const projectPath = temporaryProject()
-    const fixture = writeLegacySession(projectPath, {
-      id: 'legacy-named',
-      cwd: projectPath,
-      createdAt: 1_700_000_400_000,
-      name: '旧会话标题',
-      messages: [
-        { id: 'e-3', seq: 3, role: 'user', content: '第三句（最新）', timestamp: 1_700_000_403_000 },
-        { id: 'e-1', seq: 1, role: 'user', content: '第一句（最早）', timestamp: 1_700_000_401_000 },
-        { id: 'e-2', seq: 2, role: 'assistant', content: '第二句', timestamp: 1_700_000_402_000 },
-      ],
-    })
-    const rawBefore = fs.readFileSync(fixture.filePath, 'utf8')
-
-    const store = AgentConversationStore.forProject(projectPath)
-    const list = await store.listConversations()
-    expect(list).toHaveLength(1)
-    expect(list[0].title).toBe('旧会话标题')
-    expect(list[0].messages.map(m => m.content)).toEqual(['第一句（最早）', '第二句', '第三句（最新）'])
-    expect(list[0].modelId).toBeNull()
-    expect(list[0].thinkingLevel).toBeNull()
-    expect(list[0].assistantType).toBe('general')
-    expect(fs.readFileSync(fixture.filePath, 'utf8')).toBe(rawBefore)
-
-    const session = await store.open('legacy-named')
-    expect(session).not.toBeNull()
-    expect(await session!.getName()).toBe('旧会话标题')
-    // 重命名只更新侧车索引，旧文件仍然保持原样（不再追加 name 记录）。
-    expect(await store.renameConversation('legacy-named', '重命名后的旧会话')).toBe(true)
-    expect(fs.readFileSync(fixture.filePath, 'utf8')).toBe(rawBefore)
-    expect(readIndex(projectPath).conversations['legacy-named'].name).toBe('重命名后的旧会话')
-
-    await store.close()
-    const reopened = AgentConversationStore.forProject(projectPath)
-    const listReopened = await reopened.listConversations()
-    expect(listReopened).toHaveLength(1)
-    expect(listReopened[0].title).toBe('重命名后的旧会话')
-    expect(listReopened[0].messages.map(m => m.content)).toEqual(['第一句（最早）', '第二句', '第三句（最新）'])
-    expect(fs.readFileSync(fixture.filePath, 'utf8')).toBe(rawBefore)
-    await reopened.close()
-  })
-
-  it('migrates legacy entries sorted by seq even when file ops are out of order', async () => {
-    const projectPath = temporaryProject()
-    writeLegacySession(projectPath, {
-      id: 'legacy-order',
-      cwd: projectPath,
-      createdAt: 1_700_000_600_000,
-      messages: [
-        { id: 'e-3', seq: 3, role: 'user', content: '第三句（最新）', timestamp: 1_700_000_603_000 },
-        { id: 'e-1', seq: 1, role: 'user', content: '第一句（最早）', timestamp: 1_700_000_601_000 },
-        { id: 'e-2', seq: 2, role: 'assistant', content: '第二句', timestamp: 1_700_000_602_000 },
-      ],
-    })
-
-    const store = AgentConversationStore.forProject(projectPath)
-    const conv = (await store.listConversations())[0]
-    expect(conv.title).toBe('第一句（最早）')
-    expect(conv.messages.map(m => m.content)).toEqual(['第一句（最早）', '第二句', '第三句（最新）'])
-    await store.close()
-  })
-
-  it('migrates legacy assistant messages that lack api/provider/model/usage metadata', async () => {
-    const projectPath = temporaryProject()
-    writeLegacySession(projectPath, {
-      id: 'legacy-minimal',
-      cwd: projectPath,
-      laneConfig: { modelId: 'some-model', provider: 'openai', thinkingLevel: 'low' },
-      messages: [
-        { id: 'e-1', seq: 1, role: 'user', content: [{ type: 'text', text: '你好' }], timestamp: 1_700_000_650_000 },
-        { id: 'e-2', seq: 2, role: 'assistant', content: [{ type: 'text', text: '你好，作者。' }], timestamp: 1_700_000_651_000 },
-      ],
-    })
-    const store = AgentConversationStore.forProject(projectPath)
-    const conv = (await store.listConversations())[0]
-    expect(conv.messages.map(m => m.content)).toEqual(['你好', '你好，作者。'])
-    const entries = await readDurableConversationEntries(path.join(DURABLE_ROOT(projectPath), 'legacy-minimal'))
-    const assistant = entries.find(entry => entry.kind === 'pi.assistant')
-    expect(assistant).toBeDefined()
-    const message = assistant!.model![0] as unknown as Record<string, unknown>
-    expect(message).toMatchObject({
-      role: 'assistant',
-      api: 'legacy',
-      provider: 'openai',
-      model: 'some-model',
-      stopReason: 'stop',
-      timestamp: 1_700_000_651_000,
-    })
-    expect(message.usage).toEqual({
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 0,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    })
-    await store.close()
-  })
-
-  it('deletes a migrated legacy session and its durable storage without resurrecting it', async () => {
-    const projectPath = temporaryProject()
-    const fixture = writeLegacySession(projectPath, {
-      id: 'legacy-delete',
-      cwd: projectPath,
-      messages: [{ id: 'e-1', seq: 1, role: 'user', content: '待删除', timestamp: 1_700_000_800_000 }],
-    })
-    const store = AgentConversationStore.forProject(projectPath)
-    expect(await store.listConversations()).toHaveLength(1)
-    const durableDir = path.join(DURABLE_ROOT(projectPath), 'legacy-delete')
-    expect(fs.existsSync(durableDir)).toBe(true)
-
-    await store.delete('legacy-delete')
-    expect(fs.existsSync(fixture.filePath)).toBe(false)
-    expect(fs.existsSync(durableDir)).toBe(false)
-    expect(readIndex(projectPath).conversations['legacy-delete']).toBeUndefined()
     expect(await store.listConversations()).toEqual([])
-    expect(await store.open('legacy-delete')).toBeNull()
-    expect(await store.getConversation('legacy-delete')).toBeNull()
+    expect(await store.open('legacy-conv')).toBeNull()
+    expect(await store.getConversation('legacy-conv')).toBeNull()
+    expect(fs.readFileSync(leftoverFile, 'utf8')).toBe(leftoverBefore)
+    expect(fs.existsSync(path.join(DURABLE_ROOT(projectPath), DURABLE_INDEX_FILE))).toBe(false)
+    await store.close()
+  })
+
+  it('侧车索引里残留的旧迁移来源字段会被忽略，已保存的 durable 会话仍能列出', async () => {
+    const projectPath = temporaryProject()
+    const store = AgentConversationStore.forProject(projectPath)
+    const session = await store.open('conv-legacy-index', { create: true })
+    await appendDurableMessages(session!, [userPlan('已迁入 durable 的会话', 1_700_000_200_000)])
     await store.close()
 
+    const indexFile = path.join(DURABLE_ROOT(projectPath), DURABLE_INDEX_FILE)
+    const index = JSON.parse(fs.readFileSync(indexFile, 'utf8')) as DurableConversationIndexFile & {
+      conversations: Record<string, DurableConversationIndexFile['conversations'][string] & { legacySources?: string[] }>
+    }
+    index.conversations['conv-legacy-index'].legacySources = ['/legacy/old.jsonl']
+    fs.writeFileSync(indexFile, JSON.stringify(index, null, 2) + '\n', 'utf8')
+
     const reopened = AgentConversationStore.forProject(projectPath)
-    expect(await reopened.listConversations()).toEqual([])
-    expect(await reopened.open('legacy-delete')).toBeNull()
-    expect(await reopened.open('legacy-delete', { create: true })).not.toBeNull()
-    expect((await reopened.listConversations()).map(c => c.id)).toEqual(['legacy-delete'])
+    const list = await reopened.listConversations()
+    expect(list).toHaveLength(1)
+    expect(list[0].id).toBe('conv-legacy-index')
+    expect(list[0].messages.map(message => message.content)).toEqual(['已迁入 durable 的会话'])
     await reopened.close()
   })
 
-  it('deletes an un-migrated legacy session directly as well', async () => {
+  it('会话更新时间取索引修改时间与最后一条消息时间中的较晚者', async () => {
     const projectPath = temporaryProject()
-    const fixture = writeLegacySession(projectPath, {
-      id: 'legacy-direct-delete',
-      cwd: projectPath,
-      messages: [{ id: 'e-1', seq: 1, role: 'user', content: '直接删除', timestamp: 1_700_000_850_000 }],
-    })
     const store = AgentConversationStore.forProject(projectPath)
-    await store.delete('legacy-direct-delete')
-    expect(fs.existsSync(fixture.filePath)).toBe(false)
-    expect(await store.listConversations()).toEqual([])
-    expect(await store.open('legacy-direct-delete')).toBeNull()
-    await store.close()
-  })
-
-  it('lists both durable and legacy sessions newest first, auto-migrating the legacy ones', async () => {
-    const projectPath = temporaryProject()
-    const legacy = writeLegacySession(projectPath, {
-      id: 'legacy-old',
-      cwd: projectPath,
-      createdAt: 1_600_000_000_000,
-      messages: [{ id: 'le-1', seq: 1, role: 'user', content: '旧会话', timestamp: 1_600_000_000_500 }],
-    })
-    const oldDate = new Date(1_600_000_000_000)
-    fs.utimesSync(legacy.filePath, oldDate, oldDate)
-
-    const store = AgentConversationStore.forProject(projectPath)
-    const session = await store.open('new-durable', { create: true })
-    await appendDurableMessages(session!, [userPlan('新会话', Date.now())])
-
-    const list = await store.listConversations()
-    expect(list.map(c => c.id)).toEqual(['new-durable', 'legacy-old'])
-    expect(list[0].title).toBe('新会话')
-    expect(list[1].title).toBe('旧会话')
-    expect((await store.getConversation('legacy-old'))?.messages.map(m => m.content)).toEqual(['旧会话'])
-    expect((await store.getConversation('new-durable'))?.messages.map(m => m.content)).toEqual(['新会话'])
-    // 旧会话已经迁入 durable 存储，但旧目录与旧文件保持原样。
-    expect(fs.existsSync(legacy.filePath)).toBe(true)
-    expect(fs.existsSync(path.join(DURABLE_ROOT(projectPath), 'legacy-old', 'main.jsonl'))).toBe(true)
-    expect(fs.existsSync(path.join(DURABLE_ROOT(projectPath), 'new-durable', 'main.jsonl'))).toBe(true)
-    await store.close()
-  })
-
-  it('uses the latest of index modifiedAt/createdAt, migration mtime and last message time for updatedAt', async () => {
-    const projectPath = temporaryProject()
-    const messageWins = writeLegacySession(projectPath, {
-      id: 'legacy-updated-message',
-      cwd: projectPath,
-      createdAt: 1_700_000_000_000,
-      messages: [{ id: 'e-1', seq: 1, role: 'user', content: '最后一条消息更晚', timestamp: 1_700_000_050_000 }],
-    })
-    const olderDate = new Date(1_700_000_010_000)
-    fs.utimesSync(messageWins.filePath, olderDate, olderDate)
-
-    const mtimeWins = writeLegacySession(projectPath, {
-      id: 'legacy-updated-mtime',
-      cwd: projectPath,
-      createdAt: 1_700_000_000_000,
-      messages: [{ id: 'e-2', seq: 1, role: 'user', content: '文件写入时间更晚', timestamp: 1_700_000_020_000 }],
-    })
-    const newerDate = new Date(1_700_000_090_000)
-    fs.utimesSync(mtimeWins.filePath, newerDate, newerDate)
-
-    const store = AgentConversationStore.forProject(projectPath)
-    const byId = new Map((await store.listConversations()).map(c => [c.id, c]))
-    expect(byId.get('legacy-updated-message')?.updatedAt).toBe(1_700_000_050_000)
-    expect(byId.get('legacy-updated-mtime')?.updatedAt).toBe(fs.statSync(mtimeWins.filePath).mtimeMs)
-    expect(byId.get('legacy-updated-mtime')?.updatedAt).toBeGreaterThanOrEqual(1_700_000_090_000)
-
-    // durable 会话：index.modifiedAt 之外，最后一条消息的时间也会参与 updatedAt。
     const durable = await store.open('durable-future-message', { create: true })
     const futureTimestamp = Date.now() + 5_000_000
     await appendDurableMessages(durable!, [userPlan('未来的消息时间', futureTimestamp)])
@@ -1235,20 +758,6 @@ describe('AgentConversationStore legacy v4 migration', () => {
   })
 })
 
-function userMessage(content: string, timestamp = Date.now()): AgentMessage {
-  return { role: 'user', content, timestamp }
-}
-
-async function appendToSession(session: PiSession, message: unknown): Promise<void> {
-  const branch = await session.branch('main')
-  expect(branch).toBeDefined()
-  await branch!.appendMessage(message)
-}
-
-async function entriesOf(session: PiSession): Promise<PiSessionEntry[]> {
-  const branch = await session.branch('main')
-  return (await branch?.findEntries({ order: 'oldestFirst' })) ?? []
-}
 
 describe('pi-durable entry mapping', () => {
   it('maps durable message entries in order and ignores non-message kinds', () => {
@@ -1293,13 +802,13 @@ describe('pi-durable entry mapping', () => {
       },
     ] as unknown as EntryRecord[]
 
-    const legacy = durableEntriesToLegacyEntries(entries, fallback)
-    expect(legacy.map(entry => entry.id)).toEqual(['8', '9', '11'])
-    expect(legacy.map(entry => entry.seq)).toEqual([0, 1, 2])
-    expect(legacy.map(entry => entry.timestamp)).toEqual([fallback + 10, fallback + 20, fallback + 30])
-    expect(legacy.map(entry => (entry.message as { role?: unknown }).role)).toEqual(['user', 'assistant', 'toolResult'])
+    const mapped = durableEntriesToSessionEntries(entries, fallback)
+    expect(mapped.map(entry => entry.id)).toEqual(['8', '9', '11'])
+    expect(mapped.map(entry => entry.seq)).toEqual([0, 1, 2])
+    expect(mapped.map(entry => entry.timestamp)).toEqual([fallback + 10, fallback + 20, fallback + 30])
+    expect(mapped.map(entry => (entry.message as { role?: unknown }).role)).toEqual(['user', 'assistant', 'toolResult'])
 
-    const folded = foldEntriesToMessages(legacy)
+    const folded = foldEntriesToMessages(mapped)
     expect(folded.map(message => message.role)).toEqual(['user', 'assistant'])
     expect(folded[0].content).toBe('你好')
   })
@@ -1308,147 +817,12 @@ describe('pi-durable entry mapping', () => {
     const entries = [
       { id: 21, conversationId: 1, kind: 'pi.user', model: [{ role: 'user', content: '无时间戳' }] },
     ] as unknown as EntryRecord[]
-    const legacy = durableEntriesToLegacyEntries(entries, 1_700_000_123_000)
-    expect(legacy[0].timestamp).toBe(1_700_000_123_000)
-    expect(foldEntriesToMessages(legacy)[0].createdAt).toBe(1_700_000_123_000)
-  })
-
-  it('normalizes legacy messages into complete durable message plans', () => {
-    const entries: PiSessionEntry[] = [
-      {
-        id: 'u',
-        seq: 1,
-        timestamp: 1_700_000_000_000,
-        type: 'message',
-        message: userMessage('写大纲') as unknown as AgentMessage,
-      },
-      {
-        id: 'a',
-        seq: 2,
-        timestamp: 1_700_000_001_000,
-        type: 'message',
-        message: {
-          role: 'assistant',
-          content: [
-            { type: 'text', text: '正在处理' },
-            { type: 'toolCall', id: 'c1', name: 'novel_config', arguments: { x: 1 } },
-          ],
-          timestamp: 1_700_000_001_000,
-        } as unknown as AgentMessage,
-      },
-      {
-        id: 't',
-        seq: 3,
-        timestamp: 1_700_000_002_000,
-        type: 'message',
-        message: {
-          role: 'tool',
-          toolCallId: 'c1',
-          toolName: 'novel_config',
-          content: [{ type: 'text', text: 'ok' }],
-          isError: false,
-          timestamp: 1_700_000_002_000,
-        } as unknown as AgentMessage,
-      },
-      {
-        id: 'sys',
-        seq: 4,
-        timestamp: 1_700_000_003_000,
-        type: 'message',
-        message: { role: 'system', content: 'ignore', timestamp: 1_700_000_003_000 } as unknown as AgentMessage,
-      },
-    ]
-
-    const plans = legacyEntriesToDurablePlans(entries, {
-      fallbackTimestamp: 1_700_000_000_000,
-      modelHint: { provider: 'openai', modelId: 'gpt-test' },
-    })
-    expect(plans.map(plan => plan.kind)).toEqual(['user', 'assistant', 'toolResult'])
-
-    const user = plans[0].message as UserMessage
-    expect(user).toMatchObject({ role: 'user', content: '写大纲', timestamp: 1_700_000_000_000 })
-
-    const assistant = plans[1].message as AssistantMessage
-    expect(assistant).toMatchObject({
-      role: 'assistant',
-      api: 'legacy',
-      provider: 'openai',
-      model: 'gpt-test',
-      stopReason: 'toolUse',
-      timestamp: 1_700_000_001_000,
-    })
-    expect(assistant.content).toEqual([
-      { type: 'text', text: '正在处理' },
-      { type: 'toolCall', id: 'c1', name: 'novel_config', arguments: { x: 1 } },
-    ])
-    expect(assistant.usage).toMatchObject({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0 })
-
-    const toolResult = plans[2].message as ToolResultMessage
-    expect(toolResult).toMatchObject({
-      role: 'toolResult',
-      toolCallId: 'c1',
-      toolName: 'novel_config',
-      isError: false,
-      timestamp: 1_700_000_002_000,
-    })
-    expect(toolResult.content).toEqual([{ type: 'text', text: 'ok' }])
+    const mapped = durableEntriesToSessionEntries(entries, 1_700_000_123_000)
+    expect(mapped[0].timestamp).toBe(1_700_000_123_000)
+    expect(foldEntriesToMessages(mapped)[0].createdAt).toBe(1_700_000_123_000)
   })
 })
 
-describe('MemorySessionRepo', () => {
-  it('creates in-memory sessions with the same PiSession and branch API', async () => {
-    const repo = new MemorySessionRepo({ now: () => 1_700_000_900_000 })
-    const session = await repo.create({ id: 'mem-1', cwd: '/project' })
-    expect(session.metadata).toMatchObject({
-      id: 'mem-1',
-      cwd: '/project',
-      createdAt: 1_700_000_900_000,
-      modifiedAt: 1_700_000_900_000,
-    })
-
-    const branch = await session.branch('main')
-    expect(branch).toBeDefined()
-    expect(await branch!.findEntries({ order: 'oldestFirst' })).toEqual([])
-    expect(await session.branch('other')).toBeUndefined()
-
-    await branch!.appendMessage(userMessage('第一条', 1_700_000_901_000))
-    await session.appendMessage(userMessage('第二条', 1_700_000_902_000))
-    await session.setName('内存会话')
-    await session.setValue(VELA_SESSION_CONFIG, { modelId: 'prof-mem', thinkingLevel: 'low', assistantType: 'general' })
-
-    const oldest = await branch!.findEntries({ order: 'oldestFirst' })
-    expect(oldest.map(entry => (entry.message as { content?: unknown }).content)).toEqual(['第一条', '第二条'])
-    expect(oldest.map(entry => entry.seq)).toEqual([1, 2])
-    // 默认 newestFirst 与旧 harness 一致；fold 引擎两种顺序都接受。
-    const newest = await branch!.findEntries()
-    expect(newest.map(entry => (entry.message as { content?: unknown }).content)).toEqual(['第二条', '第一条'])
-    expect(await session.getName()).toBe('内存会话')
-    expect(await session.getValue(VELA_SESSION_CONFIG)).toEqual({
-      value: { modelId: 'prof-mem', thinkingLevel: 'low', assistantType: 'general' },
-    })
-
-    expect(await repo.open('mem-1')).toBe(session)
-    expect(await repo.open({ id: 'mem-1' })).toBe(session)
-    expect(await repo.open('missing')).toBeUndefined()
-    expect((await repo.list()).map(metadata => metadata.id)).toContain('mem-1')
-    expect(await repo.create({ id: 'mem-2' })).not.toBe(session)
-    await expect(repo.create({ id: 'mem-1' })).rejects.toThrow()
-
-    await repo.delete('mem-1')
-    expect(await repo.open('mem-1')).toBeUndefined()
-    await repo.close()
-    await expect(repo.create({ id: 'mem-3' })).rejects.toThrow()
-  })
-
-  it('exposes InMemoryPiSessionRepo as an alias of MemorySessionRepo', async () => {
-    const repo = new InMemoryPiSessionRepo()
-    expect(repo).toBeInstanceOf(MemorySessionRepo)
-    const session = await repo.create({ id: 'alias-1' })
-    await appendToSession(session, userMessage('别名会话'))
-    expect((await entriesOf(session)).length).toBe(1)
-    await repo.close()
-  })
-})
 
 describe('foldEntriesToMessages', () => {
   it('folds raw entries into interface messages with toolCalls', () => {

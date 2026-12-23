@@ -62,8 +62,8 @@ export function createReadNarrativeThreadsTool(
   const isEn = language === 'en-US'
   const text = (zhCN: string, enUS: string) => writingLanguageText(language, zhCN, enUS)
   const description = isEn
-    ? 'Read the author\'s narrative threads (foreshadowing and subplots): planned intent, target chapter range, current status, and confirmed chapter events. Use before planning or reviewing chapters so planted, progressing, dangling, and resolved threads stay consistent.'
-    : '读取作者规划的叙事线索（伏笔/支线）：计划意图、目标章节范围、当前状态，以及已定稿章节里确认的埋设、推进、回收、放弃事件。规划章节或审稿前用它核对伏笔是否已埋、是否该推进、是否逾期未回收，避免剧情线断裂。'
+    ? 'Read the author\'s narrative threads (foreshadowing and subplots): planned intent, target chapter range, current status, and confirmed chapter events. Events may be bound to draft or finalized text; draft evidence is labeled and is not yet a finalized fact.'
+    : '读取作者规划的叙事线索（伏笔/支线）：计划意图、目标章节范围、当前状态，以及草稿或定稿中确认的埋设、推进、回收、放弃事件。草稿证据会单独标注，尚不是定稿事实。'
 
   return {
     name: 'read_narrative_threads',
@@ -72,7 +72,10 @@ export function createReadNarrativeThreadsTool(
     parameters: Schema,
     execute: async (_id, params) => {
       if (!capturePiProjectContext() || !isProjectDatabaseOpen()) {
-        throw new Error(text('未打开小说项目', 'No novel project is currently open'))
+        throw new Error(text(
+          '未打开小说项目：当前项目会话或数据库不可用。',
+          'No novel project is currently open: the project session or database is unavailable.',
+        ))
       }
 
       const filter: ThreadFilter = params.status ?? 'all'
@@ -87,8 +90,8 @@ export function createReadNarrativeThreadsTool(
           content: [{
             type: 'text',
             text: text(
-              '当前项目还没有叙事线索记录。可以在「叙事线」面板里添加伏笔/支线计划，定稿后再确认埋设与回收事件。',
-              'This project has no narrative threads yet. Add foreshadowing or subplot plans in the Narrative Threads panel, then confirm planting and resolution events after chapters are finalized.',
+              `当前筛选下没有叙事线索（筛选：${filter}）。项目里现有 ${allThreads.length} 条。可用 manage_narrative_threads（action: "create_plan"）立项，或改用 status: "all" 查看全部。`,
+              `No narrative threads match the current filter (${filter}). The project has ${allThreads.length} thread(s). Create a plan with manage_narrative_threads (action: "create_plan"), or retry with status: "all".`,
             ),
           }],
           details: { threads: 0, events: 0 },
@@ -123,14 +126,17 @@ export function createReadNarrativeThreadsTool(
         }
         if (includeEvents) {
           if (thread.events.length === 0) {
-            lines.push(text('已确认事件：暂无（尚未在定稿章节中埋设或推进）。', 'Confirmed events: none yet.'))
+            lines.push(text('已确认事件：暂无（尚未在草稿或定稿中埋设或推进）。', 'Confirmed events: none yet.'))
           } else {
             lines.push(text('已确认事件：', 'Confirmed events:'))
             for (const event of thread.events) {
               eventCount += 1
+              const stage = event.evidenceStage === 'finalized'
+                ? (isEn ? 'finalized' : '定稿')
+                : (isEn ? 'draft' : '草稿')
               lines.push(text(
-                `- 第 ${event.chapterNumber} 章【${eventTypeLabel(event.type, isEn)}】「${event.evidence}」— ${event.reason}`,
-                `- Chapter ${event.chapterNumber} [${eventTypeLabel(event.type, isEn)}] "${event.evidence}" — ${event.reason}`,
+                `- 第 ${event.chapterNumber} 章【${eventTypeLabel(event.type, isEn)} · ${stage}】「${event.evidence}」— ${event.reason}`,
+                `- Chapter ${event.chapterNumber} [${eventTypeLabel(event.type, isEn)} · ${stage}] "${event.evidence}" — ${event.reason}`,
               ))
             }
           }

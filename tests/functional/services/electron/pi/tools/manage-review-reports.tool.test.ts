@@ -147,6 +147,34 @@ describe('manage_review_reports / delete_review_report tools', () => {
             })
         })
 
+        it('lists unresolved items and records whether a later draft fixed them', async () => {
+            const draftId = createDraft(6)
+            const review = createReview(draftId)
+            const laterDraftId = createDraft(6, '陆舟站在山门前，雨声很密。他先观察四周，再握紧玉佩。')
+            const tool = createManageReviewReportsTool('zh-CN', () => {})
+
+            const openBefore = await tool.execute('call-open-1', { action: 'list_open', chapter_number: 6 })
+            expect(textOf(openBefore)).toContain('item-1')
+            expect(textOf(openBefore)).toContain('缺少警觉来源的铺垫')
+
+            const resolved = await tool.execute('call-resolve-1', {
+                action: 'resolve_item',
+                review_id: review.id,
+                item_id: 'item-1',
+                item_status: 'fixed',
+                checked_draft_id: laterDraftId,
+                evidence: '他先观察四周，再握紧玉佩。',
+            })
+            expect(textOf(resolved)).toContain('item-1')
+            expect(textOf(resolved)).toContain('fixed')
+
+            const read = await tool.execute('call-read-1', { action: 'read', review_id: review.id })
+            expect(textOf(read)).toContain('item-1. [warning] 人物动机 · fixed')
+
+            const openAfter = await tool.execute('call-open-2', { action: 'list_open', chapter_number: 6 })
+            expect(textOf(openAfter)).toContain('没有尚未销项的审稿问题')
+        })
+
         it('reads the latest report for a chapter when no review id is given', async () => {
             const draftId = createDraft(5)
             createReview(draftId)
@@ -345,7 +373,7 @@ describe('manage_review_reports / delete_review_report tools', () => {
             const tool = createDeleteReviewReportTool('zh-CN', action => { actions.push(action) })
 
             await expect(tool.execute('call-1', { review_id: review.id }))
-                .rejects.toThrow('审稿正在用于修稿，请等修稿完成后再删除')
+                .rejects.toThrow('仍被未完成的修稿引用，删除被拒绝')
 
             expect(ReviewRepository.getFull(review.id)).not.toBeNull()
             expect(actions).toHaveLength(0)

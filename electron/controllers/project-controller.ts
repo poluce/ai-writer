@@ -30,6 +30,13 @@ import { projectAccess, type ProjectSessionLease } from '../services/project-acc
 import { assertExpectedProjectPath, assertRequiredExpectedProjectPath } from '../utils/project-context'
 import { sanitizeProjectName } from './project-path'
 import { projectStoragePreflightFailure } from '../services/project-storage-preflight'
+import { isProjectSessionContext } from '../../src/shared/project-session-context'
+import type { ProjectUpdateWatchSettings } from '../../src/shared/project-update-watch'
+import { DEFAULT_PROJECT_UPDATE_WATCH_SETTINGS } from '../../src/shared/project-update-watch'
+import { UpdateLedgerRepository } from '../repositories/update-ledger-repository'
+import { publishProjectInformationProjection } from '../services/project-information-projection-publisher'
+import { ensureProjectAgentsFile } from '../services/project-agents-file'
+import { ensureProjectCompactFile } from '../services/project-compact-file'
 
 function projectRootSelectionFailure(error: unknown): {
   errorCode: 'PROJECT_ROOT_REQUIRED'
@@ -407,6 +414,11 @@ export function registerProjectController(): void {
         ProjectCoreRepository.update({
           genre: config.genre,
           targetAudience: config.targetAudience})
+        const writingLanguage = resolveWritingLanguage(config.writingLanguage)
+        ensureProjectAgentsFile(projectDir, writingLanguage)
+        ensureProjectCompactFile(projectDir, writingLanguage)
+        UpdateLedgerRepository.ensureInitialized()
+        publishProjectInformationProjection(projectDir)
 
         const updatedAt = new Date().toISOString()
         if (!isLatestOpenRequest(requestToken)) {
@@ -488,6 +500,11 @@ export function registerProjectController(): void {
         }
 
         const updatedCoreData = ProjectCoreRepository.get()!
+        const writingLanguage = resolveWritingLanguage(updatedCoreData.writingLanguage)
+        ensureProjectAgentsFile(resolvedProjectPath, writingLanguage)
+        ensureProjectCompactFile(resolvedProjectPath, writingLanguage)
+        UpdateLedgerRepository.ensureInitialized()
+        publishProjectInformationProjection(resolvedProjectPath)
         const projectData: ProjectData = {
           id: trustedProject.projectId,
           name: updatedCoreData.projectName,
@@ -612,6 +629,12 @@ export function registerProjectController(): void {
       runInProjectDatabaseTransaction(() => {
         ProjectCoreRepository.update(coreUpdate)
       })
+      if (coreUpdate.writingLanguage !== undefined) {
+        ensureProjectAgentsFile(data.path, coreUpdate.writingLanguage)
+        ensureProjectCompactFile(data.path, coreUpdate.writingLanguage)
+        UpdateLedgerRepository.ensureInitialized()
+      }
+      publishProjectInformationProjection(data.path)
 
       // 最近项目是导航便利数据，不属于项目核心提交。写入失败不能把已经
       // 已提交的数据库保存即使被误报为失败，也不能让渲染进程保留过期草稿。
@@ -630,6 +653,43 @@ export function registerProjectController(): void {
       }
     } catch (error) {
       return { success: false, error: String(error) }
+    }
+  })
+
+  ipcMain.handle('project:update-watch-get', async (_event, context: unknown) => {
+    try {
+      if (!isProjectSessionContext(context)) {
+        return {
+          success: false,
+          settings: { ...DEFAULT_PROJECT_UPDATE_WATCH_SETTINGS, files: [] },
+          error: '缺少项目会话上下文，已拒绝读取监听设置',
+        }
+      }
+      projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
+      return { success: true, settings: UpdateLedgerRepository.getWatchSettings() }
+    } catch (error) {
+      return {
+        success: false,
+        settings: { ...DEFAULT_PROJECT_UPDATE_WATCH_SETTINGS, files: [] },
+        error: error instanceof Error ? error.message : String(error),
+      }
+    }
+  })
+
+  ipcMain.handle('project:update-watch-save', async (
+    _event,
+    context: unknown,
+    settings: ProjectUpdateWatchSettings,
+  ) => {
+    try {
+      if (!isProjectSessionContext(context)) {
+        return { success: false, error: '缺少项目会话上下文，已拒绝保存监听设置' }
+      }
+      projectAccess.assertCurrentProjectContext(context, getActiveProjectPath())
+      UpdateLedgerRepository.saveWatchSettings(settings)
+      return { success: true }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
 

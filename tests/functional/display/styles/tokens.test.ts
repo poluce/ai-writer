@@ -164,13 +164,8 @@ describe('writer chrome aliases', () => {
       {
         selectors: [".app-skin-root[data-skin='classic'][data-theme='galaxy']"],
         declarations: {
-          '--writer-primary-text': '#0A1628',
           '--writer-brand-mark-text': '#0A1628',
         },
-      },
-      {
-        selectors: [".app-skin-root[data-skin='classic'][data-theme='dark']"],
-        declarations: { '--writer-primary-text': '#FFFFFF' },
       },
     ])
   })

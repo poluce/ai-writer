@@ -8,7 +8,9 @@
 import type { ProjectSessionContext } from '../shared/ipc-channels'
 import { dbBlueprintGetAllWithSession } from './clients/blueprint-client'
 import { dbCharacterRosterReadWithSession } from './clients/character-client'
+import { dbNarrativeThreadListWithSession } from './clients/narrative-client'
 import { dbProjectCoreGetWithSession } from './clients/project-data-client'
+import type { NarrativeThreadView } from '../shared/narrative-thread'
 
 
 
@@ -41,6 +43,14 @@ export async function checkArchStatus(
   status.synopsis = (core.synopsis?.length ?? 0) > 50
 
   return status
+}
+
+/** 读取故事大纲正文，供侧栏计算已覆盖章数。 */
+export async function getSynopsisText(
+  projectSession: ProjectSessionContext,
+): Promise<string> {
+  const core = await dbProjectCoreGetWithSession(projectSession, projectSession.projectPath)
+  return core?.synopsis ?? ''
 }
 
 /**
@@ -83,5 +93,16 @@ export async function getBlueprintCount(projectSession: ProjectSessionContext): 
     return blueprints.length
   } catch {
     return 0
+  }
+}
+
+/** 读取剧情线索，供侧栏计算已覆盖章数。 */
+export async function listNarrativeThreads(
+  projectSession: ProjectSessionContext,
+): Promise<NarrativeThreadView[]> {
+  try {
+    return await dbNarrativeThreadListWithSession(projectSession, projectSession.projectPath)
+  } catch {
+    return []
   }
 }

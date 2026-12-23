@@ -3,7 +3,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { resolveManuscriptTarget } from '../../../../../electron/services/manuscript-publisher'
+import { closeProjectDatabase, initProjectDatabase } from '../../../../../electron/database'
+import { ProjectCoreRepository } from '../../../../../electron/repositories/project-core-repository'
+import { UpdateLedgerRepository } from '../../../../../electron/repositories/update-ledger-repository'
+import { publishManuscript, resolveManuscriptTarget } from '../../../../../electron/services/manuscript-publisher'
 
 const roots: string[] = []
 
@@ -14,6 +17,7 @@ function makeRoot(): string {
 }
 
 afterEach(() => {
+  closeProjectDatabase()
   for (const root of roots.splice(0)) {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -56,5 +60,40 @@ describe('稿件发布器的目标目录处理入口', () => {
     expect(first.fileName).toBe('第2章.txt')
     expect(second.absolutePath).not.toBe(first.absolutePath)
     expect(fs.readFileSync(first.absolutePath, 'utf8')).toBe('pre-existing user manuscript')
+  })
+})
+
+describe('定稿发布后的监听文件修订', () => {
+  it('bumps a watched manuscript revision when publication writes the chapter file', async () => {
+    const projectRoot = makeRoot()
+    initProjectDatabase(projectRoot)
+    ProjectCoreRepository.init('潮门')
+    UpdateLedgerRepository.ensureInitialized()
+    const target = resolveManuscriptTarget({
+      projectRoot,
+      chapterNumber: 1,
+      chapterTitle: '潮门',
+      finalizationId: 'finalization-watch',
+    })
+    UpdateLedgerRepository.saveWatchSettings({
+      projectInformation: true,
+      architecture: false,
+      blueprint: false,
+      characters: false,
+      narrativeThreads: false,
+      interfaceState: true,
+      files: [target.fileName],
+    })
+
+    await publishManuscript({
+      projectRoot,
+      targetFileName: target.fileName,
+      chapterNumber: 1,
+      chapterTitle: '潮门',
+      content: '潮声从门缝里涌出来。',
+    })
+
+    expect(fs.existsSync(target.absolutePath)).toBe(true)
+    expect(UpdateLedgerRepository.getRevision(`file:${target.fileName}`).revision).toBeGreaterThanOrEqual(1)
   })
 })

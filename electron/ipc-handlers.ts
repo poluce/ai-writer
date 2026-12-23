@@ -21,6 +21,8 @@ import { registerAgentController } from './pi/agent-ipc'
 import { setProjectDatabaseClosingHandler } from './database-lifecycle'
 import { abortPiOnProjectClose } from './pi/in-flight'
 import { skinService } from './services/skin-service'
+import { setProjectInformationWriteListener } from './repositories/update-ledger-repository'
+import { publishProjectInformationProjection } from './services/project-information-projection-publisher'
 
 /**
  * 注册所有 IPC 通道 — 在主进程启动时调用
@@ -31,6 +33,9 @@ export function registerIPCHandlers() {
   ensureVelaHome()
   setDiagnosticLogSink(appendVelaLog)
   setProjectDatabaseClosingHandler(abortPiOnProjectClose)
+  setProjectInformationWriteListener(() => {
+    publishProjectInformationProjection()
+  })
 
   // 皮肤存储损坏或不可用时必须降级为经典皮肤，不能阻断其余 IPC 注册。
   try {

@@ -72,7 +72,7 @@ describe('read_narrative_threads', () => {
     expect(body).toContain('目标章节：第 1–3 章')
     expect(body).toContain('作者意图：第三章打开仓库。')
     expect(body).toContain('已确认事件：')
-    expect(body).toContain('第 1 章【埋设】「林岚捡到钥匙。」— 埋设钥匙来源。')
+    expect(body).toContain('第 1 章【埋设 · 定稿】「林岚捡到钥匙。」— 埋设钥匙来源。')
     expect(body).toContain('失踪的航海日志 [支线] · 已计划')
     expect(result.details).toEqual({ threads: 2, events: 1 })
   })
@@ -100,13 +100,13 @@ describe('read_narrative_threads', () => {
     expect(textOf(active)).not.toContain('已确认事件：')
 
     const empty = await tool.execute('c2', { status: 'resolved' })
-    expect(textOf(empty)).toContain('当前项目还没有叙事线索记录')
+    expect(textOf(empty)).toContain('当前筛选下没有叙事线索')
   })
 
   it('tells the assistant when the project has no threads yet', async () => {
     const tool = createReadNarrativeThreadsTool('en-US')
     const result = await tool.execute('c1', {})
-    expect(textOf(result)).toContain('no narrative threads yet')
+    expect(textOf(result)).toContain('No narrative threads match the current filter')
     expect(result.details).toEqual({ threads: 0, events: 0 })
   })
 })

@@ -62,6 +62,8 @@ interface LLMState {
 
   init: () => Promise<void>
   loadModels: () => Promise<void>
+  /** 主进程改写全局配置后，重新读取任务模型路由。 */
+  reloadTaskRouting: () => Promise<void>
   saveModel: (model: ModelProfile) => Promise<boolean>
   deleteModel: (modelId: string) => Promise<boolean>
   /** 设置默认生成模型（立即持久化到 ~/.vela/config.json） */
@@ -214,6 +216,17 @@ export const useLLMStore = create<LLMState>()((set, get) => {
     if (!isElectron()) return
     const rawModels = await llmListModels()
     set({ models: normalizeModelProfiles(rawModels) })
+  }
+
+  async function reloadTaskRouting(): Promise<void> {
+    if (!isElectron()) return
+    const config = await configGet().catch(() => null)
+    const configObj = config as GlobalConfig | null
+    set({
+      taskModelRouting: configObj?.taskModelRouting ?? {},
+      defaultModelId: configObj?.defaultModelId ?? get().defaultModelId,
+      defaultThinkingLevel: configObj?.defaultThinkingLevel ?? get().defaultThinkingLevel,
+    })
   }
 
   async function saveModel(model: ModelProfile): Promise<boolean> {
@@ -410,6 +423,7 @@ export const useLLMStore = create<LLMState>()((set, get) => {
     loaded: false,
     init,
     loadModels,
+    reloadTaskRouting,
     saveModel,
     deleteModel,
     setDefaultModel,

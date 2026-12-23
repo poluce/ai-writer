@@ -10,6 +10,7 @@ vi.mock('../../../../../../electron/repositories/draft-repository', () => ({
   DraftRepository: {
     listByChapter: vi.fn(),
     getLatestByChapter: vi.fn(),
+    getAdoptedByChapter: vi.fn(),
     getFinalizedByChapter: vi.fn(),
     getMeta: vi.fn(),
     getFull: vi.fn(),
@@ -70,6 +71,9 @@ describe('manage_drafts tool', () => {
     })
     vi.mocked(lifecycleModule.isProjectDatabaseOpen).mockReturnValue(true)
     vi.mocked(DraftAnnotationRepository.list).mockReturnValue([])
+    vi.mocked(DraftRepository.getAdoptedByChapter).mockImplementation((chapterNumber) => (
+      DraftRepository.getLatestByChapter(chapterNumber)
+    ))
   })
 
   // =========================================================================

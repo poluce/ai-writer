@@ -36,21 +36,43 @@ export interface AssistantPromptBlocks {
  * 五助手共用的系统提示装配器。
  *
  * 顺序在代码里固定，UI 不允许调整：
- * 软件硬规则 → 助手身份 → 工作规范 → 技能目录 → 项目信息。
- * 空块会被跳过，但相对顺序不变。
+ * 软件硬规则 → 助手身份 → 工作规范 → 技能目录 → 项目规则文档 → 项目事实读取说明。
+ * 空块会被跳过，但相对顺序不变。项目事实正文不进入系统提示。
  */
 export function buildAssistantSystemPrompt(
   blocks: AssistantPromptBlocks,
   core: ProjectCoreData | null,
   skills?: readonly AgentSkillCatalogEntry[],
+  agentsFileText?: string | null,
 ): string {
   const language: WritingLanguage = core?.writingLanguage ?? 'zh-CN'
-  const l0 = buildAssistantProjectFactsBlock(core, language)
   const skillCatalog = buildAssistantSkillCatalogBlock(skills, language)
-  return [blocks.hardRules, blocks.identity, blocks.workRules, skillCatalog, l0]
+  const agentsFile = buildProjectAgentsFileBlock(agentsFileText, language)
+  const factsInstruction = buildProjectFactsReadInstruction(language)
+  return [blocks.hardRules, blocks.identity, blocks.workRules, skillCatalog, agentsFile, factsInstruction]
     .map(part => part?.trim() ?? '')
     .filter((part): part is string => part.length > 0)
     .join('\n\n')
+}
+
+/** 项目根规则文档的非空正文进入系统提示；空文件不占块。 */
+export function buildProjectAgentsFileBlock(
+  agentsFileText: string | null | undefined,
+  language: WritingLanguage,
+): string | null {
+  const body = agentsFileText?.trim() ?? ''
+  if (!body) return null
+  const heading = writingLanguageText(language, '规则文档', 'Rules document')
+  return `## ${heading}\n${body}`
+}
+
+/** 稳定说明：项目事实以工具读取为准。不含修订号，避免冲掉前缀缓存。 */
+export function buildProjectFactsReadInstruction(language: WritingLanguage): string {
+  return writingLanguageText(
+    language,
+    '项目事实以 read_project_information 为准。需要项目名称、类型、读者、章节规模、结构、视角、核心大纲、金手指、世界观、主角人设或写作风格时，先调用该工具读取。',
+    'Project facts come from read_project_information. Call that tool before using the project name, genre, readers, chapter scale, structure, point of view, core outline, golden finger, world setting, protagonist profile, or writing style.',
+  )
 }
 
 /**

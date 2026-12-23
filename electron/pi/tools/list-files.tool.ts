@@ -11,6 +11,7 @@ import {
   type WritingLanguage,
 } from '../../../src/shared/writing-language'
 import { logFailure } from '../../../src/shared/fail-log'
+import { caughtErrorText } from './tool-outcome'
 
 const DEFAULT_LIMIT = 200
 const MAX_LIMIT = 500
@@ -110,7 +111,10 @@ export function createListFilesTool(
     execute: async (_id, params) => {
       const projectPath = capturePiProjectContext()?.rootPath
       if (!projectPath) {
-        throw new Error(text('未打开小说项目', 'No novel project is currently open'))
+        throw new Error(text(
+          '未打开小说项目：capturePiProjectContext() 没有返回当前项目会话。',
+          'No novel project is currently open: capturePiProjectContext() returned no project session.',
+        ))
       }
 
       const requestedDirectory = (params.directory ?? '.').trim() || '.'
@@ -119,8 +123,8 @@ export function createListFilesTool(
         assertProjectFilePath(rootPath, projectPath, 'existing')
       } catch {
         throw new Error(text(
-          `路径越界：「${requestedDirectory}」超出了项目目录范围。`,
-          `The path "${requestedDirectory}" is outside the project directory.`,
+          `路径越界：「${requestedDirectory}」超出了项目目录范围`,
+          `The path "${requestedDirectory}" is outside the project directory`,
         ))
       }
       let rootStat: fs.Stats
@@ -128,7 +132,10 @@ export function createListFilesTool(
         rootStat = fs.statSync(rootPath)
       } catch (error) {
         logFailure('AgentTool', 'list_files failed to stat directory', error, { requestedDirectory })
-        throw new Error(text('目录读取失败', 'Could not read the directory'))
+        throw new Error(text(
+          `目录读取失败：「${requestedDirectory}」。${caughtErrorText(error, language)}`,
+          `Could not read the directory "${requestedDirectory}": ${caughtErrorText(error, language)}`,
+        ))
       }
       if (!rootStat.isDirectory()) {
         throw new Error(text(
@@ -142,6 +149,7 @@ export function createListFilesTool(
       const maxDepth = recursive ? (params.max_depth ?? DEFAULT_DEPTH) : 1
       const limit = params.limit ?? DEFAULT_LIMIT
       const entries: ProjectFileEntry[] = []
+      const skippedDirectories: string[] = []
       let truncated = false
 
       const walk = (directoryPath: string, depth: number): void => {
@@ -151,6 +159,9 @@ export function createListFilesTool(
           dirents = fs.readdirSync(directoryPath, { withFileTypes: true })
         } catch (error) {
           logFailure('AgentTool', 'list_files failed to read directory', error, { directoryPath })
+          skippedDirectories.push(
+            `${toPosix(path.relative(rootPath, directoryPath)) || '.'}: ${caughtErrorText(error, language)}`,
+          )
           return
         }
         for (const dirent of dirents.sort((left, right) => left.name.localeCompare(right.name))) {
@@ -208,6 +219,12 @@ export function createListFilesTool(
         lines.push(text(
           `\n（已达到 ${limit} 条上限，结果被截断；可缩小目录范围或使用 pattern。）`,
           `\n(Stopped at the ${limit} entry limit; narrow the directory or use a pattern.)`,
+        ))
+      }
+      if (skippedDirectories.length > 0) {
+        lines.push(text(
+          `\n以下目录读取失败，未列入结果：${skippedDirectories.join('；')}`,
+          `\nThese directories could not be read and were omitted: ${skippedDirectories.join('; ')}`,
         ))
       }
 

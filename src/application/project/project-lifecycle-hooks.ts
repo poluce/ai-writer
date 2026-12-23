@@ -4,6 +4,7 @@ import { readActiveProject } from '../../services/active-project'
 import { useCharacterStore } from '../../stores/character-store'
 import { useDraftStore } from '../../stores/draft-store'
 import { useAgentStore } from '../../stores/agent-store'
+import { useLayoutStore } from '../../stores/layout-store'
 import { skillRegistry } from '../../services/agent/skill-registry'
 import { loadProjectAgentConversations } from '../../services/agent/conversation-archive'
 import {
@@ -49,6 +50,8 @@ export async function onProjectOpened(
 ): Promise<{ warnings: string[] }> {
   const text = getI18nState().text
   if (!isProjectSessionCurrent(projectSession)) return { warnings: [] }
+
+  useLayoutStore.setState({ sidebarOpen: true, sidebarView: 'project' })
 
   // 技能目录按项目变（`<项目>/.vela/skills` 只在这个项目下有），开项目必须重扫：
   // 注册表只在会话第一次用到时加载一次，否则先加载过的会话会一直用着

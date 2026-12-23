@@ -14,7 +14,7 @@ import {
 
 import { fauxChatModel } from './faux-model'
 
-import { AgentConversationStore, SESSIONS_DIR } from '../../../../../electron/pi/agent-conversation-store'
+import { AgentConversationStore } from '../../../../../electron/pi/agent-conversation-store'
 import { AgentSession } from '../../../../../electron/pi/agent-session'
 import { projectExecutionEnv } from '../../../../../electron/pi/execution-tools'
 import { confirmationToolNames } from '../../../../../electron/pi/tool-builder'
@@ -165,7 +165,7 @@ describe('durable store + AgentSession integration', () => {
         modelId: 'faux-model',
         thinkingLevel: 'off',
       })
-      expect(fs.existsSync(path.join(projectPath, '.vela', SESSIONS_DIR))).toBe(false)
+      expect(fs.existsSync(path.join(projectPath, '.vela', 'agent-sessions'))).toBe(false)
 
       // 再次打开会话存储时，能恢复两轮对话。
       const thirdStore = AgentConversationStore.forProject(projectPath)
@@ -178,103 +178,21 @@ describe('durable store + AgentSession integration', () => {
     }
   }, 30000)
 
-  it('auto-migrates a legacy v4 session and can continue it through the durable AgentSession', async () => {
+  it('打开项目时忽略残留的旧会话文件，不会导入 durable 存储或改写这些文件', async () => {
     const projectPath = tempProject()
-    const id = 'legacy-conv'
-    const createdAt = 1_700_000_000_000
-    const legacyDir = path.join(projectPath, '.vela', SESSIONS_DIR, '--legacy--')
-    fs.mkdirSync(legacyDir, { recursive: true })
-    const legacyFile = path.join(legacyDir, `2026-09-18T07-05-20-090Z_${id}.jsonl`)
-    const header = { v: 4, kind: 'header', id, storageVersion: 1, createdAt, cwd: projectPath }
-    const ops = [
-      {
-        kind: 'value', op: 'set', seq: 1, namespace: 'pi.lane.config', key: 'main',
-        value: { model: { provider: 'gemini', modelId: 'legacy-model' }, thinkingLevel: 'medium', activeToolNames: [] },
-      },
-      {
-        kind: 'entry', id: 'legacy-user-1', parentId: null, type: 'message', seq: 2, timestamp: createdAt + 10,
-        message: { role: 'user', content: [{ type: 'text', text: '旧会话里的问题' }], timestamp: createdAt + 10 },
-      },
-      {
-        kind: 'entry', id: 'legacy-assistant-1', parentId: 'legacy-user-1', type: 'message', seq: 3, timestamp: createdAt + 20,
-        message: {
-          role: 'assistant',
-          content: [{ type: 'text', text: '旧会话里的回答' }],
-          timestamp: createdAt + 20,
-        },
-      },
-      { kind: 'value', op: 'set', seq: 4, namespace: 'pi.session.name', key: '', value: '旧标题' },
-      { kind: 'value', op: 'set', seq: 5, namespace: 'vela', key: 'session-config', value: { modelId: 'legacy-model-profile', thinkingLevel: 'high' } },
-    ]
-    const lines = [JSON.stringify(header), JSON.stringify(ops.slice(0, 2)), ...ops.slice(2).map(op => JSON.stringify(op))]
-    fs.writeFileSync(legacyFile, `${lines.join('\n')}\n`, 'utf8')
-    const legacyBefore = fs.readFileSync(legacyFile, 'utf8')
+    const leftoverDir = path.join(projectPath, '.vela', 'agent-sessions', '--legacy--')
+    fs.mkdirSync(leftoverDir, { recursive: true })
+    const leftoverFile = path.join(leftoverDir, '2026-09-18T07-05-20-090Z_legacy-conv.jsonl')
+    fs.writeFileSync(leftoverFile, '{"v":4,"kind":"header","id":"legacy-conv"}\n', 'utf8')
+    const leftoverBefore = fs.readFileSync(leftoverFile, 'utf8')
 
     const store = AgentConversationStore.forProject(projectPath)
-    const conversations = await store.listConversations()
-    expect(conversations.map(conversation => conversation.id)).toEqual([id])
-    expect(conversations[0]).toMatchObject({
-      title: '旧标题',
-      modelId: 'legacy-model-profile',
-      thinkingLevel: 'high',
-    })
-    expect(conversations[0].messages.map(message => message.content)).toEqual(['旧会话里的问题', '旧会话里的回答'])
-    const durableDir = path.join(projectPath, '.vela', 'agent-durable', id)
-    expect(fs.existsSync(path.join(durableDir, 'main.jsonl'))).toBe(true)
-    expect(fs.readFileSync(legacyFile, 'utf8')).toBe(legacyBefore)
-
-    const durable = await store.open(id, { create: true })
-    expect(durable).not.toBeNull()
-    const faux = fauxProvider()
-    const models = createModels()
-    models.setProvider(faux.provider)
-    const model = fauxChatModel(faux)
-    const contexts: TranscriptContext[] = []
-    faux.setResponses([
-      (context: TranscriptContext) => {
-        contexts.push(context)
-        return fauxAssistantMessage('继续旧会话的回答')
-      },
-    ])
-    const events: PiAgentEvent[] = []
-    const session = await AgentSession.create({
-      models,
-      model,
-      modelIdentity: { modelId: 'faux-model', modelName: 'faux-model' },
-      systemPrompt: 'sys',
-      tools: [],
-      language: 'zh-CN',
-      emit: event => events.push(event),
-      session: durable!,
-      conversationId: id,
-    })
-    await session.prompt('新的问题')
-    await session.close()
-
-    expect(events.some(event => event.type === 'done')).toBe(true)
-    expect(contexts).toHaveLength(1)
-    const nonSystem = contexts[0].messages.filter(message => message.role !== 'system')
-    const textOf = (content: unknown): string =>
-      typeof content === 'string'
-        ? content
-        : Array.isArray(content)
-          ? content.map((part) => (
-              part && typeof part === 'object' && 'text' in part ? String((part as { text: unknown }).text) : ''
-            )).join('')
-          : ''
-    expect(nonSystem.some(message => message.role === 'user' && textOf(message.content).includes('旧会话里的问题'))).toBe(true)
-    expect(nonSystem.some(message => message.role === 'assistant' && textOf(message.content).includes('旧会话里的回答'))).toBe(true)
-
-    const after = await store.listConversations()
-    expect(after[0].messages.map(message => message.content)).toEqual([
-      '旧会话里的问题',
-      '旧会话里的回答',
-      '新的问题',
-      '继续旧会话的回答',
-    ])
-    expect(fs.readFileSync(legacyFile, 'utf8')).toBe(legacyBefore)
+    expect(await store.listConversations()).toEqual([])
+    expect(await store.open('legacy-conv')).toBeNull()
+    expect(fs.readFileSync(leftoverFile, 'utf8')).toBe(leftoverBefore)
+    expect(fs.existsSync(path.join(projectPath, '.vela', 'agent-durable', 'legacy-conv'))).toBe(false)
     await store.close()
-  }, 30000)
+  })
 
   it('runs real Vela domain and restricted execution tools through pi-durable validation and confirmation', async () => {
     const projectPath = tempProject()

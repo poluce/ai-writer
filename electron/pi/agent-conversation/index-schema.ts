@@ -58,10 +58,6 @@ export function parseConversationIndexRecord(value: unknown, durableRoot: string
   if (typeof value.name === 'string') record.name = value.name
   const values = parseIndexValues(value.values)
   if (values) record.values = values
-  if (Array.isArray(value.legacySources)) {
-    const sources = value.legacySources.filter((source): source is string => typeof source === 'string' && source.length > 0)
-    if (sources.length > 0) record.legacySources = sources
-  }
   return record
 }
 
@@ -100,7 +96,6 @@ export function serializeConversationIndexRecord(record: DurableConversationReco
     ...(record.cwd !== undefined ? { cwd: record.cwd } : {}),
     ...(record.name !== undefined ? { name: record.name } : {}),
     ...(record.values !== undefined && Object.keys(record.values).length > 0 ? { values: record.values } : {}),
-    ...(record.legacySources !== undefined && record.legacySources.length > 0 ? { legacySources: record.legacySources } : {}),
   }
 }
 

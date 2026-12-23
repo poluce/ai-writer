@@ -52,6 +52,18 @@ describe('character roster status classification', () => {
     )).toBe('inconsistent')
   })
 
+  it('角色卡和库内投影都还在，只是展示标签变了时，仍判定为可继续使用', () => {
+    const entries = [entry('林舟'), entry('苏绾')]
+    const storedProjection = '# 角色图谱\n\n## 反派：林舟'
+    const rendered = '# 角色图谱\n\n## 对立：林舟'
+    const readyMeta = meta('ready', {
+      projection_hash: hashRosterText(storedProjection),
+      fact_hash: rosterFactHash(entries),
+    })
+
+    expect(deriveRosterStatus(readyMeta, entries, rendered, storedProjection)).toBe('ready')
+  })
+
   it('trusts ready metadata only while projection, full fact hash and stored projection all agree', () => {
     const entries = [
       entry('林舟', { currentState: state({ location: '港口', updatedAtChapter: 2 }) }),

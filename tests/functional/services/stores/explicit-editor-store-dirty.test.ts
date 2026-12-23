@@ -104,6 +104,7 @@ function character(name: string, notes = ''): CharacterCard {
   return {
     name,
     role: 'protagonist',
+    stance: 'aligned',
     gender: '',
     age: '',
     appearance: '',

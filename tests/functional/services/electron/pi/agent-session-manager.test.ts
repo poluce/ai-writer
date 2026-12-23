@@ -10,6 +10,7 @@ const h = vi.hoisted(() => {
     setEditorSnapshot: vi.fn(),
     setTools: vi.fn(async () => {}),
     setSystemPrompt: vi.fn(),
+    applyAgentsFilePrompt: vi.fn(async () => {}),
     confirm: vi.fn(),
     abort: vi.fn(),
     close: vi.fn(async () => true),
@@ -18,6 +19,7 @@ const h = vi.hoisted(() => {
     seedHistory: vi.fn(async () => {}),
     setExecutionMode: vi.fn(),
     getFullText: vi.fn(() => 'mocked text'),
+    getLastRunFailure: vi.fn((): string | null => null),
   })
   return {
     sessions: [] as Array<Record<string, ReturnType<typeof vi.fn>>>,
@@ -80,6 +82,7 @@ import { ReviewRepository } from '../../../../../electron/repositories/review-re
 const createPiModelsMock = createPiModels as ReturnType<typeof vi.fn>
 const buildToolsMock = buildAgentTools as ReturnType<typeof vi.fn>
 const listSummariesMock = ReviewRepository.listSummaries as ReturnType<typeof vi.fn>
+const defaultMakeSession = h.makeSession
 
 function buildManager(
   store: AgentConversationStore | null = null,
@@ -126,6 +129,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  h.makeSession = defaultMakeSession
   resetPiInFlightForTests()
 })
 
@@ -396,6 +400,7 @@ describe('AgentSessionManager', () => {
       setEditorSnapshot: vi.fn(),
       setTools: vi.fn(async () => {}),
       setSystemPrompt: vi.fn(),
+    applyAgentsFilePrompt: vi.fn(async () => {}),
       confirm: vi.fn(),
       abort: vi.fn(),
       close: vi.fn(async () => true),
@@ -404,6 +409,7 @@ describe('AgentSessionManager', () => {
       seedHistory: vi.fn(async () => {}),
       setExecutionMode: vi.fn(),
       getFullText: vi.fn(() => 'queued task result'),
+      getLastRunFailure: vi.fn(() => null),
     })
 
     const p1 = manager.prompt(
@@ -593,5 +599,75 @@ describe('AgentSessionManager', () => {
     const prompt = session.prompt.mock.calls[0][0] as string
     expect(prompt).toContain('目标章节：第 3 章')
     expect(prompt).toContain('manage_drafts')
+  })
+
+  it('returns the writer service failure to the lead assistant instead of an empty success', async () => {
+    const store = fakeStore({
+      listConversations: vi.fn(async () => []),
+      open: vi.fn(async (id: string) => ({
+        metadata: { id },
+        setName: vi.fn(),
+      })),
+    })
+    const { manager } = buildManager(store as never)
+    h.makeSession = () => ({
+      prompt: vi.fn(async () => {}),
+      setEditorSnapshot: vi.fn(),
+      setTools: vi.fn(async () => {}),
+      setSystemPrompt: vi.fn(),
+    applyAgentsFilePrompt: vi.fn(async () => {}),
+      confirm: vi.fn(),
+      abort: vi.fn(),
+      close: vi.fn(async () => true),
+      isBusy: vi.fn(() => false),
+      transcriptLength: vi.fn(async () => 0),
+      seedHistory: vi.fn(async () => {}),
+      setExecutionMode: vi.fn(),
+      getFullText: vi.fn(() => ''),
+      getLastRunFailure: vi.fn((): string | null => '{"error":{"code":503,"message":"No available Gemini accounts: no available accounts","status":"INTERNAL"}}'),
+    })
+
+    const result = await manager.delegateTask({
+      target: 'writer',
+      task: '删除当前项目全部草稿',
+      chapter_number: 1,
+    }, 'parent-conv-1')
+
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('No available Gemini accounts')
+    expect(result.result).toBeUndefined()
+  })
+
+  it('runs a delegated writer task on the model id requested by the lead assistant', async () => {
+    const store = fakeStore({
+      listConversations: vi.fn(async () => []),
+      open: vi.fn(async (id: string) => ({
+        metadata: { id },
+        setName: vi.fn(),
+      })),
+    })
+    const resolveModel = vi.fn((modelId?: string) => ({
+      id: modelId ?? 'm1',
+      name: 'M',
+      provider: 'deepseek',
+      protocol: 'openai',
+      modelName: modelId ?? 'g',
+      apiKey: 'k',
+      baseUrl: 'https://x',
+      temperature: 0.7,
+      maxTokens: 100,
+      purposes: ['generation'],
+    }))
+    const { manager } = buildManager(store as never, resolveModel)
+
+    const result = await manager.delegateTask({
+      target: 'writer',
+      task: '撰写第 1 章',
+      chapter_number: 1,
+      model_id: 'deepseek-fast',
+    }, 'parent-conv-1')
+
+    expect(result.success).toBe(true)
+    expect(resolveModel).toHaveBeenCalledWith('deepseek-fast')
   })
 })

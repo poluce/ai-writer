@@ -61,8 +61,8 @@ function project(id: string, writingLanguage: 'zh-CN' | 'en-US'): ProjectData {
   }
 }
 
-async function openCoordinates(label: '编辑作品坐标' | 'Edit coordinates' = '编辑作品坐标') {
-  await act(async () => page.getByRole('button', { name: label }).click())
+async function openCoordinates(label: '编辑' | 'Edit' = '编辑') {
+  await act(async () => page.getByRole('button', { name: label, exact: true, expanded: false }).click())
 }
 
 function writingLanguageSelect(): HTMLSelectElement {
@@ -111,7 +111,7 @@ describe('project writing language', () => {
       })
 
       await mount(<NovelConfigEditor projectKey={currentProject.path} />)
-      await openCoordinates(uiLocale === 'zh-CN' ? '编辑作品坐标' : 'Edit coordinates')
+      await openCoordinates(uiLocale === 'zh-CN' ? '编辑' : 'Edit')
 
       await expect.element(page.getByRole('combobox', { name: label })).toBeVisible()
       expect(writingLanguageSelect().value).toBe(writingLanguage)
@@ -132,7 +132,7 @@ describe('project writing language', () => {
       })
 
       await mount(<NovelConfigEditor projectKey={currentProject.path} />)
-      await openCoordinates(uiLocale === 'zh-CN' ? '编辑作品坐标' : 'Edit coordinates')
+      await openCoordinates(uiLocale === 'zh-CN' ? '编辑' : 'Edit')
 
       const options = Array.from(document.querySelectorAll('option'))
       const genre = options.find(option => option.value === currentProject.novelConfig.genre)
@@ -163,7 +163,7 @@ describe('project writing language', () => {
     })
 
     await mount(<NovelConfigEditor projectKey={currentProject.path} />)
-    await openCoordinates(uiLocale === 'zh-CN' ? '编辑作品坐标' : 'Edit coordinates')
+    await openCoordinates(uiLocale === 'zh-CN' ? '编辑' : 'Edit')
 
     const emptyOptions = Array.from(document.querySelectorAll<HTMLOptionElement>('option[value=""]'))
     expect(emptyOptions.map(option => option.textContent)).toEqual(labels)
@@ -200,7 +200,7 @@ describe('project writing language', () => {
       root?.render(<NovelConfigEditor projectKey={projectB.path} />)
     })
 
-    await openCoordinates('Edit coordinates')
+      await openCoordinates('Edit')
     await expect.element(page.getByText('Writing language', { exact: true })).toBeVisible()
     await expect.element(page.getByRole('combobox', { name: 'Writing language' })).toBeVisible()
     expect(writingLanguageSelect().value).toBe('zh-CN')

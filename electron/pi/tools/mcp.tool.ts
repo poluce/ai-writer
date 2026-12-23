@@ -30,7 +30,10 @@ export function createMcpAgentTool(
     execute: async (_id, params) => {
       const result = await mcpManager.callTool(desc.serverId, desc.name, params as Record<string, unknown>)
       if (!result.success) {
-        throw new Error(result.error || text('MCP 工具调用失败', 'The MCP tool call failed'))
+        throw new Error(result.error || text(
+          `MCP 工具 ${desc.serverId}/${desc.name} 调用失败，服务器没有返回具体原因。`,
+          `MCP tool ${desc.serverId}/${desc.name} failed; the server returned no reason.`,
+        ))
       }
       const content = result.items && result.items.length > 0
         ? result.items

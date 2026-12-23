@@ -273,6 +273,8 @@ function rowToMeta(
         wordCount: row.word_count as number,
         sourceDependencies,
         dependenciesStale: !dependenciesValid || !dependenciesAreCurrent(sourceDependencies, states, memo),
+        changeSummary: typeof row.change_summary === 'string' ? row.change_summary : '',
+        recommended: Number(row.recommended) === 1,
         createdAt: row.created_at as string,
         updatedAt: row.updated_at as string,
     }
@@ -290,6 +292,7 @@ export class DraftRepository {
         content: string
         wordCount: number
         sourceDependencies?: DraftSourceDependency[]
+        changeSummary?: string
     }): number {
         const db = getProjectDb()
         if (!db) throw new Error('[DraftRepository] 数据库未连接')
@@ -313,10 +316,14 @@ export class DraftRepository {
             const version = (row.maxVer ?? 0) + 1
 
             const contentId = ContentRepository.create(params.content)
+            db.prepare(`
+        UPDATE drafts SET recommended = 0 WHERE chapter_number = ?
+      `).run(params.chapterNumber)
             const result = db.prepare(`
         INSERT INTO drafts (
-          chapter_number, version, source, content_id, word_count, source_dependencies
-        ) VALUES (?, ?, ?, ?, ?, ?)
+          chapter_number, version, source, content_id, word_count, source_dependencies,
+          change_summary, recommended
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
       `).run(
                 params.chapterNumber,
                 version,
@@ -324,6 +331,7 @@ export class DraftRepository {
                 contentId,
                 params.wordCount,
                 serializedDependencies,
+                (params.changeSummary ?? '').trim(),
             )
             return Number(result.lastInsertRowid)
         })
@@ -378,6 +386,29 @@ export class DraftRepository {
 
         const body = ContentRepository.getBody(meta.contentId)
         return { ...meta, content: body ?? '' }
+    }
+
+    /**
+     * 当前采用版：已定稿优先；否则取推荐版；再否则取最新版。
+     * Agent 默认读稿、检索和审稿对照都走这一条。
+     */
+    static getAdoptedByChapter(chapterNumber: number): DraftMeta | null {
+        return DraftRepository.getFinalizedByChapter(chapterNumber)
+            ?? DraftRepository.getRecommendedByChapter(chapterNumber)
+            ?? DraftRepository.getLatestByChapter(chapterNumber)
+    }
+
+    static getRecommendedByChapter(chapterNumber: number): DraftMeta | null {
+        const db = getProjectDb()
+        if (!db) return null
+
+        const row = db.prepare(`
+      ${DRAFT_META_SELECT}
+      WHERE drafts.chapter_number = ? AND drafts.recommended = 1
+      ORDER BY drafts.version DESC LIMIT 1
+    `).get(chapterNumber) as Record<string, unknown> | undefined
+
+        return row ? rowsToMeta(db, [row])[0] ?? null : null
     }
 
     /** 获取章节最新版本的草稿 */
@@ -459,7 +490,7 @@ export class DraftRepository {
     }
 
     /** 更新草稿正文（同时更新 contents 表） */
-    static updateContent(id: number, content: string, wordCount: number): void {
+    static updateContent(id: number, content: string, wordCount: number, changeSummary?: string): void {
         const meta = DraftRepository.getMeta(id)
         if (!meta) return
         if (meta.status === 'finalized') {
@@ -471,10 +502,107 @@ export class DraftRepository {
         const db = getProjectDb()
         if (!db) return
 
+        if (changeSummary !== undefined) {
+            db.prepare(`
+        UPDATE drafts SET word_count = ?, change_summary = ?, updated_at = datetime('now')
+        WHERE id = ?
+      `).run(wordCount, changeSummary.trim(), id)
+            return
+        }
+
         db.prepare(`
       UPDATE drafts SET word_count = ?, updated_at = datetime('now')
       WHERE id = ?
     `).run(wordCount, id)
+    }
+
+    static updateChangeSummary(id: number, changeSummary: string): void {
+        const db = getProjectDb()
+        if (!db) return
+        db.prepare(`
+      UPDATE drafts SET change_summary = ?, updated_at = datetime('now')
+      WHERE id = ?
+    `).run(changeSummary.trim(), id)
+    }
+
+    static markRecommended(id: number): DraftMeta {
+        const db = getProjectDb()
+        if (!db) throw new Error('[DraftRepository] 数据库未连接')
+        const meta = DraftRepository.getMeta(id)
+        if (!meta) throw new Error('草稿不存在')
+        const tx = db.transaction(() => {
+            db.prepare('UPDATE drafts SET recommended = 0 WHERE chapter_number = ?').run(meta.chapterNumber)
+            db.prepare(`
+        UPDATE drafts SET recommended = 1, updated_at = datetime('now')
+        WHERE id = ?
+      `).run(id)
+        })
+        tx()
+        return DraftRepository.getMeta(id)!
+    }
+
+    static searchBodies(query: string, options: { includeAllVersions?: boolean; limit?: number } = {}): Array<{
+        draftId: number
+        chapterNumber: number
+        version: number
+        status: string
+        recommended: boolean
+        excerpt: string
+    }> {
+        const db = getProjectDb()
+        if (!db) return []
+        const needle = query.trim()
+        if (!needle) return []
+        const limit = Math.min(Math.max(options.limit ?? 20, 1), 50)
+        const rows = db.prepare(`
+      SELECT drafts.id AS draftId, drafts.chapter_number AS chapterNumber, drafts.version,
+             drafts.status, drafts.recommended, contents.body
+      FROM drafts
+      JOIN contents ON contents.id = drafts.content_id
+      WHERE drafts.status != 'archived'
+      ORDER BY drafts.chapter_number ASC, drafts.version DESC
+    `).all() as Array<{
+            draftId: number
+            chapterNumber: number
+            version: number
+            status: string
+            recommended: number
+            body: string
+        }>
+
+        const adoptedByChapter = new Map<number, number>()
+        for (const row of rows) {
+            const adopted = DraftRepository.getAdoptedByChapter(row.chapterNumber)
+            if (adopted) adoptedByChapter.set(row.chapterNumber, adopted.version)
+        }
+
+        const hits: Array<{
+            draftId: number
+            chapterNumber: number
+            version: number
+            status: string
+            recommended: boolean
+            excerpt: string
+        }> = []
+        const lowered = needle.toLocaleLowerCase()
+        for (const row of rows) {
+            if (!options.includeAllVersions && row.version !== adoptedByChapter.get(row.chapterNumber)) continue
+            const body = row.body ?? ''
+            const index = body.toLocaleLowerCase().indexOf(lowered)
+            if (index < 0) continue
+            const start = Math.max(0, index - 36)
+            const end = Math.min(body.length, index + needle.length + 36)
+            hits.push({
+                draftId: row.draftId,
+                chapterNumber: row.chapterNumber,
+                version: row.version,
+                status: row.status,
+                recommended: Number(row.recommended) === 1,
+                excerpt: `${start > 0 ? '…' : ''}${body.slice(start, end)}${end < body.length ? '…' : ''}`,
+            })
+            if (hits.length >= limit) break
+        }
+        return hits
     }
 
     /**

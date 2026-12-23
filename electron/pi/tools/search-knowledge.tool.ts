@@ -8,6 +8,7 @@ import {
   writingLanguageText,
   type WritingLanguage,
 } from '../../../src/shared/writing-language'
+import { describeUnexpectedToolValue, isKnowledgeBaseUnavailable } from './tool-outcome'
 
 const Schema = Type.Object({
   query: Type.String(),
@@ -30,13 +31,19 @@ export function createSearchKnowledgeTool(
     execute: async (_id, params) => {
       const query = params.query
       if (!query) {
-        throw new Error(text('缺少 query 参数', 'The query argument is required'))
+        throw new Error(text(
+          '缺少 query 参数',
+          'The query argument is required',
+        ))
       }
       const topK = params.top_k ?? 5
 
       const projectPath = capturePiProjectContext()?.rootPath
       if (!projectPath) {
-        throw new Error(text('未打开项目', 'No project is open'))
+        throw new Error(text(
+          '未打开小说项目：capturePiProjectContext() 没有返回当前项目会话。',
+          'No novel project is currently open: capturePiProjectContext() returned no project session.',
+        ))
       }
 
       const embConfig = getEmbeddingConfig()
@@ -48,7 +55,14 @@ export function createSearchKnowledgeTool(
       })
 
       if (!Array.isArray(results)) {
-        throw new Error(text('知识库搜索失败', 'Could not search the knowledge base'))
+        throw new Error(text(
+          isKnowledgeBaseUnavailable(results)
+            ? `知识库搜索失败：查询「${query}」时知识库原生模块不可用（KNOWLEDGE_BASE_NATIVE_UNAVAILABLE）。`
+            : `知识库搜索失败：查询「${query}」没有返回结果列表，实际返回 ${describeUnexpectedToolValue(results)}。`,
+          isKnowledgeBaseUnavailable(results)
+            ? `Could not search the knowledge base for "${query}": the native knowledge-base module is unavailable (KNOWLEDGE_BASE_NATIVE_UNAVAILABLE).`
+            : `Could not search the knowledge base for "${query}": expected a result list, got ${describeUnexpectedToolValue(results)}.`,
+        ))
       }
 
       if (results.length === 0) {

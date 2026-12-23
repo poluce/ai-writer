@@ -17,6 +17,19 @@ vi.mock('../../../../../../electron/repositories/finalization-repository', () =>
 vi.mock('../../../../../../electron/repositories/post-process-repository', () => ({
   PostProcessRepository: { listRuns: vi.fn(), getSteps: vi.fn() },
 }))
+vi.mock('../../../../../../electron/repositories/narrative-thread-repository', () => ({
+  NarrativeThreadRepository: { list: vi.fn(() => []) },
+}))
+vi.mock('../../../../../../electron/repositories/story-ledger-repository', () => ({
+  StoryLedgerRepository: { list: vi.fn(() => []), listRollups: vi.fn(() => []), getRollup: vi.fn(() => null) },
+}))
+vi.mock('../../../../../../electron/pi/tools/project-record-ops', () => ({
+  buildWordTargetDeviations: vi.fn(() => []),
+  buildChapterStatusRows: vi.fn(() => [
+    { chapterNumber: 1, hasBlueprint: true, adoptedVersion: 1, wordCount: 100, finalized: true, hasSummary: false, openReviewItems: 0 },
+    { chapterNumber: 2, hasBlueprint: true, adoptedVersion: 1, wordCount: 80, finalized: false, hasSummary: false, openReviewItems: 1 },
+  ]),
+}))
 
 import { ProjectCoreRepository } from '../../../../../../electron/repositories/project-core-repository'
 import { BlueprintRepository } from '../../../../../../electron/repositories/blueprint-repository'
@@ -69,6 +82,8 @@ describe('read_project_state', () => {
     expect(first.text).toContain('章节进度')
     expect(first.text).toContain('| 1 | ✅ | ✅ | ✅ |')
     expect(first.text).toContain('| 2 | ✅ | ✅ | ❌ |')
+    expect(first.text).toContain('采用版')
+    expect(first.text).toContain('未销项')
     expect(first.text).toContain('近章要点')
     expect(first.text).toContain('要点1')
     expect(first.text).toContain('蓝图清单（2 个）')

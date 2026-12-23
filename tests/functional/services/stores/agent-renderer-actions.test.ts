@@ -6,6 +6,8 @@ import { resetEditorSessionStores, useEditorStore } from '../../../../src/stores
 import { useLayoutStore } from '../../../../src/stores/layout-store'
 import { useProjectStore } from '../../../../src/stores/project-store'
 import { useLocaleStore } from '../../../../src/stores/locale-store'
+import { useLLMStore } from '../../../../src/stores/llm-store'
+import { useAgentStore } from '../../../../src/stores/agent-store'
 import { globalEventBus } from '../../../../src/shared/event-bus'
 
 const PROJECT_PATH = 'C:\\novels\\renderer-actions'
@@ -13,6 +15,8 @@ const originalEditorState = useEditorStore.getState()
 const originalLayoutState = useLayoutStore.getState()
 const originalProjectState = useProjectStore.getState()
 const originalLocaleState = useLocaleStore.getState()
+const originalLLMState = useLLMStore.getState()
+const originalAgentState = useAgentStore.getState()
 
 beforeEach(() => {
   useLocaleStore.setState({ locale: 'zh-CN', initialized: true })
@@ -34,6 +38,8 @@ afterEach(() => {
   useLayoutStore.setState(originalLayoutState)
   useProjectStore.setState(originalProjectState)
   useLocaleStore.setState(originalLocaleState)
+  useLLMStore.setState(originalLLMState)
+  useAgentStore.setState(originalAgentState)
 })
 
 function activeTab() {
@@ -166,6 +172,36 @@ describe('agent renderer actions', () => {
     await handleRendererAction({ type: 'refresh_project_config' })
 
     expect(useEditorStore.getState().tabs).toEqual([])
+  })
+
+  it('reloads assistant model routing and updates open conversations after the lead assistant changes a model', async () => {
+    useLLMStore.setState({
+      loaded: true,
+      reloadTaskRouting: async () => {},
+      defaultModelId: 'deepseek-fast',
+      models: [
+        { id: 'deepseek-fast', name: 'DeepSeek Fast', modelName: 'deepseek-fast', provider: 'deepseek', protocol: 'openai', apiKey: '', baseUrl: '', temperature: 0.7, maxTokens: 100, purposes: ['generation'] },
+        { id: 'gemini-flash', name: 'Gemini Flash', modelName: 'gemini-flash', provider: 'gemini', protocol: 'gemini', apiKey: '', baseUrl: '', temperature: 0.7, maxTokens: 100, purposes: ['generation'] },
+      ],
+      taskModelRouting: { drafting: { modelId: 'deepseek-fast' } },
+    })
+    useAgentStore.setState({
+      conversations: [{
+        id: 'writer-1',
+        title: '写作',
+        assistantType: 'writer',
+        modelId: 'gemini-flash',
+        thinkingLevel: null,
+        mode: 'planning',
+        messages: [],
+        createdAt: 1,
+        updatedAt: 1,
+      }],
+    })
+
+    await handleRendererAction({ type: 'refresh_model_routing' })
+
+    expect(useAgentStore.getState().conversations[0]?.modelId).toBe('deepseek-fast')
   })
 })
 

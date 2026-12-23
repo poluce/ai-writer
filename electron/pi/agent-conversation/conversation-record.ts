@@ -1,13 +1,12 @@
 import type { DurableConversationRecord, DurableConversationValues } from '../durable-conversation-store'
 
-/** 新建 durable 会话记录（含旧会话迁移）所需的元数据；存储目录名由调用方另行分配。 */
+/** 新建 durable 会话记录所需的元数据；存储目录名由调用方另行分配。 */
 export interface RecordCreationMetadata {
   createdAt: number
   modifiedAt: number
   cwd?: string
   name?: string
   values?: DurableConversationValues
-  legacySources?: string[]
 }
 
 /**
@@ -27,6 +26,5 @@ export function createDurableConversationRecord(
     ...(metadata.cwd !== undefined ? { cwd: metadata.cwd } : {}),
     ...(metadata.name !== undefined ? { name: metadata.name } : {}),
     ...(metadata.values !== undefined ? { values: metadata.values } : {}),
-    ...(metadata.legacySources !== undefined ? { legacySources: metadata.legacySources } : {}),
   }
 }

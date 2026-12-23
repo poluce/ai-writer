@@ -46,9 +46,17 @@ export interface SecureFileSystem {
     beforeReplace?: () => void | Promise<void>,
     constraints?: AtomicWriteConstraints,
   ): Promise<void>
+  writeBytesAtomically(
+    capability: SecureFileCapability,
+    content: Buffer,
+    beforeReplace?: () => void | Promise<void>,
+    constraints?: AtomicWriteConstraints,
+  ): Promise<void>
   mkdir(capability: SecureFileCapability): Promise<void>
   exists(capability: SecureFileCapability): Promise<boolean>
   listDirectory(capability: SecureFileCapability): Promise<SecureDirectoryEntry[]>
+  rename(capability: SecureFileCapability, destination: SecureFileCapability): Promise<void>
+  remove(capability: SecureFileCapability): Promise<void>
 }
 
 /**
@@ -57,7 +65,7 @@ export interface SecureFileSystem {
  */
 export type WindowsSafeFileSystem = SecureFileSystem
 
-type HelperOperation = 'read' | 'write' | 'mkdir' | 'exists' | 'list'
+type HelperOperation = 'read' | 'write' | 'mkdir' | 'exists' | 'list' | 'rename' | 'remove'
 
 interface HelperRequest {
   operation: HelperOperation
@@ -67,6 +75,7 @@ interface HelperRequest {
   contentBase64?: string
   mustAlreadyExist?: boolean
   maxBytes?: number
+  destRelativePath?: string
 }
 
 interface HelperResponse {
@@ -594,8 +603,43 @@ export function createSecureFileSystem(
     return buffer
   }
 
+  const writeBytesAtomically = async (
+    capability: SecureFileCapability,
+    content: Buffer,
+    beforeReplace?: () => void | Promise<void>,
+    constraints?: AtomicWriteConstraints,
+  ): Promise<void> => {
+    if (!Buffer.isBuffer(content)) throw secureError('SECURE_FS_INVALID_TEXT')
+    if (content.length > MAX_TEXT_BYTES) throw secureError('SECURE_FS_FILE_TOO_LARGE')
+    const safeCapability = validateCapability(capability)
+    const request: HelperRequest = {
+      operation: 'write',
+      rootPath: safeCapability.rootPath,
+      relativePath: safeCapability.relativePath,
+      rootIdentity: safeCapability.rootIdentity,
+      contentBase64: content.toString('base64'),
+      mustAlreadyExist: constraints?.mustAlreadyExist === true,
+    }
+    if (usingTestInvoke) {
+      const response = await invoke(request)
+      if (!response.ok) responseError(response)
+      await beforeReplace?.()
+      return
+    }
+    const supportedPlatform = securePlatform()
+    const response = await invokeBundledAtomicWrite(
+      request,
+      supportedPlatform,
+      resolveHelperPath(),
+      timeoutMs,
+      beforeReplace,
+    )
+    if (!response.ok) responseError(response)
+  }
+
   return {
     readBytes,
+    writeBytesAtomically,
 
     async readText(capability, maxBytes) {
       const buffer = await readBytes(capability, maxBytes)
@@ -608,32 +652,7 @@ export function createSecureFileSystem(
 
     async writeTextAtomically(capability, content, beforeReplace, constraints) {
       if (typeof content !== 'string') throw secureError('SECURE_FS_INVALID_TEXT')
-      const buffer = Buffer.from(content, 'utf8')
-      if (buffer.length > MAX_TEXT_BYTES) throw secureError('SECURE_FS_FILE_TOO_LARGE')
-      const safeCapability = validateCapability(capability)
-      const request: HelperRequest = {
-        operation: 'write',
-        rootPath: safeCapability.rootPath,
-        relativePath: safeCapability.relativePath,
-        rootIdentity: safeCapability.rootIdentity,
-        contentBase64: buffer.toString('base64'),
-        mustAlreadyExist: constraints?.mustAlreadyExist === true,
-      }
-      if (usingTestInvoke) {
-        const response = await invoke(request)
-        if (!response.ok) responseError(response)
-        await beforeReplace?.()
-        return
-      }
-      const supportedPlatform = securePlatform()
-      const response = await invokeBundledAtomicWrite(
-        request,
-        supportedPlatform,
-        resolveHelperPath(),
-        timeoutMs,
-        beforeReplace,
-      )
-      if (!response.ok) responseError(response)
+      await writeBytesAtomically(capability, Buffer.from(content, 'utf8'), beforeReplace, constraints)
     },
 
     async mkdir(capability) {
@@ -649,6 +668,28 @@ export function createSecureFileSystem(
     async listDirectory(capability) {
       const response = await run('list', capability)
       return parseDirectoryEntries(response.entries)
+    },
+
+    async rename(capability, destination) {
+      const source = validateCapability(capability)
+      const target = validateCapability(destination)
+      if (source.rootPath !== target.rootPath
+        || source.rootIdentity.volumeSerialNumber !== target.rootIdentity.volumeSerialNumber
+        || source.rootIdentity.fileIndex !== target.rootIdentity.fileIndex) {
+        throw secureError('SECURE_FS_INVALID_PATH')
+      }
+      const response = await invoke({
+        operation: 'rename',
+        rootPath: source.rootPath,
+        relativePath: source.relativePath,
+        destRelativePath: target.relativePath,
+        rootIdentity: source.rootIdentity,
+      })
+      if (!response.ok) responseError(response)
+    },
+
+    async remove(capability) {
+      await run('remove', capability)
     },
   }
 }

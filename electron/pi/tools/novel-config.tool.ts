@@ -28,9 +28,8 @@ const Field = StringEnum([
   'protagonistProfile',
   'globalGuidance',
   'writingStyle',
-  'referenceWorks',
 ] as const, {
-  description: 'Configuration field name: "all" (default), "basic_info", "coreOutline", "worldSetting", "goldenFinger", "protagonistProfile", "globalGuidance", "writingStyle", or "referenceWorks"',
+  description: 'Configuration field name: "all" (default), "basic_info", "coreOutline", "worldSetting", "goldenFinger", "protagonistProfile", "globalGuidance", or "writingStyle"',
 })
 
 const PlotStructureEnum = StringEnum([
@@ -66,7 +65,6 @@ const Schema = Type.Object({
   narrativePOV: Type.Optional(NarrativePovEnum),
   globalGuidance: Type.Optional(Type.String({ description: 'Long-term stable writing rules, cross-chapter prohibitions, and author guidance' })),
   writingStyle: Type.Optional(Type.String({ description: 'Stylistic instructions: pacing, dialogue tone, and descriptive density' })),
-  referenceWorks: Type.Optional(Type.String({ description: 'Titles of mentor works or stylistic references' })),
   content: Type.Optional(Type.String({ description: 'Prose content when updating a single designated field via the "field" parameter' })),
   old_text: Type.Optional(Type.String({ description: 'Targeted snippet replacement: exact original excerpt to replace (for modifying just one paragraph in a long outline/setting without rewriting everything)' })),
   new_text: Type.Optional(Type.String({ description: 'Targeted snippet replacement: replacement excerpt' })),
@@ -101,9 +99,6 @@ const FIELD_ALIASES: Record<string, string> = {
   writing_style: 'writingStyle',
   '文风': 'writingStyle',
   '文风配置': 'writingStyle',
-  referenceWorks: 'referenceWorks',
-  reference_works: 'referenceWorks',
-  '参考作品': 'referenceWorks',
 }
 
 const FIELD_DISPLAY_NAMES: Record<string, [string, string]> = {
@@ -113,7 +108,6 @@ const FIELD_DISPLAY_NAMES: Record<string, [string, string]> = {
   protagonistProfile: ['主角人设', 'Protagonist Profile'],
   globalGuidance: ['全局创作指导', 'Global Guidance'],
   writingStyle: ['文风配置', 'Writing Style'],
-  referenceWorks: ['参考作品', 'Reference Works'],
   needsGoldenFinger: ['金手指开关', 'Golden Finger Toggle'],
   genre: ['类型', 'Genre'],
   subGenre: ['细分类型', 'Subgenre'],
@@ -147,7 +141,6 @@ export function isNovelConfigWrite(params: Record<string, unknown>): boolean {
     || params.narrativePOV
     || params.globalGuidance
     || params.writingStyle
-    || params.referenceWorks
     || (params.field && params.content)
     || (params.old_text && params.new_text),
   )
@@ -173,14 +166,17 @@ export function createNovelConfigTool(
     execute: async (_id, params) => {
       const core = ProjectCoreRepository.get()
       if (!core) {
-        throw new Error(text('项目未打开或未初始化', 'Project is not open or not initialized'))
+        throw new Error(text(
+          '项目未打开或未初始化：ProjectCoreRepository.get() 没有返回项目核心记录。',
+          'Project is not open or not initialized: ProjectCoreRepository.get() returned no project core.',
+        ))
       }
 
       const isUpdate = isNovelConfigWrite(params as Record<string, unknown>)
 
       const goldenFingerDisabledError = () => new Error(text(
-        '该项目并不涉及金手指，已关闭，不能写入内容；如需写入请先联系通知作者，需要把开关设为「需要」。',
-        'This project does not involve a golden finger, so the field is disabled and content cannot be written. To write it, notify the author and set the switch to "Needed".',
+        '该项目金手指已关闭，不能写入内容。',
+        'The golden finger field is disabled, so content cannot be written.',
       ))
 
       const writesGoldenFingerText = (): boolean => {
@@ -230,7 +226,6 @@ export function createNovelConfigTool(
           ['protagonistProfile', '主角人设', 'Protagonist Profile'],
           ['globalGuidance', '全局创作指导', 'Global Guidance'],
           ['writingStyle', '文风配置', 'Writing Style'],
-          ['referenceWorks', '参考作品', 'Reference Works'],
         ]
 
         for (const [key, zh, en] of documentFields) {

@@ -162,14 +162,20 @@ export function createWebFetchTool(
     execute: async (_id, params) => {
       const rawUrl = (params.url || '').trim()
       if (!rawUrl) {
-        throw new Error(text('缺少 url 参数', 'The url parameter is required'))
+        throw new Error(text(
+          '缺少 url 参数',
+          'The url parameter is required',
+        ))
       }
 
       let parsedUrl: URL
       try {
         parsedUrl = new URL(rawUrl)
       } catch {
-        throw new Error(text(`无效的网址格式：「${rawUrl}」`, `Invalid URL format: "${rawUrl}"`))
+        throw new Error(text(
+          `无效的网址格式：「${rawUrl}」`,
+          `Invalid URL format: "${rawUrl}"`,
+        ))
       }
 
       if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {

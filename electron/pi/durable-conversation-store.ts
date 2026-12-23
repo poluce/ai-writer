@@ -30,7 +30,7 @@ export type DurableConversationValues = Record<string, Record<string, unknown>>
 
 /**
  * 侧车索引里每个 Vela 会话的元数据记录。transcript 条目全部在 `storageDir` 指向的
- * pi-durable JSONL 存储里，索引只保存名称、配置值、时间与迁移来源。
+ * pi-durable JSONL 存储里，索引只保存名称、配置值与时间。
  */
 export interface DurableConversationRecord {
   id: string
@@ -41,8 +41,6 @@ export interface DurableConversationRecord {
   cwd?: string
   name?: string
   values?: DurableConversationValues
-  /** 迁移来源的旧 v4 会话文件（绝对路径）；删除时一并清理，避免重新导入。 */
-  legacySources?: string[]
 }
 
 export interface DurableConversationMetadata {

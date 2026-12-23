@@ -55,4 +55,17 @@ describe('search_knowledge', () => {
     const tool = createSearchKnowledgeTool('zh-CN')
     await expect(tool.execute('c1', { query: '' })).rejects.toThrow('缺少 query 参数')
   })
+
+  it('reports that the knowledge-base native module is unavailable when search cannot run', async () => {
+    projectContextMock.mockReturnValue({ projectId: 'test-project', rootPath: '/proj' })
+    readJsonMock.mockImplementation((path: string, def: unknown) => {
+      if (path === '/tmp/global.json') return { defaultModelId: 'm1' }
+      if (path === '/tmp/models.json') return [{ id: 'm1', protocol: 'gemini', baseUrl: 'x', apiKey: 'k', modelName: 'm' }]
+      return def
+    })
+    runMock.mockResolvedValue({ success: false, errorCode: 'KNOWLEDGE_BASE_NATIVE_UNAVAILABLE' })
+
+    const tool = createSearchKnowledgeTool('zh-CN')
+    await expect(tool.execute('c1', { query: '金手指' })).rejects.toThrow('知识库原生模块不可用')
+  })
 })

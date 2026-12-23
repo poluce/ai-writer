@@ -49,7 +49,7 @@ function textOf(res: { content: Array<{ type: string; text?: string }> }): strin
 
 describe('manage_characters tool', () => {
   let mockEntries: CharacterRosterEntry[]
-  let mockSnapshot: { revision: number; status: string; entries: CharacterRosterEntry[] }
+  let mockSnapshot: { revision: number; status: string; migrationState?: string; entries: CharacterRosterEntry[] }
   let mockBlueprints: Array<{ chapterNumber: number; title: string; characters: string[] }>
   let emittedActions: unknown[]
 
@@ -179,6 +179,15 @@ describe('manage_characters tool', () => {
       expect(text).toContain('顾岩')
       expect(text).toContain('主角')
       expect(text).toContain('对立')
+    })
+
+    it('reports that the roster is inconsistent and cannot be written when a read finds mismatched cards', async () => {
+      mockSnapshot.status = 'inconsistent'
+      const tool = createManageCharactersTool('zh-CN', rendererAction)
+      const res = await tool.execute('c-status', { action: 'read' })
+      expect(textOf(res)).toContain('角色名单状态：不一致')
+      expect(textOf(res)).toContain('当前不能直接改角色')
+      expect(textOf(res)).toContain('陆舟')
     })
 
     it('filters characters by role', async () => {
@@ -547,12 +556,15 @@ describe('manage_characters tool', () => {
       expect(CHARACTER_ACTIONS).toEqual([
         'read',
         'track_appearances',
+        'read_knowledge',
+        'update_knowledge',
         'create',
         'batch_create',
         'update',
         'rename',
         'update_relationship',
         'delete',
+        'repair',
       ])
       expect(fullZh.isWriteOperation).toBe(isManageCharactersWrite)
       expect(isManageCharactersWrite({ action: 'create' })).toBe(true)
@@ -562,8 +574,8 @@ describe('manage_characters tool', () => {
     it('rejects every write action and alias in readOnly mode before checking project state', async () => {
       const tool = createManageCharactersTool('zh-CN', rendererAction, { readOnly: true })
       const writeActions = [
-        'create', 'batch_create', 'update', 'rename', 'update_relationship', 'delete',
-        '创建', '新建', '批量创建', '修改', '更新', '改名', '关系维护', '删除', 'archive',
+        'create', 'batch_create', 'update', 'rename', 'update_relationship', 'delete', 'repair',
+        '创建', '新建', '批量创建', '修改', '更新', '改名', '关系维护', '删除', '修复', 'archive',
       ]
 
       for (const action of writeActions) {
@@ -639,6 +651,20 @@ describe('manage_characters tool', () => {
       expect(commitArgs.every(arg => arg.intent === 'manual_edit')).toBe(true)
       expect(commitArgs.find(arg => arg.renames)?.renames).toEqual([{ originalName: '陆舟', newName: '陆问天' }])
       expect(emittedActions).toContainEqual({ type: 'refresh_blueprint' })
+    })
+
+    it('repairs an inconsistent roster from the current cards and tells the agent to retry the write', async () => {
+      mockSnapshot.status = 'inconsistent'
+      mockSnapshot.migrationState = 'ready'
+      vi.mocked(CharacterRosterRepository.commit).mockReturnValue({
+        snapshot: { ...mockSnapshot, status: 'ready', revision: 4 },
+      } as never)
+      const tool = createManageCharactersTool('zh-CN', rendererAction)
+      const res = await tool.execute('repair-1', { action: 'repair' })
+      expect(textOf(res)).toContain('请重试刚才失败的角色写入')
+      expect(CharacterRosterRepository.commit).toHaveBeenCalledWith(expect.objectContaining({
+        intent: 'roster_repair',
+      }))
     })
   })
 })

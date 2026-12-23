@@ -25,7 +25,7 @@ import { useEditorDraftLedgerStore } from '../../stores/editor-draft-ledger-stor
 import { useEditorStore } from '../../stores/editor-store'
 import { saveDirtyEditorChangesForExit } from '../../stores/editor-store'
 import { countUnsavedEditorItems } from '../../shared/editor-unsaved'
-import { discardAllEditorChanges } from '../../stores/editor-discard'
+import { discardAllEditorChanges } from '../../application/editor/editor-discard'
 import { useLayoutStore } from '../../stores/layout-store'
 import { APP_BRAND } from '../../shared/brand'
 import { publicAssetUrl } from '../../shared/public-asset'

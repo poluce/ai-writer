@@ -5,6 +5,7 @@ import {
 } from '../context'
 import { formatRole } from '../format'
 import { isNonEmptyBatchList, planBatchCreate, planCreateEntry } from '../plans'
+import { availableCharacterNames } from '../recovery'
 import { commitManualRosterSnapshot, emitRosterRefresh, readRosterSnapshot } from '../roster'
 import type { ManageCharactersParams } from '../schema'
 
@@ -15,7 +16,10 @@ export async function handleCreate(
   const { text, isEn, rendererAction } = context
   const name = (params.name || params.character_name || '').trim()
   if (!name) {
-    throw new Error(text('创建角色必须提供角色名 name', 'Character name is required for create'))
+    throw new Error(text(
+      '创建角色必须提供角色名 name。',
+      'Character name is required for create.',
+    ))
   }
 
   const snapshot = readRosterSnapshot()
@@ -24,7 +28,10 @@ export async function handleCreate(
     if (plan.reason === 'already_exists') {
       throw new Error(text(`角色「${plan.name}」已存在，如需修改请使用 action: "update"`, `Character "${plan.name}" already exists`))
     }
-    throw new Error(text(`关系目标角色「${plan.target}」不存在`, `Relationship target "${plan.target}" does not exist`))
+    throw new Error(text(
+      `关系目标角色「${plan.target}」不存在。当前可用角色：${availableCharacterNames(snapshot.entries, isEn)}。`,
+      `Relationship target "${plan.target}" does not exist. Available characters: ${availableCharacterNames(snapshot.entries, isEn)}.`,
+    ))
   }
 
   commitManualRosterSnapshot(snapshot, [...snapshot.entries, plan.entry])
@@ -46,19 +53,31 @@ export async function handleBatchCreate(
   const { text, isEn, rendererAction } = context
   const batchList = params.characters
   if (!isNonEmptyBatchList(batchList)) {
-    throw new Error(text('batch_create 必须提供非空的 characters 角色列表', 'characters array is required for batch_create'))
+    throw new Error(text(
+      'batch_create 必须提供非空的 characters 角色列表。',
+      'characters array is required for batch_create.',
+    ))
   }
 
   const snapshot = readRosterSnapshot()
   const plan = planBatchCreate(snapshot.entries, batchList)
   if (!plan.ok) {
     if (plan.reason === 'empty_name') {
-      throw new Error(text('批量创建中存在角色名为空的条目', 'Character name cannot be empty in batch_create'))
+      throw new Error(text(
+        '批量创建中存在角色名为空的条目',
+        'Character name cannot be empty in batch_create',
+      ))
     }
     if (plan.reason === 'duplicate_name') {
-      throw new Error(text(`角色名「${plan.name}」重复或已存在`, `Character name "${plan.name}" already exists or is duplicated in batch`))
+      throw new Error(text(
+        `角色名「${plan.name}」重复或已存在。`,
+        `Character name "${plan.name}" already exists or is duplicated in batch.`,
+      ))
     }
-    throw new Error(text(`角色「${plan.entryName}」的关系目标「${plan.target}」既不存在于已有名单，也不在本次批量列表中`, `Relationship target "${plan.target}" not found`))
+    throw new Error(text(
+      `角色「${plan.entryName}」的关系目标「${plan.target}」既不存在于已有名单，也不在本次批量列表中`,
+      `Relationship target "${plan.target}" for "${plan.entryName}" was not found in the current roster or this batch.`,
+    ))
   }
 
   commitManualRosterSnapshot(snapshot, [...snapshot.entries, ...plan.entries])

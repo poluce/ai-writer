@@ -43,6 +43,16 @@ import {
   type SecureFileCapability,
 } from '../security/windows-safe-file-system'
 import type { AnyAgentTool } from './tool-types'
+import {
+  assertNotProjectInformationProjection,
+  captureWatchedPathFingerprints,
+  compareWatchedPathFingerprints,
+  projectionFileWasMutated,
+  readProjectionSnapshot,
+  recordWatchedFileChange,
+  restoreProjectionSnapshot,
+} from '../services/project-file-watch'
+import { capturePiProjectContext } from './project-context'
 
 /** 没写 timeout 的命令按这个上限跑，避免一条命令把会话挂死。 */
 export const DEFAULT_COMMAND_TIMEOUT_SECONDS = 120
@@ -68,7 +78,7 @@ function defineExecutionTool<TParameters extends TSchema, TDetails>(
 function requireRuntimeEnv(env: ExecutionEnv | null, toolName: string): ExecutionEnv {
   if (!env) {
     throw new Error(
-      `The ${toolName} tool is unavailable because no execution environment is attached. Open a project before using it.`,
+      `The ${toolName} tool is unavailable because no execution environment is attached. Open a project before using it`,
     )
   }
   return env
@@ -84,7 +94,7 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
 
 function requirePath(value: unknown, toolName: string): string {
   if (typeof value !== 'string' || value.length === 0) {
-    throw new Error(`${toolName} requires a non-empty path.`)
+    throw new Error(`${toolName} requires a non-empty path`)
   }
   return value
 }
@@ -201,10 +211,13 @@ function createWriteTool(env: ExecutionEnv | null): AnyAgentTool {
       const context = runtimeContext(signal)
       throwIfAborted(signal)
       const targetPath = requirePath(params.path, 'write')
-      if (typeof params.content !== 'string') throw new Error('write requires string content.')
+      if (typeof params.content !== 'string') throw new Error('write requires string content')
       const absolutePath = await resolveToolPath(activeEnv, targetPath, context)
+      const projectRoot = capturePiProjectContext()?.rootPath ?? activeEnv.cwd
+      assertNotProjectInformationProjection(projectRoot, absolutePath)
       const writeResult = await activeEnv.writeFile(absolutePath, params.content, context)
       if (!writeResult.ok) throw writeResult.error
+      recordWatchedFileChange(absolutePath, { projectRoot })
       return {
         content: [{ type: 'text' as const, text: `Successfully wrote to ${targetPath}` }],
         details: undefined,
@@ -342,8 +355,8 @@ function applyEditsToNormalizedContent(
     const matchIndex = normalizedContent.indexOf(edit.oldText)
     if (matchIndex === -1) {
       throw new Error(totalEdits === 1
-        ? `Could not find the exact text in ${targetPath}. The oldText must match exactly including all whitespace and newlines.`
-        : `Could not find edits[${editIndex}] in ${targetPath}. The oldText must match exactly including all whitespace and newlines.`)
+        ? `Could not find the exact text in ${targetPath}. The oldText must match exactly including all whitespace and newlines`
+        : `Could not find edits[${editIndex}] in ${targetPath}. The oldText must match exactly including all whitespace and newlines`)
     }
     const occurrences = countOccurrences(normalizedContent, edit.oldText)
     if (occurrences > 1) {
@@ -414,8 +427,11 @@ function createEditTool(env: ExecutionEnv | null): AnyAgentTool {
       const { newContent, firstChangedLine } = applyEditsToNormalizedContent(normalizedContent, edits, targetPath)
       const finalContent = bom + restoreLineEndings(newContent, originalEnding)
       throwIfAborted(signal)
+      const projectRoot = capturePiProjectContext()?.rootPath ?? activeEnv.cwd
+      assertNotProjectInformationProjection(projectRoot, absolutePath)
       const writeResult = await activeEnv.writeFile(absolutePath, finalContent, context)
       if (!writeResult.ok) throw editAccessError(targetPath, writeResult.error)
+      recordWatchedFileChange(absolutePath, { projectRoot })
 
       return {
         content: [{ type: 'text' as const, text: `Successfully replaced ${edits.length} block(s) in ${targetPath}.` }],
@@ -466,10 +482,13 @@ function createBashTool(env: ExecutionEnv | null): AnyAgentTool {
       throwIfAborted(signal)
       const command = params.command
       if (typeof command !== 'string' || command.trim().length === 0) {
-        throw new Error('bash requires a non-empty command.')
+        throw new Error('bash requires a non-empty command')
       }
       validateTimeout(params.timeout)
       const timeout = params.timeout ?? DEFAULT_COMMAND_TIMEOUT_SECONDS
+      const projectRoot = capturePiProjectContext()?.rootPath ?? activeEnv.cwd
+      const watchedBefore = captureWatchedPathFingerprints(projectRoot)
+      const projectionBefore = readProjectionSnapshot(projectRoot)
 
       let view: ShellOutputView | undefined
       const result = await activeEnv.exec(command, {
@@ -520,6 +539,12 @@ function createBashTool(env: ExecutionEnv | null): AnyAgentTool {
           outputText += `\n\n[Showing lines ${startLine}-${endLine} of ${capture.truncation.totalLines} (${formatSize(DEFAULT_MAX_BYTES)} limit).${fullOutput}]`
         }
       }
+
+      if (projectionFileWasMutated(projectRoot, projectionBefore?.content ?? null)) {
+        restoreProjectionSnapshot(projectRoot, projectionBefore)
+        throw new Error('项目信息.md / Project Information.md 是项目事实的只读投影。bash 不能改写该文件；请到《作品设定》修改这些事实。')
+      }
+      compareWatchedPathFingerprints(watchedBefore, projectRoot)
 
       if (!result.ok) {
         const status = result.error.code === 'timeout'

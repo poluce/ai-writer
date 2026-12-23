@@ -27,35 +27,13 @@ export const LEGACY_DATABASE_IMPORTERS: ReadonlySet<string> = new Set([])
 export const LEGACY_UI_STORE_EDGES: ReadonlySet<string> = new Set([])
 
 /**
- * R11（P5）store→store 运行时值边基线：从 23 条降至 9 条，只减不增。
+ * R11 store→store 运行时值边基线：已清零，只减不增。
  *
  * 纯账本/改名/章节卡/快照/未保存计数逻辑已下沉到 src/shared/**；语言读取改为
- * locale-store 投影到 src/shared/active-locale.ts 的只读快照。剩余每条边都是
- * 仍需跨 store 协调的行为，新代码必须通过 shared 纯逻辑、组合根端口或应用层
- * 编排实现，不得向本集合添加条目。
+ * locale-store 投影到 src/shared/active-locale.ts 的只读快照。助手模型路由、
+ * 放弃编辑、项目打开后的侧栏切换、领域账本读写、修稿 Tab 结算，以及
+ * editor-store 对后台账本的打开/关闭/退出保存协调，都改走组合根端口或
+ * 应用层用例。新代码必须通过 shared 纯逻辑、组合根端口或应用层编排实现，
+ * 不得向本集合添加条目。
  */
-export const LEGACY_STORE_STORE_EDGES: ReadonlySet<string> = new Set([
-  // 助手模型/思考档选择需要把选择持久化进 llm-store 的环节路由并读取模型目录；
-  // 尚无对应的应用层端口，保留为跨域运行时协调。
-  'src/stores/agent-store.ts -> src/stores/llm-store.ts [value]',
-  // 角色卡 store 通过 editor-store 的组合写入器/读取适配访问后台草稿账本；
-  // 账本与编辑器 Tab 的统一门面在 editor-store，避免直接依赖 ledger store。
-  'src/stores/character-store.ts -> src/stores/editor-store.ts [value]',
-  // 修稿合并必须在第一次 await 前冻结可见草稿 Tab，并在回执后结算同一 Tab；
-  // 纯快照逻辑已抽到 shared/editor-tab-snapshot，剩余同步协调仍由 draft-store
-  // 直接调用 editor-store 完成（尚无编辑器快照端口）。
-  'src/stores/draft-store.ts -> src/stores/editor-store.ts [value]',
-  // 放弃编辑是跨 store 用例：仍需关闭 Tab、恢复角色/项目保存基准并清理账本。
-  // 它留在 store 层是因为组件直接调用；其中的纯账本逻辑已下沉 shared。
-  'src/stores/editor-discard.ts -> src/stores/character-store.ts [value]',
-  'src/stores/editor-discard.ts -> src/stores/editor-store.ts [value]',
-  'src/stores/editor-discard.ts -> src/stores/project-store.ts [value]',
-  // editor-store 是 Tab 生命周期与后台草稿账本的统一协调者；组合写入器与
-  // 账本读取门面都依赖此边，构成剩余 store 跨域读写的核心。
-  'src/stores/editor-store.ts -> src/stores/editor-draft-ledger-store.ts [value]',
-  // 项目 store 通过 editor-store 门面读写小说配置后台草稿账本。
-  'src/stores/project-store.ts -> src/stores/editor-store.ts [value]',
-  // 项目成功打开后动态展开侧边栏并切到项目结构视图；这是 UI 副作用，理想
-  // 形态是应用层项目生命周期端口，当前无对应端口，保留并单独记录。
-  'src/stores/project-store.ts -> src/stores/layout-store.ts [value]',
-])
+export const LEGACY_STORE_STORE_EDGES: ReadonlySet<string> = new Set([])

@@ -12,7 +12,7 @@ import type { ChapterBlueprint } from '../../../../src/services/blueprint-domain
 import {
   discardAndCloseEditorTab,
   discardCurrentProjectEditorChanges,
-} from '../../../../src/stores/editor-discard'
+} from '../../../../src/application/editor/editor-discard'
 import { useCharacterStore, type CharacterCard } from '../../../../src/stores/character-store'
 import { useEditorDraftLedgerStore } from '../../../../src/stores/editor-draft-ledger-store'
 import { resetEditorSessionStores, useEditorStore } from '../../../../src/stores/editor-store'
@@ -74,6 +74,7 @@ function character(name: string, notes = ''): CharacterCard {
   return {
     name,
     role: 'protagonist',
+    stance: 'aligned',
     gender: '',
     age: '',
     appearance: '',

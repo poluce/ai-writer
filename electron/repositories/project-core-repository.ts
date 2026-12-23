@@ -17,6 +17,14 @@ import type {
     ProjectCoreSynopsisCommitRequest,
     ProjectCoreSynopsisExpected,
 } from '../../src/shared/contracts/project-core'
+import {
+    architectureFieldsChanged,
+    classifyProjectCoreWrite,
+    projectInformationFieldsChanged,
+    requestProjectInformationProjectionSync,
+    snapshotProjectInformation,
+    UpdateLedgerRepository,
+} from './update-ledger-repository'
 
 export type {
     ProjectCoreData,
@@ -116,6 +124,7 @@ export class ProjectCoreRepository {
       INSERT OR IGNORE INTO project_core (id, project_name, writing_language)
       VALUES ('main', ?, ?)
     `).run(projectName, writingLanguage)
+        UpdateLedgerRepository.ensureInitialized()
     }
 
     /** 更新项目配置（传入部分字段即可） */
@@ -170,6 +179,9 @@ export class ProjectCoreRepository {
 
         if (setClauses.length === 0) return
 
+        const before = ProjectCoreRepository.get()
+        const classified = classifyProjectCoreWrite(data)
+
         // 追加 updated_at
         setClauses.push("updated_at = datetime('now')")
         values.push('main')
@@ -177,6 +189,20 @@ export class ProjectCoreRepository {
         db.prepare(`
       UPDATE project_core SET ${setClauses.join(', ')} WHERE id = ?
     `).run(...values)
+
+        const after = ProjectCoreRepository.get()
+        if (classified.projectInformation && projectInformationFieldsChanged(
+            snapshotProjectInformation(before),
+            snapshotProjectInformation(after),
+        )) {
+            UpdateLedgerRepository.recordProjectInformationChange()
+        } else if (Object.hasOwn(data, 'writingLanguage')) {
+            // 写作语言不进入项目信息通知，但投影文件名随语言切换，需要重同步。
+            requestProjectInformationProjectionSync()
+        }
+        if (classified.architecture && architectureFieldsChanged(before, after)) {
+            UpdateLedgerRepository.recordArchitectureChange()
+        }
     }
 
     static commitSynopsis(request: ProjectCoreSynopsisCommitRequest): boolean {
@@ -212,6 +238,9 @@ export class ProjectCoreRepository {
             expected.narrativePov,
             expected.globalGuidance,
         )
+        if (result.changes === 1) {
+            UpdateLedgerRepository.recordArchitectureChange()
+        }
         return result.changes === 1
     }
 

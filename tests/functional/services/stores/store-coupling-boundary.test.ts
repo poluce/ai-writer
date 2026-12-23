@@ -7,6 +7,8 @@ import { useEditorDraftLedgerStore } from '../../../../src/stores/editor-draft-l
 import {
   composeEditorDraftTabWriter,
   readEditorDraftLedger,
+} from '../../../../src/services/ports/editor-draft-ledger-port'
+import {
   resetEditorSessionStores,
   useEditorStore,
 } from '../../../../src/stores/editor-store'
@@ -79,7 +81,7 @@ describe('状态仓库之间的耦合边界与只允许减少的例外清单', (
       .toBeUndefined()
   })
 
-  it('exposes the editor draft ledger through the editor-store facade for cross-store callers', () => {
+  it('reads and writes background draft ledgers through the composition-root port', () => {
     useEditorStore.setState({
       tabs: [{ id: 'config', name: '小说配置', type: 'config', projectKey: PROJECT_A }],
       activeTabId: 'config',

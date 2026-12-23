@@ -1,7 +1,6 @@
 import type { NovelConfig } from '../../../shared/ipc-channels'
 import type { NovelConfigFieldKey } from '../../../shared/novel-config-fields'
 import type { I18nText } from '../../i18n/use-i18n'
-import { NovelConfigDisciplineSection } from './NovelConfigDisciplineSection'
 import { NovelConfigDocSection } from './NovelConfigDocSection'
 import {
   EMPTY_COPY,
@@ -20,11 +19,11 @@ export interface NovelConfigDocumentProps {
   setEditingField: (field: ProseFieldKey | null) => void
   update: <K extends keyof NovelConfig>(key: K, value: NovelConfig[K]) => void
   onAskAssistant: (fieldKey: NovelConfigFieldKey) => void
-  handleFieldClear: (fieldKey: ProseFieldKey, fieldLabel: string) => Promise<void>
+  scopeSection: string
 }
 
 /**
- * 设定文档正文：核心大纲 → 世界观 → 金手指（可选）→ 主角人设 → 写作纪律。
+ * 设定文档正文：核心大纲 → 世界观 → 金手指（可选）→ 主角人设 → 写作要求 → 文风配置。
  * 字段渲染顺序与「补齐设定」的查找顺序一致。
  */
 export function NovelConfigDocument({
@@ -37,7 +36,7 @@ export function NovelConfigDocument({
   setEditingField,
   update,
   onAskAssistant,
-  handleFieldClear,
+  scopeSection,
 }: NovelConfigDocumentProps) {
   const contextFor = (field: NovelConfigFieldKey): string => (
     buildNovelConfigContextHint(field, config, text)
@@ -59,9 +58,9 @@ export function NovelConfigDocument({
         onDone={() => setEditingField(null)}
         onChange={value => update('coreOutline', value)}
         onGenerate={() => onAskAssistant('coreOutline')}
-        onClear={() => void handleFieldClear('coreOutline', text('核心大纲', 'Core outline'))}
         text={text}
         locale={locale}
+        scope={scopeSection === NOVEL_CONFIG_FIELD_IDS.coreOutline}
       />
       <NovelConfigDocSection
         id={NOVEL_CONFIG_FIELD_IDS.worldSetting}
@@ -77,9 +76,9 @@ export function NovelConfigDocument({
         onDone={() => setEditingField(null)}
         onChange={value => update('worldSetting', value)}
         onGenerate={() => onAskAssistant('worldSetting')}
-        onClear={() => void handleFieldClear('worldSetting', text('世界观 / 初始设定', 'World / initial setting'))}
         text={text}
         locale={locale}
+        scope={scopeSection === NOVEL_CONFIG_FIELD_IDS.worldSetting}
       />
       {goldenFingerEnabled && (
         <NovelConfigDocSection
@@ -96,9 +95,9 @@ export function NovelConfigDocument({
           onDone={() => setEditingField(null)}
           onChange={value => update('goldenFinger', value)}
           onGenerate={() => onAskAssistant('goldenFinger')}
-          onClear={() => void handleFieldClear('goldenFinger', text('金手指 / 核心卖点', 'Protagonist advantage / core hook'))}
           text={text}
           locale={locale}
+          scope={scopeSection === NOVEL_CONFIG_FIELD_IDS.goldenFinger}
         />
       )}
       <NovelConfigDocSection
@@ -115,24 +114,46 @@ export function NovelConfigDocument({
         onDone={() => setEditingField(null)}
         onChange={value => update('protagonistProfile', value)}
         onGenerate={() => onAskAssistant('protagonistProfile')}
-        onClear={() => void handleFieldClear('protagonistProfile', text('主角人设', 'Protagonist profile'))}
         text={text}
         locale={locale}
+        scope={scopeSection === NOVEL_CONFIG_FIELD_IDS.protagonistProfile}
       />
 
-      <NovelConfigDisciplineSection
-        config={config}
+      <NovelConfigDocSection
+        id={NOVEL_CONFIG_FIELD_IDS.globalGuidance}
+        title={text('写作要求', 'Writing rules')}
+        value={config.globalGuidance}
+        editing={editingField === 'globalGuidance'}
+        placeholder={text('跨章节长期有效的规则……', 'Stable cross-chapter rules…')}
+        emptyTitle={text(EMPTY_COPY.globalGuidance[0], EMPTY_COPY.globalGuidance[2])}
+        emptyCopy={text(EMPTY_COPY.globalGuidance[1], EMPTY_COPY.globalGuidance[3])}
+        emptyGenerateLabel={text('生成写作要求', 'Generate rules')}
+        context={contextFor('globalGuidance')}
+        onEdit={() => startEditing('globalGuidance')}
+        onDone={() => setEditingField(null)}
+        onChange={value => update('globalGuidance', value)}
+        onGenerate={() => onAskAssistant('globalGuidance')}
         text={text}
         locale={locale}
-        editingField={editingField}
-        startEditing={startEditing}
-        setEditingField={setEditingField}
-        update={update}
-        onAskAssistant={onAskAssistant}
-        onClearGlobal={() => void handleFieldClear('globalGuidance', text('全局写作要求', 'Global writing guidance'))}
-        onClearStyle={() => void handleFieldClear('writingStyle', text('文风配置', 'Writing style'))}
-        onClearReference={() => void handleFieldClear('referenceWorks', text('参考作品', 'Reference works'))}
-        contextFor={contextFor}
+        scope={scopeSection === NOVEL_CONFIG_FIELD_IDS.globalGuidance}
+      />
+      <NovelConfigDocSection
+        id={NOVEL_CONFIG_FIELD_IDS.writingStyle}
+        title={text('文风配置', 'Writing style')}
+        value={config.writingStyle || ''}
+        editing={editingField === 'writingStyle'}
+        placeholder={text('节奏、对话、描写密度……', 'Pacing, dialogue, and descriptive density…')}
+        emptyTitle={text(EMPTY_COPY.writingStyle[0], EMPTY_COPY.writingStyle[2])}
+        emptyCopy={text(EMPTY_COPY.writingStyle[1], EMPTY_COPY.writingStyle[3])}
+        emptyGenerateLabel={text('生成文风配置', 'Generate style')}
+        context={contextFor('writingStyle')}
+        onEdit={() => startEditing('writingStyle')}
+        onDone={() => setEditingField(null)}
+        onChange={value => update('writingStyle', value)}
+        onGenerate={() => onAskAssistant('writingStyle')}
+        text={text}
+        locale={locale}
+        scope={scopeSection === NOVEL_CONFIG_FIELD_IDS.writingStyle}
       />
     </div>
   )

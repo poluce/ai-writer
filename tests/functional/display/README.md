@@ -29,6 +29,9 @@
 | `display-probe.ts` | 真实渲染测量辅助：解析最终颜色、计算无障碍对比度、合成半透明背景、把有限时长动画推进到终态。不读取源码文本。 |
 | `theme-and-dialog.browser.tsx` | 主题/对比度与阻塞式错误提示（`alertError` 公共接口）的可访问信息和紧凑视口布局。 |
 | `layout-and-states.browser.tsx` | 响应式切换器、状态栏长项目名截断、Markdown 宽表格/长代码包容、流式光标、工作流运行/失败/跳过状态、空态居中与换行。 |
+| `novel-settings-page-gutter.browser.tsx` | 作品设定文档卡片与编辑区上沿、左右沿之间只保留较窄空隙；编辑区拉宽后卡片和正文一起铺开。 |
+| `novel-settings-header.browser.tsx` | 作品设定页头收成两行：完成时只留完成数，未齐时才显示补齐设定和待补项。 |
+| `novel-settings-document-scroll.browser.tsx` | 作品设定滚动时页头和左侧目录保持不动，当前章节标题停在正文顶部。 |
 
 根目录新增用例均为真实浏览器测试（`*.browser.tsx`）；迁入的旧测试还包含 Node 环境中的样式变量、
 主题/语言状态仓库等用例（位于子目录）。新增浏览器显示验收需要真实布局和浏览器尺寸变化通知接口
@@ -58,7 +61,7 @@ node node_modules/vitest/vitest.mjs run --config vitest.browser.config.ts tests/
 今后若新增纯显示模型 `.test.ts`，使用 `pnpm exec vitest run tests/functional/display` 运行 Node 部分；
 浏览器用例仍需上面的浏览器测试配置。
 
-## 覆盖的显示行为（15 个用例）
+## 覆盖的显示行为（18 个用例）
 
 ### `theme-and-dialog.browser.tsx`（5）
 
@@ -88,6 +91,19 @@ node node_modules/vitest/vitest.mjs run --config vitest.browser.config.ts tests/
   同时保留带序号步骤名；英文界面下该行不残留中文。
 - `EmptyState` 在 320×180 面板中把 32px 图标与长消息整体居中（水平/垂直中心误差 ≤1px），
   图标在消息上方，消息自动换行且不溢出面板。
+
+### `novel-settings-page-gutter.browser.tsx`（1）
+
+- 打开作品设定后，文档卡片与编辑区上沿的空隙不超过 12 像素，与左右沿的空隙不超过 14 像素，同时仍保留可见边距。
+
+### `novel-settings-header.browser.tsx`（2）
+
+- 设定全部填写后，标题和「编辑」在同一行；页头显示 `6 / 6`，不再出现「设定完成」「全部设定已填写」「自动保存」「补齐设定」和「编辑作品坐标」；页头「编辑」使用实心按钮，比正文里的编辑更醒目；坐标按类型、受众、结构、视角、语言、篇幅分组显示。
+- 仍有空字段时，页头显示「补齐设定」、完成数和「待补」项。
+
+### `novel-settings-document-scroll.browser.tsx`（1）
+
+- 正文足够长时，滚动右侧设定内容后，页头、左侧目录和当前章节标题的位置不变，正文上移；进入下一目录后，顶部标题原地换成下一节，切换过程中不会同时出现两个章节标题。
 
 ## 如何新增或修改测试
 

@@ -6,6 +6,7 @@ import { ensureCharacterRosterSchema } from './character-roster-schema'
 import { clearBlueprintFactsWithinTransaction } from './blueprint-repository'
 import { IdempotencyRepository, IDEMPOTENCY_SCOPES } from './idempotency-repository'
 import { ensureIdempotencySchema } from './idempotency-schema'
+import { UpdateLedgerRepository } from './update-ledger-repository'
 
 export type ProjectClearScope = 'creativeFields' | 'blueprints' | 'generatedText'
 
@@ -144,6 +145,14 @@ export class ProjectClearRepository {
             })
 
             tx()
+            if (options.blueprints) {
+                UpdateLedgerRepository.recordBlueprintChange([])
+            }
+            if (options.creativeFields) {
+                UpdateLedgerRepository.recordProjectInformationChange()
+                UpdateLedgerRepository.recordArchitectureChange()
+                UpdateLedgerRepository.recordCharactersChange()
+            }
             removeMovedFiles(movedFiles)
             return { cleared, physicalFilesDeleted: movedFiles.length }
         } catch (error) {

@@ -46,6 +46,7 @@ function installIpc(): ReturnType<typeof vi.fn> {
         success: true,
         prompt: '真实拼接的系统提示词',
         blocks: [
+          { kind: 'agents_file', label: '规则文档（规则文档.md）', source: 'auto', editable: false, chars: 8, text: '## 规则文档\n对白短句' },
           { kind: 'project_facts', label: '项目信息', source: 'auto', editable: false, chars: 12, text: '项目名称: 潮门' },
           { kind: 'hard_rules', label: '软件硬规则', source: 'builtin', editable: true, chars: 10, text: '硬规则' },
           { kind: 'identity', label: '助手身份', source: 'builtin', editable: true, chars: 10, text: '身份' },
@@ -155,7 +156,7 @@ describe('assistant settings page', () => {
     await expect.element(page.getByText('真实拼接的系统提示词')).toBeVisible()
   })
 
-  it('shows only project facts under the project scope', async () => {
+  it('shows project rules and project facts under the project scope', async () => {
     installIpc()
     useProjectStore.setState({
       currentProject: {
@@ -171,9 +172,15 @@ describe('assistant settings page', () => {
       await page.getByRole('button', { name: '本项目' }).click()
     })
 
+    await expect.element(page.getByRole('button', { name: /规则文档/ })).toBeVisible()
     await expect.element(page.getByRole('button', { name: /项目信息/ })).toBeVisible()
     expect(page.getByRole('button', { name: /软件硬规则/ }).elements()).toHaveLength(0)
-    await expect.element(page.getByText('由项目数据自动生成，随设定实时更新，不可编辑。')).toBeVisible()
+    await expect.element(page.getByText('读取项目根目录 规则文档.md。文件默认为空，可直接改写。非空内容只在会话重新加载或压缩后进入系统提示；之后的更新由助手用 read_file 读取。')).toBeVisible()
+    await expect.element(page.getByText('对白短句')).toBeVisible()
+    await act(async () => {
+      await page.getByRole('button', { name: /项目信息/ }).click()
+    })
+    await expect.element(page.getByText('由项目数据自动生成，随设定实时更新，不可编辑。这段内容不进入系统提示。')).toBeVisible()
     await expect.element(page.getByText('项目名称: 潮门')).toBeVisible()
 
     // 回到全局，恢复之前选中的模块列表。

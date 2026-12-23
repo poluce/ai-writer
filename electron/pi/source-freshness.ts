@@ -29,6 +29,7 @@ export const SOURCE_FRESHNESS_TRACKED_READS: ReadonlySet<string> = new Set([
   'read_continuity_facts',
   'read_narrative_threads',
   'read_project_state',
+  'read_project_information',
   'read_file',
   'manage_characters',
   'manage_drafts',
@@ -104,6 +105,7 @@ export function describeSourceRead(
       read_continuity_facts: '连续性事实',
       read_narrative_threads: '叙事线索',
       read_project_state: '项目状态',
+      read_project_information: '项目信息',
       read_file: `文件 ${path || '(未命名)'}`,
       manage_characters: '人物档案',
       manage_drafts: `第 ${chapter || '?'} 章草稿`,
@@ -114,6 +116,7 @@ export function describeSourceRead(
       read_continuity_facts: 'Continuity facts',
       read_narrative_threads: 'Narrative threads',
       read_project_state: 'Project state',
+      read_project_information: 'Project information',
       read_file: `File ${path || '(unnamed)'}`,
       manage_characters: 'Character roster',
       manage_drafts: `Chapter ${chapter || '?'} draft`,
@@ -216,7 +219,7 @@ export class SourceFreshnessGuard {
   }
 }
 
-/** 拒绝写入时返回给模型的说明：说清哪条源信息变了、下一步该读什么。 */
+/** 拒绝写入时返回给模型的说明：说清哪条源信息变了。 */
 export function formatFreshnessRefusal(
   violations: readonly FreshnessViolation[],
   language: WritingLanguage,

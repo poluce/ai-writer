@@ -359,6 +359,23 @@ describe.runIf(process.platform === 'win32')('Windows 上按已打开目录的�
       .resolves.toEqual([{ name: 'chapter.txt', isDirectory: false }])
   }, REAL_WINDOWS_MULTI_HELPER_TIMEOUT_MS)
 
+  it('renames and deletes a project file through the secure helper', async () => {
+    const fixture = fixtureRoot()
+    const selectedRoot = path.join(fixture, 'selected')
+    fs.mkdirSync(selectedRoot)
+    const safeFileSystem = createWindowsSafeFileSystem()
+    const source = capability(selectedRoot, 'notes.md')
+    const renamed = capability(selectedRoot, 'research.md')
+
+    await safeFileSystem.writeTextAtomically(source, 'notes')
+    await safeFileSystem.rename(source, renamed)
+    await expect(safeFileSystem.readText(renamed)).resolves.toBe('notes')
+    await expect(safeFileSystem.exists(source)).resolves.toBe(false)
+
+    await safeFileSystem.remove(renamed)
+    await expect(safeFileSystem.exists(renamed)).resolves.toBe(false)
+  }, REAL_WINDOWS_MULTI_HELPER_TIMEOUT_MS)
+
   it('cancels a prepared atomic replacement when the main-process commit guard rejects it', async () => {
     const fixture = fixtureRoot()
     const selectedRoot = path.join(fixture, 'selected')
