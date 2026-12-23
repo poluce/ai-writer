@@ -11,12 +11,15 @@
  *   if (ok) { ... }
  */
 
-import { createRoot } from 'react-dom/client'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { Button } from './Button'
 import { useI18n } from '../i18n/use-i18n'
-
-// ===== 内部组件 =====
+import {
+  imperativeBackdropAnimation,
+  imperativeDialogAnimation,
+  mountImperativeModal,
+  useImperativeModalChrome,
+} from './ImperativeModalHost'
 
 interface ConfirmOptions {
   title?: string
@@ -32,12 +35,6 @@ interface ConfirmDialogProps extends ConfirmOptions {
   onResolve: (value: boolean) => void
 }
 
-function overlayAnimation(overlay: boolean | undefined, isExiting: boolean): string | undefined {
-  if (!overlay) return undefined
-  if (isExiting) return 'backdrop-exit 0.15s ease-out both'
-  return 'backdrop-enter 0.25s ease-out both'
-}
-
 function ConfirmDialog({
   title,
   message,
@@ -50,44 +47,21 @@ function ConfirmDialog({
   const resolvedTitle = title ?? text('确认操作', 'Confirm action')
   const resolvedConfirmText = confirmText ?? text('确认', 'Confirm')
   const resolvedCancelText = cancelText ?? text('取消', 'Cancel')
-  const [isExiting, setIsExiting] = useState(false)
-  const confirmBtnRef = useRef<HTMLButtonElement>(null)
-  const dialogRef = useRef<HTMLDivElement>(null)
-
-  const handleConfirm = () => {
-    setIsExiting(true)
-    setTimeout(() => onResolve(true), 200)
-  }
+  const cancelActionRef = useRef<() => void>(() => {})
+  const { isExiting, beginExit, primaryButtonRef, dialogRef } = useImperativeModalChrome({
+    onEscape: () => cancelActionRef.current(),
+    overlay,
+    onOutsidePointer: () => cancelActionRef.current(),
+  })
 
   const handleCancel = useCallback(() => {
-    setIsExiting(true)
-    setTimeout(() => onResolve(false), 200)
-  }, [onResolve])
+    beginExit(() => onResolve(false))
+  }, [beginExit, onResolve])
+  cancelActionRef.current = handleCancel
 
-  // 进场聚焦确认按钮
-  useEffect(() => {
-    confirmBtnRef.current?.focus()
-  }, [])
-
-  // ESC 关闭（等同取消）
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleCancel()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [handleCancel])
-
-  useEffect(() => {
-    if (overlay) return
-    const onPointer = (event: MouseEvent) => {
-      if (dialogRef.current && !dialogRef.current.contains(event.target as Node)) {
-        handleCancel()
-      }
-    }
-    document.addEventListener('mousedown', onPointer)
-    return () => document.removeEventListener('mousedown', onPointer)
-  }, [handleCancel, overlay])
+  const handleConfirm = () => {
+    beginExit(() => onResolve(true))
+  }
 
   return (
     <div
@@ -101,7 +75,7 @@ function ConfirmDialog({
         backgroundColor: overlay ? 'var(--color-backdrop)' : 'transparent',
         backdropFilter: overlay ? 'blur(8px)' : 'none',
         pointerEvents: overlay ? 'auto' : 'none',
-        animation: overlayAnimation(overlay, isExiting),
+        animation: imperativeBackdropAnimation(overlay, isExiting),
       }}
       onClick={overlay ? handleCancel : undefined}
     >
@@ -118,18 +92,13 @@ function ConfirmDialog({
           padding: '20px 24px',
           minWidth: 320,
           maxWidth: 460,
-          /* CSS 动画，使用 both 从而提前应用 0% 关键帧，彻底杜绝闪烁现象 */
-          animation: isExiting
-            ? 'dialog-exit 0.15s ease-out both'
-            : 'dialog-enter 0.25s var(--transition-spring) both'}}
-        onClick={e => e.stopPropagation()}
+          animation: imperativeDialogAnimation(isExiting, '0.25s')}}
+        onClick={event => event.stopPropagation()}
       >
-        {/* 标题 */}
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', marginBottom: 10 }}>
           {resolvedTitle}
         </div>
 
-        {/* 消息体 */}
         <div
           style={{
             fontSize: 12,
@@ -141,13 +110,12 @@ function ConfirmDialog({
           {message}
         </div>
 
-        {/* 按钮区 */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Button variant="ghost" size="sm" onClick={handleCancel}>
             {resolvedCancelText}
           </Button>
           <Button
-            ref={confirmBtnRef}
+            ref={primaryButtonRef}
             variant={danger ? 'destructive' : 'default'}
             size="sm"
             onClick={handleConfirm}
@@ -160,8 +128,6 @@ function ConfirmDialog({
   )
 }
 
-// ===== 公共 API =====
-
 /**
  * 显示确认对话框，返回 Promise<boolean>
  *
@@ -172,27 +138,15 @@ export function confirm(
   message: string,
   options?: Partial<Omit<ConfirmOptions, 'message'>>,
 ): Promise<boolean> {
-  return new Promise(resolve => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
-
-    const root = createRoot(container)
-    const cleanup = (value: boolean) => {
-      root.unmount()
-      document.body.removeChild(container)
-      resolve(value)
-    }
-
-    root.render(
-      <ConfirmDialog
-        message={message}
-        title={options?.title}
-        confirmText={options?.confirmText}
-        cancelText={options?.cancelText}
-        danger={options?.danger}
-        overlay={options?.overlay}
-        onResolve={cleanup}
-      />
-    )
-  })
+  return mountImperativeModal<boolean>(finish => (
+    <ConfirmDialog
+      message={message}
+      title={options?.title}
+      confirmText={options?.confirmText}
+      cancelText={options?.cancelText}
+      danger={options?.danger}
+      overlay={options?.overlay}
+      onResolve={finish}
+    />
+  ))
 }

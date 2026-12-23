@@ -655,6 +655,10 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
                           onChange={value => handleNodeBodyChange(node, value)}
                           ariaLabel={text(`${node.label}的大纲正文`, `Outline body of ${node.label}`)}
                           placeholder={text('写下这个章节区间的结构拐点…', 'Describe the turning points for this chapter range…')}
+                          listenWindowResize
+                          style={{ color: 'var(--color-text-secondary)' }}
+                          onFocus={event => { event.currentTarget.style.backgroundColor = 'var(--color-panel)' }}
+                          onBlur={event => { event.currentTarget.style.backgroundColor = 'transparent' }}
                         />
                       </section>
                     </div>

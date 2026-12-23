@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { ChevronDown, Loader2, Sparkles, Trash2 } from 'lucide-react'
 import { Button } from '../ui/Button'
 import MarkdownContent from '../ui/MarkdownContent'
 import { useI18n } from '../i18n/use-i18n'
+import { AutoGrowTextarea } from './AutoGrowTextarea'
 
 /** 长文本设置文档容器（小说配置 / 故事架构共用）。 */
 export function SettingDocument({ children }: { children: ReactNode }) {
@@ -126,28 +127,22 @@ export function DocumentBody({
   placeholder?: string
   readOnly?: boolean
 }) {
-  const ref = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.max(el.scrollHeight, 72)}px`
-  }, [value])
-
   return (
-    <textarea
-      ref={ref}
+    <AutoGrowTextarea
       value={value}
-      onChange={event => onChange(event.target.value)}
+      onChange={onChange}
       placeholder={placeholder}
+      minHeight={72}
       rows={3}
       readOnly={readOnly}
       className="w-full resize-none bg-transparent px-1 py-2 outline-none"
       style={{
         color: 'var(--color-text)',
-        minHeight: 72,
         fontSize: 13,
         lineHeight: 1.75,
+        overflow: 'visible',
+        overflowY: 'visible',
+        overflowX: 'visible',
       }}
     />
   )

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../src/index.css'
 import { OpenProjectFirstPage } from '../../../../../src/components/panels/OpenProjectFirstPage'
 import { UpdateSection } from '../../../../../src/components/updates/UpdateSection'
-import AIPanel from '../../../../../src/components/panels/AIPanel'
+import AssistantPanel from '../../../../../src/components/panels/AssistantPanel'
 import BottomPanel from '../../../../../src/components/panels/BottomPanel'
 import { useAgentStore } from '../../../../../src/stores/agent-store'
 import { useLayoutStore } from '../../../../../src/stores/layout-store'
@@ -105,7 +105,7 @@ function LocaleShell() {
       <TitleBar />
       <div className="grid h-[660px] grid-cols-[1fr_320px]">
         <OpenProjectFirstPage title="项目" />
-        <AIPanel />
+        <AssistantPanel />
       </div>
       <div className="h-[200px]">
         <BottomPanel />

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect } from 'react'
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from 'react-resizable-panels'
 import { type Theme, useThemeStore } from './stores/theme-store'
-import { useLayoutStore } from './stores/layout-store'
+import { useLayoutStore, type RightView } from './stores/layout-store'
 import { useLLMStore } from './stores/llm-store'
 import { useProjectStore } from './stores/project-store'
 import { useMCPStore } from './stores/mcp-store'
@@ -16,11 +16,8 @@ import AssistantRail from './components/layout/AssistantRail'
 import { resolveAssistantSurface } from './components/layout/assistant-surface'
 import Sidebar from './components/panels/Sidebar'
 import EditorArea from './components/panels/EditorArea'
-import AIPanel from './components/panels/AIPanel'
-import ArchitectPanel from './components/panels/ArchitectPanel'
-import BlueprintPanel from './components/panels/BlueprintPanel'
-import WriterPanel from './components/panels/WriterPanel'
-import ReviewPanel from './components/panels/ReviewPanel'
+import AssistantPanel from './components/panels/AssistantPanel'
+import type { AssistantType } from './shared/agent-conversation-archive'
 import BottomPanel from './components/panels/BottomPanel'
 import { BottomPanelTabs } from './components/panels/BottomPanelTabs'
 import { AssistantSwitcher } from './components/panels/agent/AssistantSwitcher'
@@ -45,6 +42,11 @@ import { isElectron, setZoomLevel } from './services/clients/environment-client'
 import { projectSmokeOpenConfirm, projectSmokeOpenRequest } from './services/clients/project-client'
 import { dialogSelectFolder } from './services/clients/window-client'
 
+
+// eslint-disable-next-line react-refresh/only-export-components
+function assistantTypeForRightView(view: RightView): AssistantType {
+  return view === 'agent' ? 'general' : view
+}
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function resolveSkinBackgroundUrl(skinId: SkinId, customUrl: string | null): string | null {
@@ -312,15 +314,7 @@ export default function App() {
                           {/* 五个助手视图的切换器 */}
                           <AssistantSwitcher />
                           <div className="min-h-0 flex-1 overflow-hidden">
-                            {rightView === 'blueprint'
-                              ? <BlueprintPanel />
-                              : rightView === 'architect'
-                                ? <ArchitectPanel />
-                                : rightView === 'writer'
-                                  ? <WriterPanel />
-                                  : rightView === 'review'
-                                    ? <ReviewPanel />
-                                    : <AIPanel />}
+                            <AssistantPanel assistantType={assistantTypeForRightView(rightView)} />
                           </div>
                         </div>
                       </ErrorBoundary>
