@@ -3,6 +3,7 @@ import { useProjectStore } from '../../stores/project-store'
 import { useI18n } from '../i18n/use-i18n'
 import { ASSISTANT_VIEWS } from '../panels/agent/assistant-views'
 import { resolveAssistantSurface } from './assistant-surface'
+import { HoverTip } from '../ui/HoverTip'
 
 /**
  * 右侧助手栏的收起态图标条。
@@ -30,15 +31,16 @@ export default function AssistantRail() {
         const label = text(zh, en)
         return (
           <div key={id} className="relative">
+            <HoverTip content={label}>
             <button
               type="button"
               className="rail-button"
-              title={label}
               aria-label={label}
               onClick={() => openRightPanel(id)}
             >
               <Icon size={17} strokeWidth={1.7} />
             </button>
+            </HoverTip>
           </div>
         )
       })}

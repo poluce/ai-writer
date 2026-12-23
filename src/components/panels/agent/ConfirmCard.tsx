@@ -17,6 +17,7 @@ import { openChapterFile } from '../sidebar/sidebar-file-openers'
 import ConfigImpactPreview, { useConfigImpactPreview } from './ConfigImpactPreview'
 import DomainProposalDiff, { useDomainProposalPreview } from './DomainProposalDiff'
 import { dbDraftGetLatestWithSession } from '../../../services/clients/draft-client'
+import { HoverTip } from '../../ui/HoverTip'
 
 
 interface Props {
@@ -94,15 +95,16 @@ export default function ConfirmCard({ toolCall }: Props) {
               <span className="text-[var(--color-text-secondary)] font-medium">
                 {text(`第 ${args.chapter_number ?? '？'} 章草稿修改对比`, `Chapter ${args.chapter_number ?? '?'} draft diff`)}
               </span>
+              <HoverTip content={text('在主编辑器中打开并定位到该处对比', 'Open in main editor and jump to this diff')}>
               <button
                 type="button"
                 className="inline-flex items-center gap-1 text-[11px] text-[var(--color-accent)] hover:underline cursor-pointer"
                 onClick={() => void handleViewInDraft()}
-                title={text('在主编辑器中打开并定位到该处对比', 'Open in main editor and jump to this diff')}
               >
                 <ExternalLink size={11} />
                 {text('在草稿中查看行内对比', 'View inline diff in draft')}
               </button>
+              </HoverTip>
             </div>
             <div className="p-2 rounded border border-red-500/30 bg-red-500/10 text-[var(--color-error-text)]">
               <div className="text-[10px] font-semibold mb-0.5">

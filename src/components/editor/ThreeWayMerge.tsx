@@ -12,6 +12,7 @@ import React, { useState, useCallback, useRef, useMemo, useLayoutEffect } from '
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { useI18n } from '../i18n/use-i18n'
+import { HoverTip } from '../ui/HoverTip'
 import './three-way-merge.css'
 
 // ===== 类型定义 =====
@@ -428,13 +429,15 @@ export default function ThreeWayMerge({
                 {/* 右栏（含采用按钮） */}
                 <div className={`twm-cell twm-cell-right ${isApplied ? 'processed' : ''}`}>
                   <div className="twm-hunk-row">
+                    <HoverTip content={isApplied ? '恢复原稿' : '采用修稿'}>
                     <button className={`twm-adopt ${isApplied ? 'adopted' : ''}`}
                       onClick={() => toggleHunk(hunk.index)}
-                      title={isApplied ? '恢复原稿' : '采用修稿'}>
+                      aria-label={isApplied ? '恢复原稿' : '采用修稿'}>
                       {isApplied
                         ? <Check size={14} aria-hidden="true" />
                         : <ArrowLeft size={14} aria-hidden="true" />}
                     </button>
+                    </HoverTip>
                     <div className="twm-hunk-text">
                       <HunkLines lines={hunk.modifiedLines} padCount={rightPad} cls="twm-line-added"
                         emptyLabel={`（删除 ${hunk.originalLines.length} 行）`} />

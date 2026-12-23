@@ -25,6 +25,7 @@ import { useI18n } from '../../i18n/use-i18n'
 import { cn } from '../../../lib/utils'
 import type { AssistantType } from '../../../shared/agent-conversation-archive'
 import { ASSISTANT_UI_COPY } from './assistant-ui-copy'
+import { HoverTip, withHoverTip } from '../../ui/HoverTip'
 
 /** 输入框最大高度（px），超出后框内滚动 */
 const MAX_HEIGHT = 200
@@ -458,14 +459,13 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
             const quoteText = citation.quote ?? ''
             const preview = quoteText.replace(/\s+/g, ' ').trim()
             return (
+              <HoverTip key={citation.id} content={`${location}\n${quoteText}`}>
               <span
-                key={citation.id}
                 className="inline-flex items-center gap-1 max-w-[220px] px-1.5 py-0.5 rounded text-[10px]"
                 style={{
                   backgroundColor: 'var(--color-panel)',
                   border: '1px solid var(--color-accent)',
                   color: 'var(--color-text)'}}
-                title={`${location}\n${quoteText}`}
               >
                 <span className="truncate">
                   {location}
@@ -481,6 +481,7 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
                   <X size={10} />
                 </button>
               </span>
+              </HoverTip>
             )
           })}
         </div>
@@ -488,7 +489,9 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
 
       {/* 输入区域 */}
       <div className="relative w-full">
-          <textarea
+          {withHoverTip(
+            hasProject ? undefined : text('打开项目后可用', 'Open a project to chat'),
+            <textarea
             ref={textareaRef}
             value={inputText}
             onChange={e => handleInputChange(e.target.value)}
@@ -499,7 +502,6 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
                 ? copy.placeholder(text)
                 : text('打开项目后可用', 'Open a project to chat')
             }
-            title={hasProject ? undefined : text('打开项目后可用', 'Open a project to chat')}
             rows={1}
             className="w-full resize-none outline-none bg-transparent text-xs leading-relaxed px-2 py-2 disabled:cursor-not-allowed"
             style={{
@@ -508,7 +510,8 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
               maxHeight: MAX_HEIGHT,
               overflowY: 'hidden',
               display: 'block'}}
-          />
+          />,
+          )}
       </div>
 
       {/* 底部工具栏 */}
@@ -532,6 +535,11 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
 
           {/* 执行模式切换：单触发器 + 弹窗菜单 */}
           <div ref={modeMenuRef} className="relative shrink-0">
+            <HoverTip content={
+                executionMode === 'writing'
+                  ? text('写作模式：创作读写全自动放行', 'Writing mode: autonomous execution')
+                  : text('计划模式：写操作需人工批准', 'Plan mode: writes require approval')
+              }>
             <button
               type="button"
               onClick={() => {
@@ -545,15 +553,11 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
                 border: '1px solid var(--color-border)',
                 color: 'var(--color-text)',
               }}
-              title={
-                executionMode === 'writing'
-                  ? text('写作模式：创作读写全自动放行', 'Writing mode: autonomous execution')
-                  : text('计划模式：写操作需人工批准', 'Plan mode: writes require approval')
-              }
             >
               <span>{executionMode === 'writing' ? text('写作', 'Write') : text('计划', 'Plan')}</span>
               <ChevronDown size={11} strokeWidth={1.5} className="text-[var(--color-text-muted)] shrink-0" />
             </button>
+            </HoverTip>
 
             {showModeMenu && (
               <div
@@ -617,6 +621,7 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
         <div className="flex min-w-0 items-center gap-1.5 ml-auto">
           {/* DSH 风格模型与思考选择器：紧凑触发器 + 二级面板联动 */}
           <div ref={modelSelectRef} className="relative min-w-0 max-w-full">
+            <HoverTip content={`${selectedModelLabel ?? text('选择模型', 'Select model')} · ${thinkingLevelLabel(text, currentThinkingLevel)}`}>
             <button
               onClick={() => {
                 setShowContextMenu(false)
@@ -641,7 +646,6 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
                 e.currentTarget.style.backgroundColor = 'transparent'
                 e.currentTarget.style.opacity = '0.85'
               }}
-              title={`${selectedModelLabel ?? text('选择模型', 'Select model')} · ${thinkingLevelLabel(text, currentThinkingLevel)}`}
             >
               <span className="min-w-0 flex-1 truncate text-left select-none font-medium">
                 {modelTriggerLabel}
@@ -659,12 +663,15 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
               </span>
               <ChevronDown size={13} strokeWidth={1.5} className="shrink-0 text-[var(--color-text-muted)]" />
             </button>
+            </HoverTip>
           </div>
 
           {/* 发送/停止按钮 */}
+          <HoverTip content={sendButtonTitle(text, generating, hasProject)}>
           <button
             onClick={handleSendOrStop}
             disabled={!generating && !canSend}
+            aria-label={sendButtonTitle(text, generating, hasProject)}
             className="flex items-center justify-center w-6 h-6 transition-all duration-150 shrink-0"
             style={{
               borderRadius: 'var(--radius-md)',
@@ -672,7 +679,6 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
               color: '#ffffff',
               cursor: !generating && !canSend ? 'not-allowed' : 'pointer',
               opacity: !generating && !canSend ? 0.5 : 1}}
-            title={sendButtonTitle(text, generating, hasProject)}
           >
             {generating ? (
               <Square size={10} fill="currentColor" />
@@ -680,6 +686,7 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
               <ArrowRight size={13} strokeWidth={2.5} />
             )}
           </button>
+          </HoverTip>
         </div>
       </div>
     </div>
@@ -720,8 +727,9 @@ function ToolbarIconBtn({
   onClick?: () => void
 }) {
   return (
+    <HoverTip content={title}>
     <button
-      title={title}
+      aria-label={title}
       onClick={onClick}
       className="flex items-center justify-center p-1 rounded-full transition-colors"
       style={{ color: 'var(--color-text-secondary)', opacity: 0.75 }}
@@ -736,6 +744,7 @@ function ToolbarIconBtn({
     >
       {children}
     </button>
+    </HoverTip>
   )
 }
 

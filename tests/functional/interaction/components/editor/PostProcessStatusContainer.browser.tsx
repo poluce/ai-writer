@@ -256,9 +256,9 @@ describe('PostProcessStatusContainer', () => {
     failedRun()
     const onRetry = vi.fn()
     await renderContainer({ onRetry })
-    await vi.waitFor(() => expect(container?.querySelector('button[title="重试此步骤"]')).not.toBeNull())
+    await vi.waitFor(() => expect(container?.querySelector('button[aria-label="重试此步骤"]')).not.toBeNull())
 
-    await act(async () => (container?.querySelector('button[title="重试此步骤"]') as HTMLButtonElement).click())
+    await act(async () => (container?.querySelector('button[aria-label="重试此步骤"]') as HTMLButtonElement).click())
     expect(onRetry).toHaveBeenLastCalledWith('chapter_notes')
 
     await act(async () => page.getByRole('button', { name: '重试失败步骤' }).click())

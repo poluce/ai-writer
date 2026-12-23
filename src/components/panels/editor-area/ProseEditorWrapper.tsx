@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import CodeMirrorEditor from '../../editor/CodeMirrorEditor'
 import { useI18n } from '../../i18n/use-i18n'
 import { registerEditorExitSaveHandler, useEditorStore, type EditorTab } from '../../../stores/editor-store'
+import { HoverTip } from '../../ui/HoverTip'
 
 /**
  * 正文章节编辑器包装层（含字数信息栏）。
@@ -78,23 +79,26 @@ export function ProseEditorWrapper({
           )}
           {/* 未保存圆点指示灯 */}
           {tab.dirty && (
+            <HoverTip content={text('有未保存的修改', 'Unsaved changes')}>
             <span
               className="w-1.5 h-1.5 rounded-full"
               style={{ backgroundColor: 'var(--color-warning)' }}
-              title={text('有未保存的修改', 'Unsaved changes')}
             />
+            </HoverTip>
           )}
           {/* 保存按钮（有改动时显示） */}
           {tab.dirty && onSave && (
+            <HoverTip content={text('保存（⌘S）', 'Save (⌘S)')}>
             <button
               className="icon-btn"
               style={{ width: 24, height: 22 }}
               onClick={() => handleSave(currentContentRef.current)}
               disabled={saving}
-              title={text('保存（⌘S）', 'Save (⌘S)')}
+              aria-label={text('保存（⌘S）', 'Save (⌘S)')}
             >
               <Save size={13} strokeWidth={1.5} />
             </button>
+            </HoverTip>
           )}
         </div>
       </div>

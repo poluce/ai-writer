@@ -18,6 +18,7 @@ import {
 } from '../../project-session-gate'
 
 import { openChapterFile } from './sidebar-file-openers'
+import { HoverTip } from '../../ui/HoverTip'
 import { showSidebarMenu } from './sidebar-menu'
 import { chapterTitleCache, chapterTitleCacheKey } from './manuscript-title-cache'
 import {
@@ -299,22 +300,21 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
                 : '',
             ].filter(Boolean).join('；')
             return (
+              <HoverTip key={operation.operationId} content={details}>
               <div
-                key={operation.operationId}
                 className="flex items-center gap-1.5 py-1 pr-2"
                 style={{ paddingLeft: 30, color: 'var(--color-warning)' }}
-                title={details}
               >
                 <AlertTriangle size={11} style={{ flexShrink: 0 }} />
                 <span className="text-xs flex-1 truncate">
                   {manuscriptCleanupLabel(operation, requiresLegacyConfirmation, text)}
                 </span>
+                <HoverTip content={requiresLegacyConfirmation
+                    ? text('确认人工核对并继续', 'Confirm manual review and continue')
+                    : text('重试清理', 'Retry cleanup')}>
                 <button
                   type="button"
                   className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[0.7rem] hover:bg-[var(--color-hover)]"
-                  title={requiresLegacyConfirmation
-                    ? text('确认人工核对并继续', 'Confirm manual review and continue')
-                    : text('重试清理', 'Retry cleanup')}
                   onClick={() => void (requiresLegacyConfirmation
                     ? confirmLegacyDeletion(operation)
                     : retryDeletion(operation))}
@@ -324,7 +324,9 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
                     ? text('确认人工核对并继续', 'Confirm and continue')
                     : text('重试清理', 'Retry cleanup')}
                 </button>
+                </HoverTip>
               </div>
+              </HoverTip>
             )
           })}
           {chapterFiles.length === 0 ? (
@@ -337,8 +339,8 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
               const chapterMatch = f.name.replace(/\.[^.]+$/, '').match(/^chapter_(\d+)$/)
               const chapterNumber = chapterMatch ? Number(chapterMatch[1]) : undefined
               return (
+                <HoverTip key={f.path} content={text(`点击打开 — ${displayName}`, `Open — ${displayName}`)}>
                 <div
-                  key={f.path}
                   className="tree-item gap-1.5 cursor-pointer"
                   style={{ paddingLeft: 24 }}
                   onClick={() => openChapterFile(f.path, displayName)}
@@ -365,16 +367,16 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
                       onClick: () => deleteManuscriptChapter(f.path, displayName, chapterNumber),
                     },
                   ], e)}
-                  title={text(`点击打开 — ${displayName}`, `Open — ${displayName}`)}
                 >
                   <FileText size={11} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />
                   <span className="text-sm truncate flex-1" style={{ color: 'var(--color-text-secondary)' }}>
                     {displayName}
                   </span>
+                  <HoverTip content={text('删除正文', 'Delete manuscript')}>
                   <button
                     type="button"
                     className="opacity-70 hover:opacity-100 rounded p-0.5"
-                    title={text('删除正文', 'Delete manuscript')}
+                    aria-label={text('删除正文', 'Delete manuscript')}
                     onClick={(e) => {
                       e.stopPropagation()
                       deleteManuscriptChapter(f.path, displayName, chapterNumber)
@@ -383,7 +385,9 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
                   >
                     <Trash2 size={10} />
                   </button>
+                  </HoverTip>
                 </div>
+                </HoverTip>
               )
             })
           )}

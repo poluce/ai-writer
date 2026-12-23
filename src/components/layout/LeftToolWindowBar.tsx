@@ -7,6 +7,7 @@ import { useLayoutStore, type SidebarView } from '../../stores/layout-store'
 import { useProjectStore } from '../../stores/project-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useI18n } from '../i18n/use-i18n'
+import { HoverTip } from '../ui/HoverTip'
 
 /** 左侧内容导航按钮配置（首页已并入项目，不再单独渲染） */
 const sidebarActivities: Array<{ id: SidebarView; icon: typeof FolderOpen; zh: string; en: string }> = [
@@ -44,15 +45,17 @@ function LeftNavButton({
 
   return (
     <div className="relative w-full">
-      <button
-        onClick={onClick}
-        disabled={disabled}
-        title={resolvedTitle}
-        className={leftNavButtonClassName(active, disabled)}
-      >
-        <Icon size={19} strokeWidth={active ? 2 : 1.65} />
-        <span className="left-nav-label">{label}</span>
-      </button>
+      <HoverTip content={resolvedTitle}>
+        <button
+          onClick={onClick}
+          disabled={disabled}
+          aria-label={resolvedTitle}
+          className={leftNavButtonClassName(active, disabled)}
+        >
+          <Icon size={19} strokeWidth={active ? 2 : 1.65} />
+          <span className="left-nav-label">{label}</span>
+        </button>
+      </HoverTip>
       {pulse && !disabled && (
         <span
           className="absolute top-[5px] right-[5px] w-[5px] h-[5px] rounded-full animate-pulse pointer-events-none"

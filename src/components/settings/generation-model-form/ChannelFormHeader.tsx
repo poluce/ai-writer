@@ -3,6 +3,7 @@
  */
 import { ArrowLeft, X } from 'lucide-react'
 import { useI18n } from '../../i18n/use-i18n'
+import { HoverTip } from '../../ui/HoverTip'
 
 export function ChannelFormHeader({
   channelName,
@@ -26,15 +27,16 @@ export function ChannelFormHeader({
       <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
         {channelName ? text(`编辑渠道：${channelName}`, `Edit channel: ${channelName}`) : text('新建渠道配置', 'New channel configuration')}
       </span>
+      <HoverTip content={text('取消并返回', 'Cancel and return')}>
       <button
         type="button"
         onClick={onCancel}
-        title={text('取消并返回', 'Cancel and return')}
         aria-label={text('返回', 'Back')}
         className="p-1 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-hover)] transition-colors cursor-pointer"
       >
         <X size={15} />
       </button>
+      </HoverTip>
     </div>
   )
 }

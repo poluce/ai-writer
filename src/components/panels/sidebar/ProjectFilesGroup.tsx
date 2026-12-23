@@ -222,30 +222,36 @@ export default function ProjectFilesGroup({
           <span>{text('文件', 'Files')}</span>
         </button>
         <span className="ml-auto flex items-center gap-0.5">
+          <HoverTip content={text('新建文件', 'New file')}>
           <button
             type="button"
             className="rounded p-0.5 hover:bg-[var(--color-hover)]"
-            title={text('新建文件', 'New file')}
+            aria-label={text('新建文件', 'New file')}
             onClick={() => openNameDialog({ kind: 'create-file', parentPath: projectPath })}
           >
             <FilePlus size={12} />
           </button>
+          </HoverTip>
+          <HoverTip content={text('新建文件夹', 'New folder')}>
           <button
             type="button"
             className="rounded p-0.5 hover:bg-[var(--color-hover)]"
-            title={text('新建文件夹', 'New folder')}
+            aria-label={text('新建文件夹', 'New folder')}
             onClick={() => openNameDialog({ kind: 'create-folder', parentPath: projectPath })}
           >
             <FolderPlus size={12} />
           </button>
+          </HoverTip>
+          <HoverTip content={text('导入文件', 'Import files')}>
           <button
             type="button"
             className="rounded p-0.5 hover:bg-[var(--color-hover)]"
-            title={text('导入文件', 'Import files')}
+            aria-label={text('导入文件', 'Import files')}
             onClick={() => void importFiles(projectPath)}
           >
             <FolderInput size={12} />
           </button>
+          </HoverTip>
         </span>
       </div>
 

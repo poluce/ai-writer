@@ -6,6 +6,7 @@
 import { ChevronDown, ChevronRight, GripVertical, Map } from 'lucide-react'
 import { useI18n } from '../i18n/use-i18n'
 import type { ParsedSynopsis, SynopsisNodeGroup } from './synopsis-outline-nodes'
+import { HoverTip } from '../ui/HoverTip'
 
 export interface SynopsisTocProps {
   parsed: ParsedSynopsis
@@ -87,6 +88,10 @@ export function SynopsisToc({
                 onDrop={group.draggable ? (e) => { e.preventDefault(); void onDropVolume(group.volumeIndex!) } : undefined}
               >
                 {/* 活页笔记本分卷标签卡片头 */}
+                <HoverTip content={group.volumeName
+                    ? `${group.label}${group.startChapter ? ` (${group.startChapter}–${group.endChapter}章)` : ''}`
+                    : `${group.label}（${group.nodes.length} 段）`
+                  }>
                 <div
                   draggable={group.draggable}
                   onDragStart={group.draggable ? (e) => {
@@ -111,10 +116,6 @@ export function SynopsisToc({
                     color: holdsSelection && !open ? undefined : 'var(--color-text-secondary)',
                   }}
                   onClick={() => onToggleGroup(group.id)}
-                  title={group.volumeName
-                    ? `${group.label}${group.startChapter ? ` (${group.startChapter}–${group.endChapter}章)` : ''}`
-                    : `${group.label}（${group.nodes.length} 段）`
-                  }
                 >
                   {group.draggable && (
                     <span className="opacity-0 group-hover:opacity-60 transition-opacity -ml-0.5 shrink-0 cursor-grab">
@@ -164,6 +165,7 @@ export function SynopsisToc({
                     {group.nodes.length}
                   </span>
                 </div>
+                </HoverTip>
 
                 {open && (
                   <div>
@@ -171,8 +173,11 @@ export function SynopsisToc({
                       const nodeDirty = drafts[node.id] !== undefined
                       const active = node.id === selectedNodeId
                       return (
-                        <div
+                        <HoverTip
                           key={node.id}
+                          content={node.title ? `${node.label}：${node.title}` : node.label}
+                        >
+                        <div
                           className={`relative ml-2 px-2 py-1.5 rounded-md text-xs cursor-pointer mb-0.5 transition-colors ${
                             active
                               ? 'bg-[var(--color-active)] text-[var(--color-text)] font-medium'
@@ -180,7 +185,6 @@ export function SynopsisToc({
                           }`}
                           onClick={() => onScrollToNode(node.id)}
                           aria-current={active ? 'true' : undefined}
-                          title={node.title ? `${node.label}：${node.title}` : node.label}
                         >
                           <div className="flex items-center gap-1">
                             <span className="font-mono text-[0.7rem] opacity-40 flex-shrink-0">
@@ -201,6 +205,7 @@ export function SynopsisToc({
                             </div>
                           )}
                         </div>
+                        </HoverTip>
                       )
                     })}
                   </div>

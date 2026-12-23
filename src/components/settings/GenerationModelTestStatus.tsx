@@ -4,6 +4,7 @@
  */
 import type { ReactElement } from 'react'
 import { cn } from '../../lib/utils'
+import { HoverTip } from '../ui/HoverTip'
 import {
   type LocalizedText,
   type ModelTestStatus,
@@ -42,10 +43,10 @@ export function ModelTestStatusButton({
 }): ReactElement {
   const presentation = modelTestStatusPresentation(testInfo, text)
   return (
+    <HoverTip content={presentation.statusText}>
     <button
       type="button"
       className="flex items-center justify-center p-1.5 rounded hover:bg-[var(--color-hover)] transition-colors cursor-pointer"
-      title={presentation.statusText}
       aria-label={presentation.statusText}
       disabled={testInfo.status === 'testing'}
       onClick={onTest}
@@ -55,5 +56,6 @@ export function ModelTestStatusButton({
         data-test-status={testInfo.status}
       />
     </button>
+    </HoverTip>
   )
 }

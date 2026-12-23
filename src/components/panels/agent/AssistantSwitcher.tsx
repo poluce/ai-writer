@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLayoutStore } from '../../../stores/layout-store'
 import { useI18n } from '../../i18n/use-i18n'
 import { ASSISTANT_VIEWS } from './assistant-views'
+import { HoverTip } from '../../ui/HoverTip'
 
 /**
  * 右侧面板切换器。
@@ -44,12 +45,11 @@ export function AssistantSwitcher() {
       {ASSISTANT_VIEWS.map(({ id, zh, en, Icon }) => {
         const active = rightView === id
         return (
+          <HoverTip key={id} content={text(zh, en)}>
           <button
-            key={id}
             type="button"
             role="tab"
             aria-selected={active}
-            title={text(zh, en)}
             aria-label={text(zh, en)}
             onClick={() => openRightPanel(id)}
             className="relative flex flex-1 items-center justify-center rounded-md transition-colors"
@@ -67,6 +67,7 @@ export function AssistantSwitcher() {
             <Icon size={compact ? 15 : 13} strokeWidth={active ? 2 : 1.6} />
             {!compact && <span className="truncate">{text(zh, en)}</span>}
           </button>
+          </HoverTip>
         )
       })}
     </div>

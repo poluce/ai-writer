@@ -8,6 +8,8 @@
  * - 14: 树形项目图标 (14x14px)
  * - 12: 状态栏图标 (12x12px)
  */
+import { HoverTip } from './HoverTip'
+
 export interface IconBtnProps {
   children: React.ReactNode
   title: string
@@ -23,40 +25,42 @@ export interface IconBtnProps {
 
 export function IconBtn({ children, title, onClick, disabled, active, badge, size = 22 }: IconBtnProps) {
   return (
-    <button
-      title={title}
-      disabled={disabled}
-      onClick={onClick}
-      className="group relative flex items-center justify-center rounded transition-colors"
-      style={{
-        width: `${size}px`,
-        height: `${size}px`,
-        color: active ? 'var(--color-text)' : 'var(--color-text-secondary)',
-        opacity: disabled ? 0.4 : 1,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        backgroundColor: active ? 'var(--color-hover)' : 'transparent',
-      }}
-      onMouseEnter={e => {
-        if (!disabled && !active) {
-          e.currentTarget.style.backgroundColor = 'var(--color-hover)'
-          e.currentTarget.style.color = 'var(--color-text)'
-        }
-      }}
-      onMouseLeave={e => {
-        if (!active) {
-          e.currentTarget.style.backgroundColor = 'transparent'
-          e.currentTarget.style.color = 'var(--color-text-secondary)'
-        }
-      }}
-    >
-      {children}
-      {/* 数字徽标小圆点 */}
-      {badge !== undefined && badge > 0 && (
-        <span
-          className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full"
-          style={{ backgroundColor: 'var(--color-accent)' }}
-        />
-      )}
-    </button>
+    <HoverTip content={title}>
+      <button
+        aria-label={title}
+        disabled={disabled}
+        onClick={onClick}
+        className="group relative flex items-center justify-center rounded transition-colors"
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          color: active ? 'var(--color-text)' : 'var(--color-text-secondary)',
+          opacity: disabled ? 0.4 : 1,
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          backgroundColor: active ? 'var(--color-hover)' : 'transparent',
+        }}
+        onMouseEnter={e => {
+          if (!disabled && !active) {
+            e.currentTarget.style.backgroundColor = 'var(--color-hover)'
+            e.currentTarget.style.color = 'var(--color-text)'
+          }
+        }}
+        onMouseLeave={e => {
+          if (!active) {
+            e.currentTarget.style.backgroundColor = 'transparent'
+            e.currentTarget.style.color = 'var(--color-text-secondary)'
+          }
+        }}
+      >
+        {children}
+        {/* 数字徽标小圆点 */}
+        {badge !== undefined && badge > 0 && (
+          <span
+            className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full"
+            style={{ backgroundColor: 'var(--color-accent)' }}
+          />
+        )}
+      </button>
+    </HoverTip>
   )
 }

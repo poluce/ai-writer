@@ -1,6 +1,7 @@
 import { Save, RefreshCw, Sparkles, AlertTriangle, Pencil, Check, Plus } from 'lucide-react'
 
 import { Button } from '../../ui/Button'
+import { HoverTip } from '../../ui/HoverTip'
 import { SettingDocument, SettingSection, MarkdownDocumentBody } from '../SettingSections'
 import { ArchSectionComposer } from '../ArchSectionComposer'
 import type { ActiveSectionItem } from '../arch-structured-sections'
@@ -85,7 +86,9 @@ export function ArchFileStructuredDocument({
               <span className="text-xs mr-1" style={{ color: 'var(--color-accent)' }}>{text('保存中...', 'Saving...')}</span>
             )}
             {isDirty && !saving && (
-              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 mr-1" style={{ backgroundColor: 'var(--color-warning)' }} title={text('有未保存的修改', 'Unsaved changes')} />
+              <HoverTip content={text('有未保存的修改', 'Unsaved changes')}>
+              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 mr-1" style={{ backgroundColor: 'var(--color-warning)' }} aria-label={text('有未保存的修改', 'Unsaved changes')} />
+              </HoverTip>
             )}
             <Button
               variant="ghost"

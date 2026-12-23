@@ -10,6 +10,7 @@ import { Bell, BookOpen } from 'lucide-react'
 import { useLayoutStore } from '../../stores/layout-store'
 import { useProjectStore } from '../../stores/project-store'
 import { ContextMenu } from '../ui/ContextMenu'
+import { HoverTip } from '../ui/HoverTip'
 import { EmptyState } from '../ui/EmptyState'
 import KnowledgePanel from './KnowledgePanel'
 import ProjectTree from './sidebar/ProjectTree'
@@ -67,10 +68,10 @@ export default function Sidebar() {
       <div className="panel-header">
         <span>{headerTitle}</span>
         {showWatchButton && (
+          <HoverTip content={text('更新监听', 'Update watch')}>
           <button
             type="button"
             onClick={() => setWatchPanelOpen(open => !open)}
-            title={text('更新监听', 'Update watch')}
             aria-label={text('更新监听', 'Update watch')}
             aria-expanded={watchPanelVisible}
             className="ml-auto flex h-6 w-6 items-center justify-center rounded transition-colors hover:bg-[var(--color-hover)]"
@@ -78,11 +79,12 @@ export default function Sidebar() {
           >
             <Bell size={14} />
           </button>
+          </HoverTip>
         )}
+        <HoverTip content={text('收起侧边栏', 'Collapse sidebar')}>
         <button
           type="button"
           onClick={() => useLayoutStore.getState().toggleSidebar()}
-          title={text('收起侧边栏', 'Collapse sidebar')}
           aria-label={text('收起侧边栏', 'Collapse sidebar')}
           className={`${showWatchButton ? '' : 'ml-auto '}flex h-6 w-6 items-center justify-center rounded transition-colors hover:bg-[var(--color-hover)]`}
           style={{ color: 'var(--color-text-muted)' }}
@@ -92,6 +94,7 @@ export default function Sidebar() {
             <path d="m18 17-5-5 5-5" />
           </svg>
         </button>
+        </HoverTip>
       </div>
       {watchPanelVisible && (
         <ProjectUpdateWatchPanel onClose={() => setWatchPanelOpen(false)} />

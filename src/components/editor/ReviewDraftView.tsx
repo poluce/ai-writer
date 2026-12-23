@@ -9,6 +9,7 @@ import { ClipboardCheck, FileText, Loader2 } from 'lucide-react'
 
 import { splitInlineMarkdown, type ReviewAnnotation, type ReviewBlock } from './review-annotations'
 import type { ReviewIssue } from './review-report-shared'
+import { HoverTip } from '../ui/HoverTip'
 
 export type ReviewDraftLoadState = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -136,8 +137,14 @@ export default function ReviewDraftView({
         ? ', 0 0 0 2px color-mix(in srgb, var(--color-accent) 45%, transparent)'
         : ''
       segments.push(
-        <span
+        <HoverTip
           key={`wrap-${annotation.itemId}`}
+          content={text(
+            `批注 ${annotation.number} · ${annotation.category}`,
+            `Annotation ${annotation.number} · ${annotation.category}`,
+          )}
+        >
+        <span
           data-annotation-item={annotation.itemId}
           data-annotation-number={annotation.number}
           className="cursor-pointer"
@@ -149,10 +156,6 @@ export default function ReviewDraftView({
             opacity: dimmed ? 0.35 : 1,
             transition: 'opacity 120ms ease',
           }}
-          title={text(
-            `批注 ${annotation.number} · ${annotation.category}`,
-            `Annotation ${annotation.number} · ${annotation.category}`,
-          )}
         >
           <span
             style={{
@@ -175,7 +178,8 @@ export default function ReviewDraftView({
             {annotation.number}
           </span>
           <InlineText value={block.text.slice(annotation.from, annotation.to)} />
-        </span>,
+        </span>
+        </HoverTip>,
       )
       cursor = annotation.to
     }
@@ -196,13 +200,14 @@ export default function ReviewDraftView({
         }}
       >
         <FileText size={14} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />
+        <HoverTip content={title}>
         <span
           className="truncate text-[0.8rem] font-semibold"
           style={{ color: 'var(--color-text)', maxWidth: 320 }}
-          title={title}
         >
           {title}
         </span>
+        </HoverTip>
         {loadState === 'ready' && (
           <>
             <span style={DIVIDER_STYLE} />

@@ -17,6 +17,7 @@ import { toast } from '../../ui/Toast'
 import ClearProjectDataDialog from '../../dialogs/ClearProjectDataDialog'
 import { MenuItem } from '../../ui/MenuItem'
 import { useOutsideClick } from '../../../hooks/useOutsideClick'
+import { HoverTip } from '../../ui/HoverTip'
 
 
 
@@ -279,24 +280,28 @@ export default function ProjectTree() {
           onToggle={() => toggleSidebarSection('project')}
           actions={(
             <span className="ml-auto flex items-center gap-0.5">
+              <HoverTip content={text('刷新项目数据', 'Refresh project data')}>
               <button
                 type="button"
                 className="rounded p-0.5 hover:bg-[var(--color-hover)] disabled:opacity-50"
                 onClick={() => { void refreshAll() }}
-                title={text('刷新项目数据', 'Refresh project data')}
+                aria-label={text('刷新项目数据', 'Refresh project data')}
                 disabled={refreshing}
               >
                 <RefreshCw size={12} />
               </button>
+              </HoverTip>
               <div className="relative" ref={menuRef}>
+                <HoverTip content={text('更多项目操作', 'More project actions')}>
                 <button
                   type="button"
                   className="rounded p-0.5 hover:bg-[var(--color-hover)]"
                   onClick={() => setMenuOpen(v => !v)}
-                  title={text('更多项目操作', 'More project actions')}
+                  aria-label={text('更多项目操作', 'More project actions')}
                 >
                   <MoreHorizontal size={12} />
                 </button>
+                </HoverTip>
                 {menuOpen && (
                   <div
                     role="menu"
@@ -507,11 +512,11 @@ function WorldBuildingGroup({
   return (
     <div>
       {/* 组标题行 — 点击打开故事架构编辑器，双击展开/折叠子文件 */}
+      <HoverTip content={text('打开故事架构编辑器（可生成架构文档）', 'Open the story architecture editor')}>
       <div
         className="tree-item gap-1.5 cursor-pointer select-none"
         style={{ paddingLeft: 8 }}
         onClick={() => openBuiltinEditor('world-building-editor', text('故事架构', 'Story architecture'), 'world-building')}
-        title={text('打开故事架构编辑器（可生成架构文档）', 'Open the story architecture editor')}
       >
         <FolderTree size={14} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />
         <span className="text-sm font-medium truncate" style={{ color: 'var(--color-text)' }}>{text('故事架构', 'Story architecture')}</span>
@@ -525,13 +530,15 @@ function WorldBuildingGroup({
           }
         </span>
         {allDone ? (
+          <HoverTip content={text('已完成', 'Complete')}>
           <span
             className="flex-shrink-0 ml-auto"
-            title={text('已完成', 'Complete')}
+            aria-label={text('已完成', 'Complete')}
             style={{ color: 'var(--color-success)', display: 'flex', alignItems: 'center' }}
           >
             <CheckCircle2 size={12} />
           </span>
+          </HoverTip>
         ) : (
           <span
             className="text-[0.7rem] flex-shrink-0 ml-auto"
@@ -545,6 +552,7 @@ function WorldBuildingGroup({
           </span>
         )}
       </div>
+      </HoverTip>
 
       {/* 子文件列表（点击直接在 Markdown 编辑器打开） */}
       {open && (
@@ -619,6 +627,7 @@ function ArchFileRow({
   }
 
   return (
+    <HoverTip content={text(f.desc, english.desc)}>
     <div
       className="tree-item gap-1.5 cursor-pointer select-none"
       style={{ paddingLeft: 24 }}
@@ -649,7 +658,6 @@ function ArchFileRow({
           },
         ]),
       ], e)}
-      title={text(f.desc, english.desc)}
     >
       <span className="flex-shrink-0" style={{ color: 'var(--color-text-muted)' }}>{renderIcon(f.iconName, 13)}</span>
       <span
@@ -664,14 +672,17 @@ function ArchFileRow({
         </span>
       )}
       {isGenerated && (
+        <HoverTip content={text('已完成', 'Complete')}>
         <span
           className="flex-shrink-0"
-          title={text('已完成', 'Complete')}
+          aria-label={text('已完成', 'Complete')}
           style={{ color: 'var(--color-success)', display: 'flex', alignItems: 'center' }}
         >
           <CheckCircle2 size={12} />
         </span>
+        </HoverTip>
       )}
     </div>
+    </HoverTip>
   )
 }

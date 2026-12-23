@@ -23,6 +23,7 @@ import { parseReport } from '../../editor/review-report-shared'
 import { openReviewReportTab } from '../../../application/editor/open-review-report'
 import type { ReviewMeta } from '../../../shared/contracts/review'
 import { deleteFinalizedChapter } from './finalized-chapter-deletion'
+import { HoverTip } from '../../ui/HoverTip'
 import { dbBlueprintGetWithSession } from '../../../services/clients/blueprint-client'
 import { dbDraftDeleteWithSession } from '../../../services/clients/draft-client'
 import { dbReviewDeleteWithSession, dbReviewGetFullWithSession, dbReviewListWithSession } from '../../../services/clients/review-client'
@@ -55,11 +56,11 @@ export default function DraftBoxGroup({
   return (
     <div>
       {/* 草稿箱标题行 */}
+      <HoverTip content={text('草稿：AI 生成后的章节草稿在此管理，定稿后进入正文', 'Drafts: manage AI-generated drafts here. Finalized drafts move to the manuscript.')}>
       <div
         className="tree-item gap-1.5 cursor-pointer select-none"
         style={{ paddingLeft: 8 }}
         onClick={() => setOpen(v => !v)}
-        title={text('草稿：AI 生成后的章节草稿在此管理，定稿后进入正文', 'Drafts: manage AI-generated drafts here. Finalized drafts move to the manuscript.')}
       >
         <FilePen size={14} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />
         <span className="text-sm font-medium truncate" style={{ color: 'var(--color-text)' }}>{text('草稿', 'Drafts')}</span>
@@ -75,6 +76,7 @@ export default function DraftBoxGroup({
           </span>
         )}
       </div>
+      </HoverTip>
 
       {open && (
         <div>
@@ -149,11 +151,11 @@ function DraftChapterGroup({
   return (
     <div>
       {/* 章节行 */}
+      <HoverTip content={displayTitle}>
       <div
         className="tree-item gap-1.5 cursor-pointer select-none"
         style={{ paddingLeft: 20 }}
         onClick={() => setOpen(v => !v)}
-        title={displayTitle}
       >
         {open
           ? <ChevronDown size={10} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />
@@ -167,6 +169,7 @@ function DraftChapterGroup({
           {displayTitle}
         </span>
       </div>
+      </HoverTip>
 
       {/* 草稿入口：每章只显示最新版本，历史版本在编辑器里切换查看 */}
       {open && latestDraft && (
@@ -281,6 +284,7 @@ function DraftItem({
 
   return (
     <>
+      <HoverTip content={text(`点击打开 — ${chapterTitleText} v${draft.version}（${DRAFT_STATUS_LABEL[draft.status] || draft.status}）`, `Open — ${chapterTitleText} v${draft.version} (${statusLabel})`)}>
       <div
         className="relative flex items-center gap-1.5 cursor-pointer hover:bg-[var(--color-hover)]"
         style={{
@@ -310,7 +314,6 @@ function DraftItem({
             danger: true,
             onClick: deleteDraft},
         ], e)}
-        title={text(`点击打开 — ${chapterTitleText} v${draft.version}（${DRAFT_STATUS_LABEL[draft.status] || draft.status}）`, `Open — ${chapterTitleText} v${draft.version} (${statusLabel})`)}
       >
         <FileText size={10} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />
         <span className="text-xs flex-1 truncate" style={{ color: 'var(--color-text-secondary)' }}>
@@ -327,10 +330,11 @@ function DraftItem({
         {isFinalized && (
           <CheckCircle2 size={10} style={{ color: 'var(--color-success)', flexShrink: 0 }} />
         )}
+        <HoverTip content={text('删除这一稿', 'Delete draft')}>
         <button
           type="button"
           className="opacity-70 hover:opacity-100 rounded p-0.5"
-          title={text('删除这一稿', 'Delete draft')}
+          aria-label={text('删除这一稿', 'Delete draft')}
           onClick={(e) => {
             e.stopPropagation()
             deleteDraft()
@@ -339,7 +343,9 @@ function DraftItem({
         >
           <Trash2 size={10} />
         </button>
+        </HoverTip>
       </div>
+      </HoverTip>
       <DraftReviewReports draft={draft} projectKey={projectKey} />
     </>
   )
@@ -529,8 +535,8 @@ function DraftReviewReports({
         ))
         const reviewSummary = review.id === latestReviewId ? latestSummary : null
         return (
+          <HoverTip key={review.id} content={text(`点击打开审查报告 #${displayIndex}`, `Open review report #${displayIndex}`)}>
           <div
-            key={review.id}
             className={`tree-item cursor-pointer select-none${isActive ? ' active' : ''}`}
             style={{ paddingLeft: 56, paddingRight: 8 }}
             onClick={() => { void openReview(review) }}
@@ -556,7 +562,6 @@ function DraftReviewReports({
                 onClick: () => { void deleteReview(review, displayIndex) },
               },
             ], event)}
-            title={text(`点击打开审查报告 #${displayIndex}`, `Open review report #${displayIndex}`)}
           >
             <ClipboardCheck size={11} style={{ color: 'var(--color-accent)', flexShrink: 0 }} />
             <span className="flex-1 truncate" style={{ color: 'var(--color-text-secondary)', fontSize: 12 }}>
@@ -574,6 +579,7 @@ function DraftReviewReports({
               </span>
             )}
           </div>
+          </HoverTip>
         )
       })}
     </div>

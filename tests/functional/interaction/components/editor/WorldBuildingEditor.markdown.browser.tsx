@@ -138,14 +138,14 @@ describe('WorldBuildingEditor overview markdown rendering', () => {
     expect(container.textContent).not.toContain('**林照**')
 
     // 人物是只读投影，不提供编辑按钮；前提概要和环境可以编辑。
-    expect(container.querySelectorAll('button[title="编辑内容"]')).toHaveLength(2)
+    expect(Array.from(container.querySelectorAll('button')).filter(button => button.textContent?.includes('编辑'))).toHaveLength(2)
   })
 
   it('switches one overview section to a Markdown source textarea and renders the edited Markdown when done', async () => {
     await act(async () => root.render(<WorldBuildingEditor projectKey={PROJECT_PATH} />))
     await vi.waitFor(() => expect(container.textContent).toContain('核心冲突是'))
 
-    const editButton = container.querySelector<HTMLButtonElement>('button[title="编辑内容"]')
+    const editButton = Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('编辑'))
     if (!editButton) throw new Error('Missing overview edit button')
     await act(async () => editButton.click())
 
@@ -161,7 +161,7 @@ describe('WorldBuildingEditor overview markdown rendering', () => {
       textarea.dispatchEvent(new Event('input', { bubbles: true }))
     })
 
-    const doneButton = container.querySelector<HTMLButtonElement>('button[title="完成编辑并渲染"]')
+    const doneButton = Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('完成'))
     if (!doneButton) throw new Error('Missing overview done button')
     await act(async () => doneButton.click())
 

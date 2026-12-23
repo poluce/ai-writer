@@ -134,10 +134,10 @@ describe('ProjectTree project files', () => {
       .find(header => header.textContent?.includes('项目'))
     if (!projectHeader) throw new Error('项目分区标题缺失')
 
-    const refreshButton = projectHeader.querySelector<HTMLButtonElement>('button[title="刷新项目数据"]')
+    const refreshButton = projectHeader.querySelector<HTMLButtonElement>('button[aria-label="刷新项目数据"]')
     expect(refreshButton).toBeTruthy()
 
-    const moreButton = projectHeader.querySelector<HTMLButtonElement>('button[title="更多项目操作"]')
+    const moreButton = projectHeader.querySelector<HTMLButtonElement>('button[aria-label="更多项目操作"]')
     if (!moreButton) throw new Error('更多项目操作按钮缺失')
     await act(async () => moreButton.click())
 
@@ -160,7 +160,7 @@ describe('ProjectTree project files', () => {
     if (!filesToggle) throw new Error('files section toggle not found')
     await act(async () => filesToggle.click())
 
-    expect(container.querySelector('button[title="导入文件"]')).toBeTruthy()
+    expect(container.querySelector('button[aria-label="导入文件"]')).toBeTruthy()
     expect(container.textContent).toContain('笔记.txt')
     expect(container.textContent).not.toContain('考据.md')
 

@@ -9,6 +9,7 @@ import {
   type CharacterChapterLinearModel,
   type LinearCastMember,
 } from './character-chapter-linear'
+import { HoverTip } from '../ui/HoverTip'
 
 const UNAPPEARED_NAV_ID = 'unappeared'
 
@@ -43,6 +44,7 @@ function CastChip({
   const stanceLabels = getCharacterStanceLabels(person.stance, person.role)
   const color = castColor(person)
   return (
+    <HoverTip content={text(`查看${person.name}的角色卡`, `View ${person.name}'s character card`)}>
     <button
       type="button"
       className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"
@@ -52,7 +54,6 @@ function CastChip({
         backgroundColor: 'var(--color-panel)',
       }}
       onClick={() => onOpen(person.name)}
-      title={text(`查看${person.name}的角色卡`, `View ${person.name}'s character card`)}
       aria-label={text(
         `${person.name}，${roleLabels.zhCN}，${stanceLabels.zhCN}`,
         `${person.name}, ${roleLabels.enUS}, ${stanceLabels.enUS}`,
@@ -66,6 +67,7 @@ function CastChip({
       />
       <span>{person.name}</span>
     </button>
+    </HoverTip>
   )
 }
 

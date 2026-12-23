@@ -169,7 +169,7 @@ describe('BottomPanel recovery candidates', () => {
         changes: { from: 0, to: editor.state.doc.length, insert: '林岚停下列车，保存现场。' },
       })
     })
-    expect(container?.querySelector('button[title^="保存"]')).not.toBeNull()
+    expect(container?.querySelector('button[aria-label^="保存"]')).not.toBeNull()
     await act(async () => saveDirtyEditorChangesForExit(projectPath))
     expect(useEditorStore.getState().tabs.find(tab => tab.id === recoveryTab.id)).toEqual(
       expect.objectContaining({

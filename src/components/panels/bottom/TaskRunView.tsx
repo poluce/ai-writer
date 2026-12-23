@@ -14,6 +14,7 @@ import {
   splitThinkAndContent,
 } from './workflow-stream-text'
 import { WorkflowStepItem } from './WorkflowStepStream'
+import { HoverTip } from '../../ui/HoverTip'
 
 function isRunActiveStatus(status: WorkflowRun['status']): boolean {
   return status === 'running' || status === 'waiting' || status === 'paused' || status === 'cancelling'
@@ -139,46 +140,53 @@ export function TaskRunView() {
                           {completedCount}/{totalCount}
                         </span>
                         {isBatchTask && run.status === 'running' && !run.pauseRequested && (
+                          <HoverTip content={runText('暂停（将在当前步骤完成后生效）', 'Pause (takes effect after the current step finishes)')}>
                           <button
                             type="button"
                             onClick={e => { e.stopPropagation(); pauseWorkflow(run.id) }}
                             className="icon-btn"
                             style={{ width: 18, height: 18 }}
-                            title={runText('暂停（将在当前步骤完成后生效）', 'Pause (takes effect after the current step finishes)')}
+                            aria-label={runText('暂停（将在当前步骤完成后生效）', 'Pause (takes effect after the current step finishes)')}
                           >
                             <Pause size={11} />
                           </button>
+                          </HoverTip>
                         )}
                         {isBatchTask && run.status === 'running' && run.pauseRequested && (
+                          <HoverTip content={runText('暂停将在当前步骤完成后生效', 'Pause takes effect after the current step finishes')}>
                           <span
                             className="text-[0.62rem] whitespace-nowrap"
                             style={{ color: 'var(--color-warning-text)' }}
-                            title={runText('暂停将在当前步骤完成后生效', 'Pause takes effect after the current step finishes')}
                           >
                             {runText('暂停中', 'Pausing')}
                           </span>
+                          </HoverTip>
                         )}
                         {isBatchTask && run.status === 'paused' && (
+                          <HoverTip content={runText('继续任务', 'Resume task')}>
                           <button
                             type="button"
                             onClick={e => { e.stopPropagation(); resumeWorkflow(run.id) }}
                             className="icon-btn"
                             style={{ width: 18, height: 18 }}
-                            title={runText('继续任务', 'Resume task')}
+                            aria-label={runText('继续任务', 'Resume task')}
                           >
                             <Play size={11} />
                           </button>
+                          </HoverTip>
                         )}
                         {run.status !== 'cancelling' && (
+                          <HoverTip content={runText('取消任务', 'Cancel task')}>
                           <button
                             type="button"
                             onClick={e => { e.stopPropagation(); cancelWorkflow(run.id) }}
                             className="icon-btn"
                             style={{ width: 18, height: 18 }}
-                            title={runText('取消任务', 'Cancel task')}
+                            aria-label={runText('取消任务', 'Cancel task')}
                           >
                             <X size={11} />
                           </button>
+                          </HoverTip>
                         )}
                       </div>
                       <div className="mt-1.5 h-[2px] rounded-full overflow-hidden" style={{ backgroundColor: 'var(--color-border)' }}>

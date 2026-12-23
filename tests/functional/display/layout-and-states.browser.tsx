@@ -105,7 +105,7 @@ describe('assistant view switcher display', () => {
       const tab = compactTabs[index]
       const tabRect = tab.getBoundingClientRect()
       expect(tab.getAttribute('aria-label')).toBe(label)
-      expect(tab.getAttribute('title')).toBe(label)
+      expect(tab.getAttribute('title')).toBeNull()
       const icon = tab.querySelector('svg')
       expect(icon, `${label} 在紧凑模式下仍应显示图标`).not.toBeNull()
       const iconRect = icon!.getBoundingClientRect()
@@ -177,7 +177,7 @@ describe('status bar project display', () => {
     expect(nameElement.scrollWidth).toBeGreaterThan(nameElement.clientWidth)
     expect(nameElement.textContent).toBe(project.name)
 
-    const segment = page.getByTitle(project.path)
+    const segment = page.getByLabelText(project.path)
     await expect.element(segment).toBeVisible()
     expect(segment.element().contains(nameElement)).toBe(true)
 

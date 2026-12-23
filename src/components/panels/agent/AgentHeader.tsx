@@ -12,6 +12,7 @@ import { useOutsideClick } from '../../../hooks/useOutsideClick'
 import { useI18n } from '../../i18n/use-i18n'
 import type { AssistantType } from '../../../shared/agent-conversation-archive'
 import { ASSISTANT_UI_COPY } from './assistant-ui-copy'
+import { HoverTip } from '../../ui/HoverTip'
 
 /**
  * Agent 面板顶部工具栏
@@ -270,12 +271,13 @@ function MCPSubView({
                 </span>
               )}
               {server.status === 'error' && (
+                <HoverTip content={text('服务器连接失败', 'Server connection failed')}>
                 <span
                   className="text-[0.65rem] text-[var(--color-error-text)] truncate max-w-[80px]"
-                  title={text('服务器连接失败', 'Server connection failed')}
                 >
                   {text('错误', 'Error')}
                 </span>
+                </HoverTip>
               )}
             </div>
           ))}

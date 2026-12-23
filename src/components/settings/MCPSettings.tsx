@@ -21,6 +21,7 @@ import { NativeSelect } from '../ui/NativeSelect'
 import { Textarea } from '../ui/Textarea'
 import { confirm } from '../ui/Confirm'
 import { toast } from '../ui/Toast'
+import { HoverTip } from '../ui/HoverTip'
 import type { MCPConnectionStatus, MCPServerConfigView, MCPServerSaveRequest } from '../../shared/ipc-channels'
 import { MCP_TEMPLATES, type MCPTemplate } from '../../shared/mcp-templates'
 
@@ -459,11 +460,12 @@ export default function MCPSettings() {
               }}
             >
               <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+                <HoverTip content={isDisabled ? text('已休眠', 'Disabled') : statusText(text, status)}>
                 <span
                   className="w-2 h-2 rounded-full flex-shrink-0"
                   style={{ backgroundColor: isDisabled ? 'var(--color-text-muted)' : statusColor(status) }}
-                  title={isDisabled ? text('已休眠', 'Disabled') : statusText(text, status)}
                 />
+                </HoverTip>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-medium truncate" style={{ color: 'var(--color-text)' }}>
@@ -531,7 +533,7 @@ export default function MCPSettings() {
                     <Pencil size={12} />
                     {text('修改', 'Edit')}
                   </Button>
-                  <Button variant="destructive" size="sm" onClick={() => void handleDelete(config.id)} disabled={editor !== null} title={text('删除服务器', 'Delete server')}>
+                  <Button variant="destructive" size="sm" onClick={() => void handleDelete(config.id)} disabled={editor !== null} title={text('删除服务器', 'Delete server')} aria-label={text('删除服务器', 'Delete server')}>
                     <Trash2 size={12} />
                   </Button>
                 </div>

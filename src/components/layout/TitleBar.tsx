@@ -37,6 +37,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '../ui/Dialog'
 import { Button } from '../ui/Button'
+import { HoverTip } from '../ui/HoverTip'
 import { alertError } from '../ui/AlertDialog'
 import { MenuItem } from '../ui/MenuItem'
 import { useOutsideClick } from '../../hooks/useOutsideClick'
@@ -235,25 +236,28 @@ export default function TitleBar() {
       } as CSSProperties}
     >
       <div className="flex items-center gap-2 flex-shrink-0 min-w-0">
+        <HoverTip content={locale === 'zh-CN' ? APP_BRAND.zhName : APP_BRAND.enName}>
         <div
           className="writer-brand-mark flex h-[30px] w-[30px] items-center justify-center overflow-hidden"
-          title={locale === 'zh-CN' ? APP_BRAND.zhName : APP_BRAND.enName}
         >
           <img src={publicAssetUrl('logo.svg')} alt="logo" className="h-full w-full object-cover" />
         </div>
+        </HoverTip>
       </div>
 
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <div className="relative" ref={mainMenuRef}>
+          <HoverTip content={text('主菜单', 'Main menu')}>
           <button
             className="writer-command-button"
-            title={text('主菜单', 'Main menu')}
+            aria-label={text('主菜单', 'Main menu')}
             aria-haspopup="menu"
             aria-expanded={showMainMenu}
             onClick={() => setShowMainMenu(v => !v)}
           >
             <Menu size={17} strokeWidth={1.8} />
           </button>
+          </HoverTip>
           {showMainMenu && (
             <div
               role="menu"
@@ -362,78 +366,92 @@ export default function TitleBar() {
             <span className="text-xs font-semibold opacity-90 whitespace-nowrap">
               {t('project.currentLabel')}
             </span>
+            <HoverTip content={t('project.switch')}>
             <button
               className="writer-command-button max-w-[280px]"
-              title={t('project.switch')}
               onClick={handleOpenProject}
             >
               <span className="truncate">{currentProject.name}</span>
             </button>
+            </HoverTip>
           </>
         )}
 
         {hasTrackedEditors && (
+          <HoverTip content={hasDirty ? t('save.dirty') : t('save.saved')}>
           <span
             className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap"
-            title={hasDirty ? t('save.dirty') : t('save.saved')}
             style={{ color: hasDirty ? 'var(--color-warning-text)' : 'var(--color-success-text)' }}
           >
             <CheckCircle2 size={14} strokeWidth={1.9} />
             {hasDirty ? t('save.modified') : t('save.saved')}
           </span>
+          </HoverTip>
         )}
       </div>
 
       <div className="flex items-center gap-1 flex-shrink-0">
+        <HoverTip content={t('zoom.out')}>
         <button
           onClick={zoomOut}
-          title={t('zoom.out')}
+          aria-label={t('zoom.out')}
           className="writer-command-button"
           style={{ minHeight: 24, padding: '0 6px' }}
         >
           <ZoomOut size={13} strokeWidth={1.5} />
         </button>
+        </HoverTip>
+        <HoverTip content={t('zoom.reset')}>
         <button
           onClick={zoomReset}
-          title={t('zoom.reset')}
+          aria-label={t('zoom.reset')}
           className="writer-command-button"
           style={{ minHeight: 24, minWidth: 42, padding: '0 6px', fontFamily: 'var(--font-mono)' }}
         >
           {zoomLabel}
         </button>
+        </HoverTip>
+        <HoverTip content={t('zoom.in')}>
         <button
           onClick={zoomIn}
-          title={t('zoom.in')}
+          aria-label={t('zoom.in')}
           className="writer-command-button"
           style={{ minHeight: 24, padding: '0 6px' }}
         >
           <ZoomIn size={13} strokeWidth={1.5} />
         </button>
+        </HoverTip>
         <div className="writer-command-divider h-5 w-px mx-1" />
+        <HoverTip content={t('common.minimize')}>
         <button
           className="writer-command-button"
-          title={t('common.minimize')}
+          aria-label={t('common.minimize')}
           onClick={() => windowMinimize()}
           style={{ minHeight: 24, padding: '0 7px' }}
         >
           <Minus size={13} />
         </button>
+        </HoverTip>
+        <HoverTip content={t('common.maximizeRestore')}>
         <button
           className="writer-command-button"
-          title={t('common.maximizeRestore')}
+          aria-label={t('common.maximizeRestore')}
           onClick={() => windowToggleMaximize()}
           style={{ minHeight: 24, padding: '0 7px' }}
         >
           <Square size={12} />
         </button>
+        </HoverTip>
+        <HoverTip content={t('common.close')}>
         <button
           className="writer-command-button"
-          title={t('common.close')}
+          aria-label={t('common.close')}
           onClick={() => windowClose()}
           style={{ minHeight: 24, padding: '0 7px' }}
         >
           <X size={14} />
         </button>
+        </HoverTip>
       </div>
       </div>
       <Dialog open={exitRequest !== null} onOpenChange={(open) => {

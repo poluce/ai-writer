@@ -222,16 +222,17 @@ export default function ProjectUpdateWatchPanel({
           {saveState === 'error' && (saveError ?? text('保存失败', 'Save failed'))}
           {saveState === 'idle' && text('更改后立即保存', 'Saved as you change')}
         </span>
+        <HoverTip content={text('关闭', 'Close')}>
         <button
           type="button"
           onClick={onClose}
-          title={text('关闭', 'Close')}
           aria-label={text('关闭', 'Close')}
           className="flex h-6 w-6 items-center justify-center rounded hover:bg-[var(--color-hover)]"
           style={{ color: 'var(--color-text-muted)' }}
         >
           <X size={13} />
         </button>
+        </HoverTip>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
@@ -277,16 +278,17 @@ export default function ProjectUpdateWatchPanel({
                 <span className="min-w-0 flex-1 truncate text-xs" style={{ color: 'var(--color-text)' }}>
                   {displayPath}
                 </span>
+                <HoverTip content={text('移除', 'Remove')}>
                 <button
                   type="button"
                   onClick={() => removePath(relativePath)}
-                  title={text('移除', 'Remove')}
                   aria-label={text(`移除 ${displayPath}`, `Remove ${displayPath}`)}
                   className="flex h-5 w-5 items-center justify-center rounded hover:bg-[var(--color-hover)]"
                   style={{ color: 'var(--color-text-muted)' }}
                 >
                   <X size={11} />
                 </button>
+                </HoverTip>
               </li>
               )
             })}

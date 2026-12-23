@@ -4,6 +4,7 @@ import { Button } from '../ui/Button'
 import MarkdownContent from '../ui/MarkdownContent'
 import { useI18n } from '../i18n/use-i18n'
 import { AutoGrowTextarea } from './AutoGrowTextarea'
+import { HoverTip, withHoverTip } from '../ui/HoverTip'
 
 /** 长文本设置文档容器（小说配置 / 故事架构共用）。 */
 export function SettingDocument({ children }: { children: ReactNode }) {
@@ -69,16 +70,18 @@ export function SettingSection({
         className="flex items-center gap-2 py-2"
         style={{ borderBottom: '1px solid var(--color-border)' }}
       >
+        <HoverTip content={collapsed ? text('展开', 'Expand') : text('收起', 'Collapse')}>
         <button
           type="button"
           className="flex h-5 w-5 items-center justify-center rounded-sm shrink-0"
           style={{ color: 'var(--color-text-muted)' }}
-          title={collapsed ? text('展开', 'Expand') : text('收起', 'Collapse')}
+          aria-label={collapsed ? text('展开', 'Expand') : text('收起', 'Collapse')}
           aria-expanded={!collapsed}
           onClick={onToggle}
         >
           <ChevronDown size={15} style={{ transform: collapsed ? 'rotate(-90deg)' : 'none', transition: 'transform 120ms' }} />
         </button>
+        </HoverTip>
         <h3 className="m-0 font-semibold" style={{ color: 'var(--color-text)', fontSize: 14 }}>{title}</h3>
         {(Boolean(onClear && !clearHidden) || Boolean(onGenerate && !generateHidden) || Boolean(extraActions)) && (
           <div className="ml-auto flex items-center gap-2 shrink-0">
@@ -195,11 +198,10 @@ export function MarkdownDocumentBody({
 
   const hasContent = Boolean(value.trim())
 
-  return (
+  const body = (
     <div
       className="group relative cursor-pointer rounded-lg px-2 py-3 transition-colors hover:bg-[var(--color-hover)]/30"
       onClick={!readOnly ? onStartEdit : undefined}
-      title={!readOnly ? text('点击进入编辑', 'Click to edit') : undefined}
     >
       {hasContent ? (
         <div className="text-sm leading-relaxed" style={{ color: 'var(--color-text)' }}>
@@ -212,4 +214,5 @@ export function MarkdownDocumentBody({
       )}
     </div>
   )
+  return withHoverTip(!readOnly ? text('点击进入编辑', 'Click to edit') : undefined, body)
 }

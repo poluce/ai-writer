@@ -297,10 +297,10 @@ describe('侧栏更新监听面板', () => {
       expect(overlapsPointer, `${item.label}开关说明不应遮挡指针`).toBe(false)
 
       await act(async () => {
-        await page.getByRole('button', { name: '更新监听' }).hover()
+        await page.getByRole('button', { name: '收起侧边栏' }).hover()
       })
       await vi.waitFor(() => {
-        expect(document.querySelector('[role="tooltip"]')).toBeNull()
+        expect(document.querySelector('[role="tooltip"]')?.textContent).not.toBe(item.tip)
       })
     }
   })

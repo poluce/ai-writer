@@ -250,8 +250,8 @@ describe('ModelForm connection test feedback', () => {
       expect(document.querySelector('[data-test-status="success"]')).not.toBeNull()
       expect(document.querySelector('[data-test-status="error"]')).not.toBeNull()
     })
-    expect(document.querySelector('button[title="测试通过：连接正常可用"]')).not.toBeNull()
-    expect(document.querySelector('button[title="测试未通过：bad key"]')).not.toBeNull()
+    expect(document.querySelector('button[aria-label="测试通过：连接正常可用"]')).not.toBeNull()
+    expect(document.querySelector('button[aria-label="测试未通过：bad key"]')).not.toBeNull()
 
     await expect.element(page.getByText('连接失败：1/2 可用', { exact: true })).toBeVisible()
     expect(document.body.textContent).toContain('部分通过：1/2 个模型连通可用，1 个失败')

@@ -11,6 +11,7 @@
 
 import * as React from 'react'
 import { cn } from '../../lib/utils'
+import { withHoverTip } from './HoverTip'
 
 interface SwitchProps {
   /** 当前状态 */
@@ -25,7 +26,7 @@ interface SwitchProps {
   'aria-label'?: string
   /** 关联说明文本 */
   'aria-describedby'?: string
-  /** 原生悬停提示 */
+  /** 悬停说明 */
   title?: string
 }
 
@@ -34,12 +35,13 @@ interface SwitchProps {
  * 使用 CSS 变量适配主题，动画使用 --transition-fast
  */
 const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
-  ({ checked, onCheckedChange, disabled, className, ...props }, ref) => {
-    return (
+  ({ checked, onCheckedChange, disabled, className, title, 'aria-label': ariaLabel, ...props }, ref) => {
+    const button = (
       <button
         ref={ref}
         role="switch"
         aria-checked={checked}
+        aria-label={ariaLabel ?? (typeof title === 'string' && title.length > 0 ? title : undefined)}
         disabled={disabled}
         onClick={() => !disabled && onCheckedChange(!checked)}
         className={cn(
@@ -65,6 +67,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         />
       </button>
     )
+    return withHoverTip(title, button)
   }
 )
 Switch.displayName = 'Switch'
