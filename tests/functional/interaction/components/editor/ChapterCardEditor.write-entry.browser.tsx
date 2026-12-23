@@ -203,7 +203,7 @@ describe('ChapterCardEditor writing entry', () => {
     await renderEditor()
     await vi.waitFor(() => expect(container?.textContent).toContain('暂无细纲'))
     const addButton = Array.from(container?.querySelectorAll<HTMLButtonElement>('button') ?? [])
-      .find(button => button.getAttribute('aria-label') === '新建章节')
+      .find(button => button.textContent?.includes('新建章'))
     expect(addButton).toBeDefined()
     await act(async () => addButton?.click())
 
@@ -227,7 +227,7 @@ describe('ChapterCardEditor writing entry', () => {
     await renderEditor()
     await vi.waitFor(() => expect(container?.textContent).toContain('写作第10章'))
     const addButton = Array.from(container?.querySelectorAll<HTMLButtonElement>('button') ?? [])
-      .find(button => button.getAttribute('aria-label') === '新建章节')
+      .find(button => button.textContent?.includes('新建章'))
     expect(addButton).toBeDefined()
     await act(async () => addButton?.click())
 

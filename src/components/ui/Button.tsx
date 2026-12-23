@@ -53,7 +53,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        aria-label={ariaLabel ?? (typeof title === 'string' && title.length > 0 ? title : undefined)}
+        aria-label={ariaLabel ?? (size === 'icon' && typeof title === 'string' && title.length > 0 ? title : undefined)}
         {...props}
       />
     )

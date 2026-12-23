@@ -101,8 +101,8 @@ describe('VersionHistory locale', () => {
     expect(container.querySelector('[aria-label*="continuity needs review"]')).not.toBeNull()
     expect(container.textContent).toContain('1,234 words')
     expect(container.textContent).toContain(new Date(createdAt).toLocaleString('en-US', dateOptions))
-    expect(container.querySelector('[aria-label="Compare with current version"]')).not.toBeNull()
-    expect(container.querySelector('[aria-label="Revert to this version"]')).not.toBeNull()
+    expect(Array.from(container.querySelectorAll('button')).some(button => button.textContent?.includes('Compare'))).toBe(true)
+    expect(Array.from(container.querySelectorAll('button')).some(button => button.textContent?.includes('Revert'))).toBe(true)
 
     await act(async () => chapterRows[1]?.click())
     await vi.waitFor(() => expect(container.textContent).toContain('No version history'))

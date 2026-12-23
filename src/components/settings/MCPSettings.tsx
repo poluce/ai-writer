@@ -533,7 +533,7 @@ export default function MCPSettings() {
                     <Pencil size={12} />
                     {text('修改', 'Edit')}
                   </Button>
-                  <Button variant="destructive" size="sm" onClick={() => void handleDelete(config.id)} disabled={editor !== null} title={text('删除服务器', 'Delete server')}>
+                  <Button variant="destructive" size="sm" onClick={() => void handleDelete(config.id)} disabled={editor !== null} title={text('删除服务器', 'Delete server')} aria-label={text('删除服务器', 'Delete server')}>
                     <Trash2 size={12} />
                   </Button>
                 </div>
