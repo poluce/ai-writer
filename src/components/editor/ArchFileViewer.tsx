@@ -4,6 +4,7 @@ import { renderIcon } from '../panels/sidebar/sidebar-icons'
 
 import { registerEditorExitSaveHandler, useEditorStore } from '../../stores/editor-store'
 import { Button } from '../ui/Button'
+import { HoverTip } from '../ui/HoverTip'
 import { SettingDocument } from './SettingSections'
 import {
   parseDynamicArchSections,
@@ -492,7 +493,9 @@ function ArchFileViewerSession({
             <span className="text-xs" style={{ color: 'var(--color-accent)' }}>{text('保存中...', 'Saving...')}</span>
           )}
           {isDirty && !saving && (
-            <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: 'var(--color-warning)' }} title={text('有未保存的修改', 'Unsaved changes')} />
+            <HoverTip content={text('有未保存的修改', 'Unsaved changes')}>
+            <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: 'var(--color-warning)' }} aria-label={text('有未保存的修改', 'Unsaved changes')} />
+            </HoverTip>
           )}
 
           {/* 刷新按钮 */}

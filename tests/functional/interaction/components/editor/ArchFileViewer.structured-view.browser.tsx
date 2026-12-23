@@ -112,7 +112,7 @@ describe.each([
     expect(container.textContent).not.toContain('Markdown 源码')
     expect(container.textContent).toContain('新增小节')
 
-    const editButton = container.querySelector<HTMLButtonElement>('button[title="编辑小节内容"]')
+    const editButton = container.querySelector<HTMLButtonElement>('button[aria-label="编辑小节内容"]')
     if (!editButton) throw new Error('Missing section edit button')
     await act(async () => editButton.click())
     const editor = container.querySelector<HTMLTextAreaElement>('textarea')
@@ -160,9 +160,9 @@ describe.each([
     expect([...container.querySelectorAll('.assistant-content strong')].map(node => node.textContent))
       .toContain('目标')
     expect(container.textContent).not.toContain('**目标**')
-    expect(container.querySelector('[title="有未保存的修改"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="有未保存的修改"]')).not.toBeNull()
 
-    const saveButton = container.querySelector<HTMLButtonElement>('button[title="保存（Cmd+S）"]')
+    const saveButton = container.querySelector<HTMLButtonElement>('button[aria-label="保存（Cmd+S）"]')
     if (!saveButton) throw new Error('Missing save button')
     await act(async () => saveButton.click())
     await vi.waitFor(() => expect(velaInvoke).toHaveBeenCalled())

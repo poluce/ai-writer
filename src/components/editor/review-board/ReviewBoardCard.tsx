@@ -16,6 +16,7 @@ import {
 import type { ReviewAnnotation } from '../review-annotations'
 import type { ReviewBoardProps } from '../ReviewBoard'
 import { REVIEW_ANNOTATION_ACCENT } from './review-board-model'
+import { HoverTip } from '../../ui/HoverTip'
 
 function DecisionToggle({
   item,
@@ -169,18 +170,20 @@ export function ReviewBoardCard({
         </span>
         <div className="ml-auto flex flex-shrink-0 items-center gap-0.5">
           {annotation && (
+            <HoverTip content={text(`正文批注 #${annotation.number}`, `Annotation #${annotation.number}`)}>
             <span
               style={{ fontFamily: 'var(--font-mono)', fontSize: 9.5, color: 'var(--color-text-muted)', marginRight: 2 }}
-              title={text(`正文批注 #${annotation.number}`, `Annotation #${annotation.number}`)}
             >
               #{annotation.number}
             </span>
+            </HoverTip>
           )}
           {annotation && (
+            <HoverTip content={text('定位原文', 'Locate in draft')}>
             <button
               type="button"
               className="icon-btn"
-              title={text('定位原文', 'Locate in draft')}
+              aria-label={text('定位原文', 'Locate in draft')}
               onClick={event => {
                 event.stopPropagation()
                 onSelectItem(item.id)
@@ -189,12 +192,14 @@ export function ReviewBoardCard({
             >
               <LocateFixed size={11} />
             </button>
+            </HoverTip>
           )}
           {editable && (
+            <HoverTip content={expanded ? text('收起编辑', 'Collapse editor') : text('编辑这一条', 'Edit finding')}>
             <button
               type="button"
               className="icon-btn"
-              title={expanded ? text('收起编辑', 'Collapse editor') : text('编辑这一条', 'Edit finding')}
+              aria-label={expanded ? text('收起编辑', 'Collapse editor') : text('编辑这一条', 'Edit finding')}
               onClick={event => {
                 event.stopPropagation()
                 onToggleExpanded()
@@ -210,6 +215,7 @@ export function ReviewBoardCard({
             >
               <Pencil size={11} />
             </button>
+            </HoverTip>
           )}
         </div>
       </div>

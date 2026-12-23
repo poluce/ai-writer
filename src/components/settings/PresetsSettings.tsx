@@ -6,6 +6,7 @@ import type { ReasoningEffort } from '../../shared/reasoning-types'
 import { useLLMStore } from '../../stores/llm-store'
 import { useI18n } from '../i18n/use-i18n'
 import { toast } from '../ui/Toast'
+import { HoverTip, withHoverTip } from '../ui/HoverTip'
 
 interface TaskMeta {
   key: CreationTaskKey
@@ -253,16 +254,17 @@ export default function PresetsSettings(): ReactElement {
             </div>
           </div>
 
+          <HoverTip content={text('重置所有环节', 'Reset all tasks')}>
           <button
             type="button"
             onClick={() => void handleResetDefaults()}
             disabled={resetting}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--color-border)] hover:border-[var(--color-text-muted)] text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-text)] transition-colors bg-[var(--color-bg)] cursor-pointer"
-            title={text('重置所有环节', 'Reset all tasks')}
           >
             <RotateCcw size={12} className={resetting ? 'animate-spin' : ''} />
             <span>{text('重置', 'Reset')}</span>
           </button>
+          </HoverTip>
         </div>
       </div>
 
@@ -317,14 +319,16 @@ export default function PresetsSettings(): ReactElement {
                   <label className="text-xs font-medium text-[var(--color-text-secondary)] shrink-0 whitespace-nowrap">
                     {text('思考', 'Thinking')}
                   </label>
-                  <select
+                  {withHoverTip(
+                    !supportsReasoning ? text('当前模型不支持思考参数', 'Thinking not supported') : undefined,
+                    <select
                     value={currentThinking}
                     onChange={e => void handleThinkingChange(task.key, e.target.value)}
-                    title={!supportsReasoning ? text('当前模型不支持思考参数', 'Thinking not supported') : undefined}
                     className="flex-1 min-w-0 px-2.5 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg,var(--color-bg))] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent)] cursor-pointer"
                   >
                     {renderThinkingEffortOptions(text, true)}
-                  </select>
+                  </select>,
+                  )}
                 </div>
               </div>
             </div>

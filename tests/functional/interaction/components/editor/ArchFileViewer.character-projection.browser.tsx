@@ -145,7 +145,7 @@ describe('故事架构人物页只展示总结', () => {
     expect(container.textContent).not.toContain('左腕旧伤')
     expect(container.textContent).not.toContain('再次交手')
     expect(container.textContent).not.toContain('同门对手')
-    expect(container.querySelector('[title="保存（Cmd+S）"]')).toBeNull()
+    expect(container.querySelector('[aria-label="保存（Cmd+S）"]')).toBeNull()
   })
 
   it('点击打开人物后进入角色管理页', async () => {

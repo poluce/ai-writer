@@ -384,7 +384,7 @@ describe('model discovery settings flow', () => {
     await renderSettings(first, discoverModels, 'zh-CN', [second])
 
     const clickEditButton = async (index: number) => {
-      const buttons = Array.from(document.querySelectorAll('button[title="编辑"]'))
+      const buttons = Array.from(document.querySelectorAll('button[aria-label="编辑"]'))
       const button = buttons[index]
       if (!(button instanceof HTMLButtonElement)) throw new Error(`Missing edit button ${index}`)
       await act(async () => button.click())
@@ -534,7 +534,7 @@ describe('model discovery settings flow', () => {
     await renderSettings(modelA, discoverModels, 'zh-CN', [modelB, modelC])
 
     // Should only have 1 channel card
-    const editButtons = Array.from(document.querySelectorAll('button[title="编辑"]'))
+    const editButtons = Array.from(document.querySelectorAll('button[aria-label="编辑"]'))
     expect(editButtons).toHaveLength(1)
 
     // Clicking edit opens the form which lists all 3 models in ModelListEditor
@@ -561,7 +561,7 @@ describe('model discovery settings flow', () => {
     })
 
     // Assert that every model has a delete button (no disabled/primary un-deletable lock)
-    const deleteButtons = Array.from(document.querySelectorAll('button[title="删除模型"]'))
+    const deleteButtons = Array.from(document.querySelectorAll('button[aria-label^="删除模型"]'))
     expect(deleteButtons).toHaveLength(2)
 
     // Delete the first model
@@ -570,7 +570,7 @@ describe('model discovery settings flow', () => {
     })
 
     // Now only 1 model remains
-    expect(Array.from(document.querySelectorAll('button[title="删除模型"]'))).toHaveLength(1)
+    expect(Array.from(document.querySelectorAll('button[aria-label^="删除模型"]'))).toHaveLength(1)
     expect(Array.from(document.querySelectorAll('input')).some(input => input.value === 'gemini-3.8-flash')).toBe(false)
     expect(Array.from(document.querySelectorAll('input')).some(input => input.value === 'gemini-3.1-pro-low')).toBe(true)
 
@@ -600,7 +600,7 @@ describe('model discovery settings flow', () => {
     })
 
     // Single model has a delete button
-    const deleteBtn = document.querySelector('button[title="删除模型"]')
+    const deleteBtn = document.querySelector('button[aria-label^="删除模型"]')
     if (!(deleteBtn instanceof HTMLButtonElement)) throw new Error('Missing delete button')
     await act(async () => {
       deleteBtn.click()

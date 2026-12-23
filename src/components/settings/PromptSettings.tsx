@@ -23,6 +23,7 @@ import { captureProjectSession, isProjectSessionCurrent } from '../project-sessi
 import { Button } from '../ui/Button'
 import { cn } from '../../lib/utils'
 import { useI18n } from '../i18n/use-i18n'
+import { HoverTip } from '../ui/HoverTip'
 
 const SOURCE_CONFIG = {
   builtin: { label: '内置', labelEn: 'Built-in', color: 'var(--color-text-muted)', bg: 'var(--color-hover)' },
@@ -372,10 +373,9 @@ function TemplateItem({
               {Object.entries(builtinTemplate.variables).map(([varName, desc]) => {
                 const englishDescription = getPromptVariableDescription(builtinTemplate, varName, 'en-US')
                 return (
+                  <HoverTip key={varName} content={text(desc, englishDescription)}>
                   <button
-                    key={varName}
                     onClick={() => insertVariable(varName)}
-                    title={text(desc, englishDescription)}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[0.68rem] transition-colors hover:bg-[var(--color-accent)] hover:text-white outline-none focus:outline-none"
                     style={{
                       backgroundColor: 'var(--color-hover)',
@@ -386,6 +386,7 @@ function TemplateItem({
                     <code className="font-mono">{`{{${varName}}}`}</code>
                     <span className="opacity-60 max-w-[120px] truncate">{text(desc, englishDescription)}</span>
                   </button>
+                  </HoverTip>
                 )
               })}
             </div>

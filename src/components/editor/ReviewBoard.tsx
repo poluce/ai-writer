@@ -19,6 +19,7 @@ import {
 
 import type { ChapterGoalReview } from '../../shared/chapter-goal-review'
 import { Button } from '../ui/Button'
+import { HoverTip } from '../ui/HoverTip'
 import { Label } from '../ui/Label'
 import { Textarea } from '../ui/Textarea'
 import { SEVERITY_META, severityCopy } from './review-severity'
@@ -225,9 +226,10 @@ export default function ReviewBoard({
         )}
         <div className="flex-1" />
         {onDeleteReport && (
+          <HoverTip content={text('删除审查报告', 'Delete review report')}>
           <button
             type="button"
-            title={text('删除审查报告', 'Delete review report')}
+            aria-label={text('删除审查报告', 'Delete review report')}
             disabled={deletingReport}
             onClick={onDeleteReport}
             className="icon-btn"
@@ -243,10 +245,12 @@ export default function ReviewBoard({
           >
             <Trash2 size={14} />
           </button>
+          </HoverTip>
         )}
+        <HoverTip content={text('颜色说明', 'Color legend')}>
         <button
           type="button"
-          title={text('颜色说明', 'Color legend')}
+          aria-label={text('颜色说明', 'Color legend')}
           onClick={() => setShowLegend(value => !value)}
           className="icon-btn"
           style={{
@@ -260,6 +264,7 @@ export default function ReviewBoard({
         >
           <HelpCircle size={14} />
         </button>
+        </HoverTip>
       </div>
 
       {/* 总览 + 分类导航 */}

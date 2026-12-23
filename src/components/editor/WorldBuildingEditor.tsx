@@ -4,6 +4,7 @@ import { useProjectStore } from '../../stores/project-store'
 import { useI18n } from '../i18n/use-i18n'
 
 import { Button } from '../ui/Button'
+import { HoverTip } from '../ui/HoverTip'
 import { EmptyState } from '../ui/EmptyState'
 
 
@@ -343,14 +344,16 @@ export default function WorldBuildingEditor({ projectKey }: { projectKey: string
                             : `${s.wordCount.toLocaleString()} ${text('字符', 'characters')}`}
                         </span>
                       )}
+                      <HoverTip content={text('打开完整视图', 'Open full view')}>
                       <button
                         type="button"
                         className="p-0.5 rounded"
-                        title={text('打开完整视图', 'Open full view')}
+                        aria-label={text('打开完整视图', 'Open full view')}
                         onClick={() => openArchFile(ARCH_FILES.find(f => f.key === key)!)}
                       >
                         <FileText size={13} style={{ color: 'var(--color-text-muted)' }} />
                       </button>
+                      </HoverTip>
                     </div>
                   </div>
                   {key === 'characters' ? (

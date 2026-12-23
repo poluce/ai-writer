@@ -9,6 +9,7 @@ import type { MouseEvent } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 
 import { renderIcon } from './sidebar-icons'
+import { withHoverTip } from '../../ui/HoverTip'
 
 interface LeafItemProps {
   iconName: string
@@ -34,24 +35,26 @@ export function LeafItem({
   onClick,
   onContextMenu,
 }: LeafItemProps) {
-  return (
+  const row = (
     <div
       className="tree-item gap-1.5 cursor-pointer select-none"
       style={{ paddingLeft: 8 }}
       onClick={onClick}
       onContextMenu={onContextMenu}
-      title={desc}
     >
       <span className="flex-shrink-0" style={{ color: 'var(--color-text-muted)' }}>{renderIcon(iconName, 14)}</span>
       <span className="text-sm font-medium flex-1 min-w-0 truncate" style={{ color: 'var(--color-text)' }}>{label}</span>
       {badgeDone ? (
-        <span
+        withHoverTip(
+          doneLabel,
+          <span
           className="flex-shrink-0 ml-auto"
-          title={doneLabel}
+          aria-label={doneLabel}
           style={{ color: 'var(--color-success)', display: 'flex', alignItems: 'center' }}
         >
           <CheckCircle2 size={12} />
-        </span>
+        </span>,
+        )
       ) : badge ? (
         <span
           className="text-[0.7rem] flex-shrink-0 ml-auto"
@@ -62,4 +65,5 @@ export function LeafItem({
       ) : null}
     </div>
   )
+  return withHoverTip(desc, row)
 }

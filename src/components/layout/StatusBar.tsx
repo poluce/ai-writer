@@ -6,6 +6,7 @@ import { useWorkflowStore } from '../../stores/workflow-store'
 import { useI18n } from '../i18n/use-i18n'
 import { APP_BRAND } from '../../shared/brand'
 import { publicAssetUrl } from '../../shared/public-asset'
+import { HoverTip, withHoverTip } from '../ui/HoverTip'
 
 /** 底部状态栏 — JetBrains 风格：22px、深灰底、多分段、任务胶囊可点击 */
 export default function StatusBar() {
@@ -113,10 +114,10 @@ function AITaskCapsule() {
   // 多任务模式
   if (activeRuns.length > 1) {
     return (
+      <HoverTip content={text('点击查看任务进度', 'View task progress')}>
       <div
         className="ai-task-capsule"
         onClick={() => useLayoutStore.getState().openBottomTab('tasks')}
-        title={text('点击查看任务进度', 'View task progress')}
       >
         {/* 脉冲圆点 */}
         <span
@@ -125,16 +126,17 @@ function AITaskCapsule() {
         />
         <span>{text(`${activeRuns.length}个任务运行中...`, `${activeRuns.length} tasks running...`)}</span>
       </div>
+      </HoverTip>
     )
   }
 
   // 单任务模式：步骤名 + 微型进度条 + 百分比
   const effectiveProgress = Math.max(5, progress)
   return (
+    <HoverTip content={text('点击查看任务详情', 'View task details')}>
     <div
       className="ai-task-capsule"
       onClick={() => useLayoutStore.getState().openBottomTab('tasks')}
-      title={text('点击查看任务详情', 'View task details')}
     >
       {/* 脉冲圆点 */}
       <span
@@ -169,6 +171,7 @@ function AITaskCapsule() {
         {completed}/{total}
       </span>
     </div>
+    </HoverTip>
   )
 }
 
@@ -183,14 +186,15 @@ function StatusBarSegment({
   title?: string
   onClick?: () => void
 }) {
-  return (
+  const segment = (
     <div
       className="writer-statusbar-segment flex items-center gap-1 px-2 h-full cursor-default transition-colors"
-      title={title}
+      aria-label={title}
       onClick={onClick}
       style={{ cursor: onClick ? 'pointer' : 'default' }}
     >
       {children}
     </div>
   )
+  return withHoverTip(title, segment)
 }

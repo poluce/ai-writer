@@ -6,6 +6,7 @@
 import { X } from 'lucide-react'
 import { useI18n } from '../i18n/use-i18n'
 import type { DraftAnnotation } from '../../shared/draft-annotation'
+import { HoverTip } from '../ui/HoverTip'
 
 export interface DraftAnnotationBannerProps {
   open: boolean
@@ -28,14 +29,16 @@ export function DraftAnnotationBanner({ open, annotations, onRemove }: DraftAnno
             <div className="truncate" style={{ color: 'var(--color-text-muted)' }}>「{item.quote}」</div>
             <div style={{ color: 'var(--color-text)' }}>{item.note}</div>
           </div>
+          <HoverTip content={text('删除标注', 'Remove note')}>
           <button
             type="button"
             className="p-0.5 rounded"
-            title={text('删除标注', 'Remove note')}
+            aria-label={text('删除标注', 'Remove note')}
             onClick={() => onRemove(item.id)}
           >
             <X size={12} />
           </button>
+          </HoverTip>
         </div>
       ))}
     </div>

@@ -3,6 +3,7 @@ import { useLayoutStore, type BottomTab } from '../../stores/layout-store'
 import { useWorkflowStore } from '../../stores/workflow-store'
 import { useI18n } from '../i18n/use-i18n'
 import { runningTaskCount } from './bottom-panel-tabs-model'
+import { HoverTip } from '../ui/HoverTip'
 
 /** 底部面板的三个页签；顺序即展示顺序。 */
 const BOTTOM_TABS: ReadonlyArray<{
@@ -83,10 +84,11 @@ export function BottomPanelTabs() {
         )
       })}
 
+      <HoverTip content={bottomPanelOpen ? text('收起面板', 'Collapse panel') : text('展开面板', 'Expand panel')}>
       <button
         type="button"
         onClick={toggleBottomPanel}
-        title={bottomPanelOpen ? text('收起面板', 'Collapse panel') : text('展开面板', 'Expand panel')}
+        aria-label={bottomPanelOpen ? text('收起面板', 'Collapse panel') : text('展开面板', 'Expand panel')}
         className="icon-btn ml-auto"
         style={{ width: 18, height: 18, transform: bottomPanelOpen ? 'none' : 'rotate(180deg)' }}
       >
@@ -94,6 +96,7 @@ export function BottomPanelTabs() {
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
+      </HoverTip>
     </div>
   )
 }

@@ -8,6 +8,7 @@ import type { ModelChannelGroup } from '../../shared/agent-runtime'
 import { getModelProtocolOption } from '../../shared/model-protocols'
 import { cn } from '../../lib/utils'
 import { useI18n } from '../i18n/use-i18n'
+import { HoverTip } from '../ui/HoverTip'
 
 /** 渠道卡片 (按渠道聚合，对齐 DSH，简洁卡片不展开内部模型列表) */
 export function ChannelCard({
@@ -58,25 +59,27 @@ export function ChannelCard({
       </div>
 
       <div className="flex items-center gap-1">
+        <HoverTip content={text('编辑', 'Edit')}>
         <button
           type="button"
           onClick={onEdit}
-          title={text('编辑', 'Edit')}
           aria-label={text('编辑', 'Edit')}
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors hover:bg-[var(--color-hover)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
         >
           <Settings2 size={13} />
           <span>{text('编辑', 'Edit')}</span>
         </button>
+        </HoverTip>
+        <HoverTip content={text('删除', 'Delete')}>
         <button
           type="button"
           onClick={onDelete}
-          title={text('删除', 'Delete')}
           aria-label={text('删除', 'Delete')}
           className="flex items-center justify-center w-7 h-7 rounded-lg transition-colors hover:bg-red-500/10 text-[var(--color-text-muted)] hover:text-[var(--color-error-text)] cursor-pointer"
         >
           <Trash2 size={13} />
         </button>
+        </HoverTip>
       </div>
     </div>
   )

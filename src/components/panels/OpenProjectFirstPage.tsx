@@ -18,6 +18,7 @@ import { useProjectStore } from '../../stores/project-store'
 import { formatRelativeTime } from '../../utils/time'
 import { confirm } from '../ui/Confirm'
 import { ContextMenu, type ContextMenuEntry } from '../ui/ContextMenu'
+import { HoverTip } from '../ui/HoverTip'
 import {
   Dialog,
   DialogContent,
@@ -255,10 +256,10 @@ function LauncherRow({
 
   return (
     <div className={`launcher-row${selected ? ' is-selected' : ''}`} role="listitem">
+      <HoverTip content={project.path}>
       <button
         type="button"
         className="launcher-row-open focus-ring"
-        title={project.path}
         aria-pressed={selected}
         onClick={onSelect}
       >
@@ -274,6 +275,7 @@ function LauncherRow({
           </span>
         </span>
       </button>
+      </HoverTip>
       <button
         type="button"
         className="launcher-row-more focus-ring"

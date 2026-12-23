@@ -16,6 +16,7 @@ import type { RefObject } from 'react'
 
 import type { EditorTab } from '../../../shared/contracts/editor-tab'
 import { useI18n } from '../../i18n/use-i18n'
+import { HoverTip } from '../../ui/HoverTip'
 import type { TabSwitchDirection } from './editor-tab-selection'
 
 interface EditorTabBarProps {
@@ -126,10 +127,11 @@ export function EditorTabBar({
 
             {/* 关闭按钮区域：dirty 时显示实心圆点（英文黑点），鼠标悬停展示关闭按钮 */}
             {tab.dirty ? (
+              <HoverTip content={text('有未保存的修改，点击关闭', 'Unsaved changes; click to close')}>
               <span
                 className="relative w-3.5 h-3.5 flex items-center justify-center ml-0.5 flex-shrink-0 rounded group/close hover:bg-[var(--color-hover)] cursor-pointer transition-colors"
                 onClick={e => { e.stopPropagation(); onCloseRequest(tab.id) }}
-                title={text('有未保存的修改，点击关闭', 'Unsaved changes; click to close')}
+                aria-label={text('有未保存的修改，点击关闭', 'Unsaved changes; click to close')}
               >
                 {/* 默认显示实心圆点，颜色与标题栏警示灯一致 */}
                 <span
@@ -139,6 +141,7 @@ export function EditorTabBar({
                 {/* hover 时显示 X */}
                 <X size={10} className="hidden group-hover/close:block" style={{ color: 'var(--color-text-muted)' }} />
               </span>
+              </HoverTip>
             ) : (
               <button
                 className="opacity-0 group-hover:opacity-100 ml-0.5 p-0.5 rounded transition-opacity"
@@ -159,28 +162,34 @@ export function EditorTabBar({
         className="flex items-center flex-shrink-0 h-full"
         style={{ borderLeft: '1px solid var(--color-border)' }}
       >
+        <HoverTip content={text('上一个编辑器', 'Previous editor')}>
         <button
           className="icon-btn flex-shrink-0"
           onClick={() => onSwitchTab('left')}
-          title={text('上一个编辑器', 'Previous editor')}
+          aria-label={text('上一个编辑器', 'Previous editor')}
         >
           <ChevronLeft size={14} />
         </button>
+        </HoverTip>
+        <HoverTip content={text('下一个编辑器', 'Next editor')}>
         <button
           className="icon-btn flex-shrink-0"
           onClick={() => onSwitchTab('right')}
-          title={text('下一个编辑器', 'Next editor')}
+          aria-label={text('下一个编辑器', 'Next editor')}
         >
           <ChevronRight size={14} />
         </button>
+        </HoverTip>
+        <HoverTip content={text('已打开的编辑器', 'Open editors')}>
         <button
           ref={moreButtonRef}
           className="icon-btn flex-shrink-0"
-          title={text('已打开的编辑器', 'Open editors')}
+          aria-label={text('已打开的编辑器', 'Open editors')}
           onClick={onToggleMoreMenu}
         >
           <MoreHorizontal size={14} />
         </button>
+        </HoverTip>
       </div>
     </div>
   )

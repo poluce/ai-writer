@@ -14,6 +14,7 @@ import { useI18n } from '../i18n/use-i18n'
 import type { ChapterBlueprint } from '../../services/blueprint-domain'
 import type { EditableChapterBlueprintField } from '../../shared/chapter-card-draft-ledger'
 import { roleLabel, roleOptionsFor, roleToneClass } from './chapter-card-shared'
+import { HoverTip } from '../ui/HoverTip'
 
 export interface ChapterCardFormProps {
   blueprint: ChapterBlueprint
@@ -491,6 +492,7 @@ export function ChapterCardForm({
           )}
 
           <div className="relative" ref={menuWrapRef}>
+            <HoverTip content={text('更多操作', 'More actions')}>
             <button
               type="button"
               className="chapter-ledger-action"
@@ -498,10 +500,10 @@ export function ChapterCardForm({
               onClick={() => setMenuOpen(open => !open)}
               aria-expanded={menuOpen}
               aria-label={text('章节更多操作', 'More chapter actions')}
-              title={text('更多操作', 'More actions')}
             >
               <MoreHorizontal size={14} />
             </button>
+            </HoverTip>
             {menuOpen && (
               <div className="chapter-ledger-popover" role="menu">
                 <MenuItem
@@ -537,10 +539,10 @@ export function ChapterCardForm({
           </div>
 
           {hasProseContent ? (
+            <HoverTip content={text('双击进入编辑', 'Double-click to edit')}>
             <div
               className="chapter-ledger-prose"
               onDoubleClick={onStartEdit}
-              title={text('双击进入编辑', 'Double-click to edit')}
             >
               {blueprint.purpose.trim() && (
                 <p className="chapter-ledger-goal">{blueprint.purpose}</p>
@@ -574,6 +576,7 @@ export function ChapterCardForm({
                 </p>
               )}
             </div>
+            </HoverTip>
           ) : (
             <p className="chapter-ledger-empty-prose">
               {text('尚未填写本章细纲，点击右上角「编辑」补充。', 'No chapter details yet. Select Edit to write.')}

@@ -83,7 +83,7 @@ describe('Agent reachable interface locale', () => {
     expect(container.textContent).toContain('Coming soon')
     expect(container.textContent).not.toContain('项目助手')
 
-    const moreButton = container.querySelector<HTMLButtonElement>('[title="More options"]')
+    const moreButton = container.querySelector<HTMLButtonElement>('[aria-label="More options"]')
     expect(moreButton).not.toBeNull()
     await act(async () => moreButton?.click())
     const skillsButton = Array.from(container.querySelectorAll<HTMLButtonElement>('button'))

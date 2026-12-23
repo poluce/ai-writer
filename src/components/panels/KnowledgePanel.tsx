@@ -16,6 +16,7 @@ import {
 } from '../project-session-gate'
 import { sameProjectSessionContext } from '../../shared/project-session-context'
 import { fsReadFileWithSession } from '../../services/clients/file-client'
+import { HoverTip } from '../ui/HoverTip'
 import { kbListDocumentsWithSession, kbStatsWithSession } from '../../services/clients/knowledge-client'
 
 
@@ -184,9 +185,11 @@ export default function KnowledgePanel() {
                   className="flex items-center justify-between px-3 py-2 hover:bg-[var(--color-hover)] transition-colors group"
                 >
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs text-[var(--color-text)] truncate" title={doc.fileName}>
+                    <HoverTip content={doc.fileName}>
+                    <div className="text-xs text-[var(--color-text)] truncate">
                       {titleMap[doc.id] || doc.fileName}
                     </div>
+                    </HoverTip>
                     <div className="flex items-center gap-2 text-[0.7rem] text-[var(--color-text-muted)] mt-0.5">
                       <span>{text(`${doc.chunkCount} 块`, `${doc.chunkCount} chunks`)}</span>
                       <span>{new Date(doc.importedAt).toLocaleDateString(locale)}</span>

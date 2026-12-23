@@ -18,6 +18,7 @@ import { useI18n } from '../../i18n/use-i18n'
 import MarkdownContent, { StreamingCursor } from '../../ui/MarkdownContent'
 import ToolCallBlock from './ToolCallBlock'
 import ConfirmCard from './ConfirmCard'
+import { HoverTip } from '../../ui/HoverTip'
 import ArtifactCard from './ArtifactCard'
 import '../../../styles/agent-tools.css'
 
@@ -114,12 +115,13 @@ function ToolCallsCollapsibleSection({
           {summary.statusText}
         </span>
         {summary.uniqueToolNames.length > 0 && (
+          <HoverTip content={summary.uniqueToolNames.join(' · ')}>
           <span
             className="truncate flex-1 min-w-0 opacity-75 text-[var(--color-text-muted)]"
-            title={summary.uniqueToolNames.join(' · ')}
           >
             · {summary.uniqueToolNames.join(' · ')}
           </span>
+          </HoverTip>
         )}
         <span className="ml-auto flex items-center gap-1 text-[0.68rem] opacity-60 shrink-0 whitespace-nowrap">
           <span>{expanded ? text('收起', 'Hide') : text('详情', 'Details')}</span>
@@ -157,10 +159,10 @@ export default function AgentMessage({ message }: Props) {
 
   const copyButton = (
     <>
+      <HoverTip content={copyTitle}>
       <button
         type="button"
         aria-label={text('复制消息', 'Copy message')}
-        title={copyTitle}
         disabled={!content || streaming}
         onClick={() => void copyMessage()}
         className="flex h-5 w-5 items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 disabled:cursor-not-allowed disabled:opacity-0 hover:bg-[var(--color-hover)]"
@@ -168,6 +170,7 @@ export default function AgentMessage({ message }: Props) {
       >
         {copyState === 'copied' ? <Check size={12} /> : <Copy size={12} />}
       </button>
+      </HoverTip>
       {copyState === 'failed' && <span role="alert" className="sr-only">{text('无法复制这条消息', 'Could not copy this message')}</span>}
     </>
   )

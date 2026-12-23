@@ -80,13 +80,13 @@ describe('ArchFileViewer locale', () => {
         projectKey={PROJECT_PATH} content="" savedContent="" />,
     ))
     expect(container.textContent).toContain(label)
-    expect(container.querySelector(`[title="${actionTitle}"]`)).not.toBeNull()
+    expect(container.querySelector(`[aria-label="${actionTitle}"]`)).not.toBeNull()
     if (key === 'characters') {
       expect(container.textContent).not.toContain('只读展示')
       expect(container.querySelector('.cm-editor')).toBeNull()
       expect(container.querySelector('textarea')).toBeNull()
       expect(container.textContent).toContain('暂无角色名单。')
-      expect(container.querySelector('[title="保存（Cmd+S）"]')).toBeNull()
+      expect(container.querySelector('[aria-label="保存（Cmd+S）"]')).toBeNull()
     } else if (key === 'premise' || key === 'worldbuilding') {
       expect(container.querySelector('.cm-editor')).toBeNull()
       expect(Array.from(container.querySelectorAll('button')).some(button => button.textContent?.includes('Markdown'))).toBe(false)
@@ -106,10 +106,10 @@ describe('ArchFileViewer locale', () => {
       <ArchFileViewer tabId="arch-save-error" filePath="vela://core/premise"
         projectKey={PROJECT_PATH} content="未保存的故事前提" savedContent="" />,
     ))
-    await act(async () => (container.querySelector('[title="保存（Cmd+S）"]') as HTMLButtonElement).click())
+    await act(async () => (container.querySelector('[aria-label="保存（Cmd+S）"]') as HTMLButtonElement).click())
     expect(errorToast).toHaveBeenCalledWith(expect.stringContaining('磁盘已满'))
     expect(container.textContent).toContain('未保存的故事前提')
-    expect(container.querySelector('[title="有未保存的修改"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="有未保存的修改"]')).not.toBeNull()
     expect(useEditorStore.getState().tabs[0]).toMatchObject({ dirty: true, savedContent: '' })
     await act(async () => {
       await expect(saveDirtyEditorChangesForExit(PROJECT_PATH)).rejects.toThrow('磁盘已满')
@@ -149,9 +149,9 @@ describe('ArchFileViewer locale', () => {
     await vi.waitFor(() => expect(container.textContent).toContain('characters'))
     expect(container.textContent).toContain('Save')
     expect(container.textContent).toContain('AI refine')
-    expect(container.querySelector('[title="Unsaved changes"]')).not.toBeNull()
-    expect(container.querySelector('[title="Save (Cmd+S)"]')).not.toBeNull()
-    expect(container.querySelector('[title="Refine “Premise” with architect"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Unsaved changes"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Save (Cmd+S)"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Refine “Premise” with architect"]')).not.toBeNull()
     expect(container.textContent).not.toMatch(/字|保存|完善|重新生成/)
 
     let finishSave: ((value: { success: true }) => void) | undefined
@@ -174,7 +174,7 @@ describe('ArchFileViewer locale', () => {
     ))
 
     await vi.waitFor(() => expect(container.textContent).toContain('AI plan'))
-    expect(container.querySelector('[title="Plan “Premise” with architect"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Plan “Premise” with architect"]')).not.toBeNull()
     expect(container.textContent).toContain('No content yet. Click “AI plan” in the top-right or start editing here...')
     expect(container.textContent).not.toMatch(/尚未填写内容|尚未生成内容|AI 构思|AI 生成/)
   })

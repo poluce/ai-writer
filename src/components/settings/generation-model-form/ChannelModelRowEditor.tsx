@@ -14,6 +14,7 @@ import {
 } from '../generation-model-settings-shared'
 import { ChannelModelAdvancedFields } from './ChannelModelAdvancedFields'
 import type { CapacityField } from './channel-draft'
+import { HoverTip } from '../../ui/HoverTip'
 
 export function ChannelModelRowEditor({
   row,
@@ -62,9 +63,9 @@ export function ChannelModelRowEditor({
           onChange={(e) => onAliasChange(e.target.value)}
         />
 
+        <HoverTip content={text('高级参数设置（上下文窗口、温度、最大 Token）', 'Advanced settings (Context window, temperature, max tokens)')}>
         <button
           type="button"
-          title={text('高级参数设置（上下文窗口、温度、最大 Token）', 'Advanced settings (Context window, temperature, max tokens)')}
           aria-label={text('高级设置', 'Advanced settings')}
           aria-expanded={expanded}
           onClick={onToggleAdvanced}
@@ -77,6 +78,7 @@ export function ChannelModelRowEditor({
           <span className="text-[0.72rem] hidden sm:inline">{text('高级设置', 'Advanced settings')}</span>
           <ChevronDown size={12} className={cn('transition-transform', expanded && 'rotate-180')} />
         </button>
+        </HoverTip>
 
         <ModelTestStatusButton
           testInfo={testInfo}
@@ -84,15 +86,16 @@ export function ChannelModelRowEditor({
           onTest={onTest}
         />
 
+        <HoverTip content={text('删除模型', 'Remove model')}>
         <button
           type="button"
-          title={text('删除模型', 'Remove model')}
           aria-label={`${text('删除模型', 'Remove model')} ${index + 1}`}
           onClick={onRemove}
           className="p-1.5 rounded hover:bg-[var(--color-hover)] text-[var(--color-text-muted)] hover:text-[var(--color-error-text)] transition-colors cursor-pointer"
         >
           <Trash2 size={13} />
         </button>
+        </HoverTip>
       </div>
 
       {expanded && (

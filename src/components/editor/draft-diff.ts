@@ -7,6 +7,7 @@
  * - 行内操作按钮：提供 [合并] 与 [放弃] 按钮，点击直接批准或拒绝该修改提案
  */
 import { WidgetType, Decoration, type DecorationSet } from '@codemirror/view'
+import { bindHoverTip } from '../ui/HoverTip'
 
 export interface DraftDiffProposal {
   id: string
@@ -24,6 +25,8 @@ export interface DraftDiffProposal {
  * 渲染绿色新增正文及 [合并] [放弃] 按钮
  */
 export class DiffInsertionWidget extends WidgetType {
+  private readonly unbindTips: Array<() => void> = []
+
   constructor(
     readonly proposal: DraftDiffProposal,
     readonly locale: 'zh-CN' | 'en-US' = 'zh-CN',
@@ -61,8 +64,10 @@ export class DiffInsertionWidget extends WidgetType {
     const acceptBtn = document.createElement('button')
     acceptBtn.type = 'button'
     acceptBtn.className = 'cm-diff-btn cm-diff-btn-accept'
-    acceptBtn.title = this.locale === 'zh-CN' ? '合并/应用此修改' : 'Accept this revision'
+    const acceptTip = this.locale === 'zh-CN' ? '合并/应用此修改' : 'Accept this revision'
+    acceptBtn.setAttribute('aria-label', acceptTip)
     acceptBtn.textContent = this.locale === 'zh-CN' ? '合并' : 'Accept'
+    this.unbindTips.push(bindHoverTip(acceptBtn, acceptTip))
     acceptBtn.addEventListener('mousedown', (e) => {
       e.preventDefault()
       e.stopPropagation()
@@ -77,8 +82,10 @@ export class DiffInsertionWidget extends WidgetType {
     const rejectBtn = document.createElement('button')
     rejectBtn.type = 'button'
     rejectBtn.className = 'cm-diff-btn cm-diff-btn-reject'
-    rejectBtn.title = this.locale === 'zh-CN' ? '放弃/拒绝此修改' : 'Reject this revision'
+    const rejectTip = this.locale === 'zh-CN' ? '放弃/拒绝此修改' : 'Reject this revision'
+    rejectBtn.setAttribute('aria-label', rejectTip)
     rejectBtn.textContent = this.locale === 'zh-CN' ? '放弃' : 'Reject'
+    this.unbindTips.push(bindHoverTip(rejectBtn, rejectTip))
     rejectBtn.addEventListener('mousedown', (e) => {
       e.preventDefault()
       e.stopPropagation()
@@ -97,6 +104,11 @@ export class DiffInsertionWidget extends WidgetType {
   ignoreEvent(): boolean {
     // 允许 Widget 内的按钮点击事件由 DOM 自身处理，不被 CodeMirror 劫持为光标选区事件
     return true
+  }
+
+  destroy(): void {
+    for (const unbind of this.unbindTips) unbind()
+    this.unbindTips.length = 0
   }
 }
 

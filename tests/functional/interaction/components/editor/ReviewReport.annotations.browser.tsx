@@ -237,7 +237,7 @@ describe('ReviewReport lifecycle actions', () => {
     })
     await renderReport()
 
-    const deleteButton = document.querySelector<HTMLButtonElement>('button[title="删除审查报告"]')
+    const deleteButton = document.querySelector<HTMLButtonElement>('button[aria-label="删除审查报告"]')
     expect(deleteButton).toBeTruthy()
     await act(async () => deleteButton!.click())
 

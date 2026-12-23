@@ -5,6 +5,7 @@
 import type { ChapterBlueprint } from '../../../services/blueprint-domain'
 import { useI18n } from '../../i18n/use-i18n'
 import { isTocChapterActive } from './chapter-card-view-model'
+import { HoverTip } from '../../ui/HoverTip'
 
 export interface ChapterCardTocProps {
   blueprints: readonly ChapterBlueprint[]
@@ -51,11 +52,12 @@ export function ChapterCardToc({
               {blueprint.title || text('未命名', 'Untitled')}
             </span>
             {blueprint.userGuidance.trim() && (
+              <HoverTip content={text('已有作者微操指导', 'Author guidance is available')}>
               <span
                 className="chapter-ledger-toc-dot"
-                title={text('已有作者微操指导', 'Author guidance is available')}
                 aria-hidden="true"
               />
+              </HoverTip>
             )}
           </button>
         )

@@ -20,6 +20,7 @@ import {
 import type { ToolCallInfo } from '../../../shared/agent-ui-types'
 import { useI18n, type I18nText } from '../../i18n/use-i18n'
 import { useEditorStore } from '../../../stores/editor-store'
+import { HoverTip } from '../../ui/HoverTip'
 
 interface Props {
   toolCall: ToolCallInfo
@@ -206,6 +207,7 @@ export default function ToolCallBlock({ toolCall }: Props) {
           {result && (
             <div className="tool-call-result" style={{ position: 'relative' }}>
               {result}
+              <HoverTip content={text('复制结果', 'Copy result')}>
               <button
                 onClick={() => navigator.clipboard.writeText(result).catch(() => {})}
                 className="absolute top-1 right-1 text-[0.65rem] px-1.5 py-0.5 rounded transition-opacity opacity-0 hover:opacity-100"
@@ -214,10 +216,10 @@ export default function ToolCallBlock({ toolCall }: Props) {
                   color: 'var(--color-text-secondary)',
                   border: '1px solid var(--color-border)',
                 }}
-                title={text('复制结果', 'Copy result')}
               >
                 {text('复制', 'Copy')}
               </button>
+              </HoverTip>
             </div>
           )}
 

@@ -14,6 +14,7 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, Clock, ChevronDown, ChevronUp } from 'lucide-react'
 import { Button } from './Button'
+import { HoverTip, withHoverTip } from './HoverTip'
 import { cn } from '../../lib/utils'
 import type { PostProcessStatus } from '../../services/workflows/workflow-utils'
 import type { I18nLocale, I18nText } from '../i18n/use-i18n'
@@ -198,17 +199,22 @@ export function PostProcessStatusPanel({
                   </span>
                 ) : presentation === 'failed' ? (
                   <>
-                    <span className="text-[10px] text-[var(--color-error-text,#8F3020)] max-w-[120px] truncate" title={step.error}>
+                    {withHoverTip(
+                      step.error,
+                      <span className="text-[10px] text-[var(--color-error-text,#8F3020)] max-w-[120px] truncate">
                       {step.error || text('失败', 'Failed')}
-                    </span>
+                    </span>,
+                    )}
                     {onRetry && (
+                      <HoverTip content={text('重试此步骤', 'Retry this step')}>
                       <button
                         onClick={(e) => { e.stopPropagation(); onRetry(key) }}
                         className="p-0.5 rounded hover:bg-[var(--color-hover)] transition-colors cursor-pointer"
-                        title={text('重试此步骤', 'Retry this step')}
+                        aria-label={text('重试此步骤', 'Retry this step')}
                       >
                         <RefreshCw size={11} className="text-[var(--color-accent)]" />
                       </button>
+                      </HoverTip>
                     )}
                   </>
                 ) : (

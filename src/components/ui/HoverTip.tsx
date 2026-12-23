@@ -56,13 +56,35 @@ function placeHoverTipAboveCursor(
   return { left: centeredLeft, top: clampTop(aboveTop) }
 }
 
+const HOVER_TIP_CLASS = cn(
+  'max-w-[240px] overflow-hidden px-3 py-2',
+  'text-xs font-medium leading-relaxed whitespace-normal',
+  'rounded-xl border border-[var(--color-border)]',
+  'bg-[var(--color-sidebar)] text-[var(--color-text)]',
+)
+
+function applyHoverTipChrome(tip: HTMLElement): void {
+  tip.setAttribute('role', 'tooltip')
+  tip.className = HOVER_TIP_CLASS
+  tip.style.position = 'fixed'
+  tip.style.zIndex = '9999'
+  tip.style.pointerEvents = 'none'
+  tip.style.width = 'max-content'
+  tip.style.maxWidth = '240px'
+  tip.style.boxShadow = 'var(--shadow-popover)'
+}
+
+function placeTipElement(tip: HTMLElement, cursorX: number, cursorY: number): void {
+  const rect = tip.getBoundingClientRect()
+  const placement = placeHoverTipAboveCursor(cursorX, cursorY, rect.width, rect.height)
+  tip.style.left = `${placement.left}px`
+  tip.style.top = `${placement.top}px`
+  tip.style.visibility = 'visible'
+}
+
 interface HoverTipProps {
   content: string
-  children: React.ReactElement<{
-    onPointerEnter?: React.PointerEventHandler<HTMLElement>
-    onPointerMove?: React.PointerEventHandler<HTMLElement>
-    onPointerLeave?: React.PointerEventHandler<HTMLElement>
-  }>
+  children: React.ReactElement
 }
 
 export function HoverTip({ content, children }: HoverTipProps) {
@@ -72,6 +94,11 @@ export function HoverTip({ content, children }: HoverTipProps) {
   const visible = cursor !== null && content.length > 0
 
   const updateCursor = (event: React.PointerEvent<HTMLElement>) => {
+    const nested = (event.target as HTMLElement | null)?.closest('[data-hover-tip-trigger]')
+    if (nested && nested !== event.currentTarget) {
+      setCursor(null)
+      return
+    }
     setCursor({ x: event.clientX, y: event.clientY })
   }
 
@@ -84,8 +111,13 @@ export function HoverTip({ content, children }: HoverTipProps) {
     setPlacement(placeHoverTipAboveCursor(cursor.x, cursor.y, rect.width, rect.height))
   }, [visible, cursor, content])
 
-  const child = React.Children.only(children)
+  const child = React.Children.only(children) as React.ReactElement<{
+    onPointerEnter?: React.PointerEventHandler<HTMLElement>
+    onPointerMove?: React.PointerEventHandler<HTMLElement>
+    onPointerLeave?: React.PointerEventHandler<HTMLElement>
+  }>
   const trigger = React.cloneElement(child, {
+    'data-hover-tip-trigger': '',
     onPointerEnter: (event: React.PointerEvent<HTMLElement>) => {
       child.props.onPointerEnter?.(event)
       updateCursor(event)
@@ -98,7 +130,7 @@ export function HoverTip({ content, children }: HoverTipProps) {
       child.props.onPointerLeave?.(event)
       setCursor(null)
     },
-  })
+  } as Partial<typeof child.props> & { 'data-hover-tip-trigger': string })
 
   return (
     <>
@@ -107,12 +139,7 @@ export function HoverTip({ content, children }: HoverTipProps) {
         <div
           ref={tipRef}
           role="tooltip"
-          className={cn(
-            'max-w-[240px] overflow-hidden px-3 py-2',
-            'text-xs font-medium leading-relaxed whitespace-normal',
-            'rounded-xl border border-[var(--color-border)]',
-            'bg-[var(--color-sidebar)] text-[var(--color-text)]',
-          )}
+          className={HOVER_TIP_CLASS}
           style={{
             position: 'fixed',
             zIndex: 9999,
@@ -131,4 +158,51 @@ export function HoverTip({ content, children }: HoverTipProps) {
       )}
     </>
   )
+}
+
+/** 有说明文字时用 HoverTip 包裹触发元素，否则原样返回。 */
+export function withHoverTip(
+  content: string | undefined | null | false,
+  child: React.ReactElement,
+): React.ReactElement {
+  if (typeof content !== 'string' || content.length === 0) return child
+  return <HoverTip content={content}>{child}</HoverTip>
+}
+
+/**
+ * 给非 React 宿主（例如 CodeMirror Widget）绑定同一套指针跟随说明。
+ * 返回解绑函数，宿主销毁时必须调用。
+ */
+export function bindHoverTip(element: HTMLElement, content: string): () => void {
+  let tip: HTMLDivElement | null = null
+
+  const hide = () => {
+    tip?.remove()
+    tip = null
+  }
+
+  const show = (event: PointerEvent) => {
+    if (!content) return
+    if (!tip) {
+      tip = document.createElement('div')
+      applyHoverTipChrome(tip)
+      tip.textContent = content
+      tip.style.left = `${VIEWPORT_PAD_PX}px`
+      tip.style.top = `${VIEWPORT_PAD_PX}px`
+      tip.style.visibility = 'hidden'
+      document.body.appendChild(tip)
+    }
+    placeTipElement(tip, event.clientX, event.clientY)
+  }
+
+  element.addEventListener('pointerenter', show)
+  element.addEventListener('pointermove', show)
+  element.addEventListener('pointerleave', hide)
+
+  return () => {
+    hide()
+    element.removeEventListener('pointerenter', show)
+    element.removeEventListener('pointermove', show)
+    element.removeEventListener('pointerleave', hide)
+  }
 }

@@ -108,7 +108,7 @@ async function openTabContextMenu(name: string) {
 
 /** 当前 tab 条上按标题查找的操作按钮。 */
 async function clickTitleButton(title: string) {
-  const button = container?.querySelector<HTMLButtonElement>(`button[title="${title}"]`)
+  const button = container?.querySelector<HTMLButtonElement>(`button[aria-label="${title}"]`)
   if (!button) throw new Error(`title button not found: ${title}`)
   await act(async () => {
     button.click()
@@ -237,7 +237,7 @@ describe('EditorArea tab workspace interactions', () => {
     await clickTab('大纲丙')
     expect(container?.querySelector('pre')?.textContent).toBe('丙正文')
 
-    const dirtyClose = container?.querySelector<HTMLElement>('span[title^="有未保存的修改"]')
+    const dirtyClose = container?.querySelector<HTMLElement>('span[aria-label^="有未保存的修改"]')
     expect(dirtyClose).not.toBeNull()
     await act(async () => dirtyClose?.click())
 
@@ -253,7 +253,7 @@ describe('EditorArea tab workspace interactions', () => {
     expect(useEditorStore.getState().tabs.some(tab => tab.id === 'outline-3')).toBe(true)
     expect(useEditorStore.getState().activeTabId).toBe('outline-3')
 
-    await act(async () => container?.querySelector<HTMLElement>('span[title^="有未保存的修改"]')?.click())
+    await act(async () => container?.querySelector<HTMLElement>('span[aria-label^="有未保存的修改"]')?.click())
     await vi.waitFor(() => expect(dialogElement()).not.toBeNull())
     const discard = dialogButton('放弃修改')
     expect(discard).toBeDefined()

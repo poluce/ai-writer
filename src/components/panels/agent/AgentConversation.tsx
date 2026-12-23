@@ -13,6 +13,7 @@ import AgentInputBox from './AgentInputBox'
 import { formatRelativeTime } from '../../../utils/time'
 import { useI18n } from '../../i18n/use-i18n'
 import { cn } from '../../../lib/utils'
+import { HoverTip } from '../../ui/HoverTip'
 
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from '../../ui/Dialog'
@@ -195,6 +196,7 @@ function ActiveConversation({ assistantType = 'general' }: { assistantType?: Ass
 
       {/* 跳到底部浮动按钮 */}
       {!isAtBottom && (
+        <HoverTip content={text('回到底部', 'Back to bottom')}>
         <button
           onClick={scrollToBottom}
           className="absolute z-10 flex items-center justify-center w-7 h-7 rounded-full shadow-md transition-all"
@@ -204,7 +206,7 @@ function ActiveConversation({ assistantType = 'general' }: { assistantType?: Ass
             backgroundColor: 'var(--color-sidebar)',
             border: '1px solid var(--color-border)',
             color: 'var(--color-text-secondary)'}}
-          title={text('回到底部', 'Back to bottom')}
+          aria-label={text('回到底部', 'Back to bottom')}
           onMouseEnter={e => {
             e.currentTarget.style.borderColor = 'var(--color-accent)'
             e.currentTarget.style.color = 'var(--color-accent)'
@@ -216,6 +218,7 @@ function ActiveConversation({ assistantType = 'general' }: { assistantType?: Ass
         >
           <ArrowDown size={13} strokeWidth={2.25} />
         </button>
+        </HoverTip>
       )}
 
       <AgentComposerFooter assistantType={assistantType} />
@@ -316,28 +319,30 @@ function AgentToolbar({ assistantType = 'general' }: { assistantType?: Assistant
   return (
     <div className="flex items-center justify-between gap-2 mb-1.5">
       <div className="flex items-center gap-1.5 min-w-0">
+        <HoverTip content={text('查看助手系统提示词', 'View the assistant system prompt')}>
         <button
           type="button"
           onClick={() => void openSystemPrompt()}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all select-none"
           style={TOOLBAR_CHIP_STYLE}
-          title={text('查看助手系统提示词', 'View the assistant system prompt')}
           {...chipHover}
         >
           <FileText size={12} strokeWidth={1.75} />
           {text('系统提示词', 'System prompt')}
         </button>
+        </HoverTip>
+        <HoverTip content={text('查看本轮发给助手的额外上下文', 'View extra context sent with this turn')}>
         <button
           type="button"
           onClick={openTurnContext}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all select-none"
           style={TOOLBAR_CHIP_STYLE}
-          title={text('查看本轮发给助手的额外上下文', 'View extra context sent with this turn')}
           {...chipHover}
         >
           <Info size={12} strokeWidth={1.75} />
           {text('本轮上下文', 'Turn context')}
         </button>
+        </HoverTip>
       </div>
 
       <Dialog open={inspect !== null} onOpenChange={open => { if (!open) setInspect(null) }} modal={false}>
@@ -480,6 +485,7 @@ function RecentConversationItem({
         >
           {formatRelativeTime(updatedAt, locale)}
         </span>
+        <HoverTip content={text('删除对话', 'Delete conversation')}>
         <button
           type="button"
           onClick={event => {
@@ -488,10 +494,11 @@ function RecentConversationItem({
           }}
           className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center justify-center w-4 h-4 rounded opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto"
           style={{ color: 'var(--color-text-secondary)' }}
-          title={text('删除对话', 'Delete conversation')}
+          aria-label={text('删除对话', 'Delete conversation')}
         >
           <Trash2 size={12} />
         </button>
+        </HoverTip>
       </div>
     </div>
   )

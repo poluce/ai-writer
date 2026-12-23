@@ -122,13 +122,13 @@ describe('ProjectTree architecture status refresh', () => {
     await act(async () => root.render(<ProjectTree />))
     await vi.waitFor(() => {
       expect(container.textContent).toContain('前提概要')
-      expect(container.querySelectorAll('[title="已完成"]').length).toBeGreaterThanOrEqual(4)
+      expect(container.querySelectorAll('[aria-label="已完成"]').length).toBeGreaterThanOrEqual(4)
     })
 
     const architectureRow = Array.from(container.querySelectorAll<HTMLElement>('.tree-item'))
       .find(item => item.textContent?.includes('故事架构'))
     if (!architectureRow) throw new Error('故事架构行缺失')
-    expect(architectureRow.querySelector('[title="已完成"]')).toBeTruthy()
+    expect(architectureRow.querySelector('[aria-label="已完成"]')).toBeTruthy()
     expect(architectureRow.textContent).not.toContain('3/3')
 
     for (const label of ['前提概要', '环境', '角色图谱']) {
@@ -136,7 +136,7 @@ describe('ProjectTree architecture status refresh', () => {
         .find(item => item.textContent?.includes(label))
       if (!row) throw new Error(`${label} 行缺失`)
       const name = Array.from(row.querySelectorAll('span')).find(span => span.textContent === label)
-      const check = row.querySelector<HTMLElement>('[title="已完成"]')
+      const check = row.querySelector<HTMLElement>('[aria-label="已完成"]')
       if (!name || !check) throw new Error(`${label} 名称或完成勾缺失`)
       expect(name.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING, `${label} 完成勾应在名称后面`).toBeTruthy()
       expect(row.querySelector('button'), `${label} 行内不应再放清空按钮`).toBeNull()
@@ -167,7 +167,7 @@ describe('ProjectTree architecture status refresh', () => {
     const architectureRow = Array.from(container.querySelectorAll<HTMLElement>('.tree-item'))
       .find(item => item.textContent?.includes('Story architecture'))
     if (!architectureRow) throw new Error('Story architecture row missing')
-    expect(architectureRow.querySelector('[title="Complete"]')).toBeTruthy()
+    expect(architectureRow.querySelector('[aria-label="Complete"]')).toBeTruthy()
     expect(container.textContent).not.toContain('Story architecture3/3')
   })
 
@@ -194,7 +194,7 @@ describe('ProjectTree architecture status refresh', () => {
     await vi.waitFor(() => {
       expect(outlineRow()?.textContent).toContain('2/4 章')
     })
-    expect(outlineRow()?.querySelector('[title="已完成"]')).toBeNull()
+    expect(outlineRow()?.querySelector('[aria-label="已完成"]')).toBeNull()
     expect(outlineRow()?.textContent).not.toContain('待生成')
   })
 
@@ -219,7 +219,7 @@ describe('ProjectTree architecture status refresh', () => {
     await vi.waitFor(() => {
       expect(threadRow()?.textContent).toContain('3/4 章')
     })
-    expect(threadRow()?.querySelector('[title="已完成"]')).toBeNull()
+    expect(threadRow()?.querySelector('[aria-label="已完成"]')).toBeNull()
   })
 
   it('reflects committed blueprint count when the blueprint resource event arrives', async () => {
@@ -245,7 +245,7 @@ describe('ProjectTree architecture status refresh', () => {
     const briefRow = Array.from(container.querySelectorAll<HTMLElement>('.tree-item'))
       .find(item => item.textContent?.includes('Chapter briefs'))
     if (!briefRow) throw new Error('Chapter briefs row missing')
-    expect(briefRow.querySelector('[title="Complete"]')).toBeTruthy()
+    expect(briefRow.querySelector('[aria-label="Complete"]')).toBeTruthy()
     expect(container.textContent).not.toContain('Chapter briefs4/4 chapters')
   })
 })

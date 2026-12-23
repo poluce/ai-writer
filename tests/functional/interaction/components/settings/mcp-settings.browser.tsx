@@ -148,7 +148,7 @@ describe('external tool protocol (MCP) server settings management', () => {
   it('deletes a server after confirmation', async () => {
     await act(async () => root?.render(<MCPSettings />))
 
-    await act(async () => page.getByTitle('删除服务器').click())
+    await act(async () => page.getByLabelText('删除服务器').click())
 
     await vi.waitFor(() => {
       expect(deleteServer).toHaveBeenCalledWith('filesystem')
