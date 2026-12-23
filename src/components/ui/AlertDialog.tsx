@@ -12,13 +12,16 @@
  *   alertError('不是有效的 Vela 项目目录', { title: '打开项目失败' })
  */
 
-import { createRoot } from 'react-dom/client'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Button } from './Button'
 import { useI18n } from '../i18n/use-i18n'
-
-// ===== 类型定义 =====
+import {
+  imperativeBackdropAnimation,
+  imperativeDialogAnimation,
+  mountImperativeModal,
+  useImperativeModalChrome,
+} from './ImperativeModalHost'
 
 interface AlertOptions {
   /** 弹窗标题，默认「发生错误」 */
@@ -32,8 +35,6 @@ interface AlertDialogProps extends AlertOptions {
   onClose: () => void
 }
 
-// ===== 弹窗组件 =====
-
 function AlertDialog({
   title,
   message,
@@ -43,30 +44,17 @@ function AlertDialog({
   const { text } = useI18n()
   const resolvedTitle = title ?? text('发生错误', 'Error')
   const resolvedConfirmText = confirmText ?? text('确定', 'OK')
-  const [isExiting, setIsExiting] = useState(false)
-  const btnRef = useRef<HTMLButtonElement>(null)
+  const closeActionRef = useRef<() => void>(() => {})
+  const { isExiting, beginExit, primaryButtonRef } = useImperativeModalChrome({
+    onEscape: () => closeActionRef.current(),
+  })
 
   const handleClose = useCallback(() => {
-    setIsExiting(true)
-    setTimeout(onClose, 200)
-  }, [onClose])
-
-  // 进场聚焦确认按钮
-  useEffect(() => {
-    btnRef.current?.focus()
-  }, [])
-
-  // ESC 关闭
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [handleClose])
+    beginExit(onClose)
+  }, [beginExit, onClose])
+  closeActionRef.current = handleClose
 
   return (
-    /* 遮罩 — 使用统一 CSS 变量和动画 */
     <div
       style={{
         position: 'fixed',
@@ -78,21 +66,16 @@ function AlertDialog({
         backgroundColor: 'var(--color-backdrop)',
         backdropFilter: 'blur(8px)',
         pointerEvents: 'auto',
-        /* 使用 both 填充模式，让 0% 关键帧在动画前就应用，杜绝闪烁 */
-        animation: isExiting
-          ? 'backdrop-exit 0.15s ease-out both'
-          : 'backdrop-enter 0.25s ease-out both',
+        animation: imperativeBackdropAnimation(true, isExiting),
       }}
       onClick={handleClose}
     >
-      {/* 弹窗主体 */}
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="alert-title"
         aria-describedby="alert-message"
         style={{
-          /* 基础样式 */
           backgroundColor: 'var(--color-bg)',
           border: '1px solid var(--color-border)',
           borderRadius: 'var(--radius-2xl)',
@@ -100,14 +83,10 @@ function AlertDialog({
           minWidth: 360,
           maxWidth: 460,
           width: '90vw',
-          /* CSS 动画，使用 both 从而提前应用 0% 关键帧，彻底杜绝闪烁现象 */
-          animation: isExiting
-            ? 'dialog-exit 0.15s ease-out both'
-            : 'dialog-enter 0.3s var(--transition-spring) both',
+          animation: imperativeDialogAnimation(isExiting, '0.3s'),
         }}
-        onClick={e => e.stopPropagation()}
+        onClick={event => event.stopPropagation()}
       >
-        {/* ── 标题区 ── */}
         <div
           style={{
             display: 'flex',
@@ -135,7 +114,6 @@ function AlertDialog({
           </span>
         </div>
 
-        {/* ── 消息体 ── */}
         <div
           id="alert-message"
           style={{
@@ -150,7 +128,6 @@ function AlertDialog({
           {message}
         </div>
 
-        {/* ── 按钮区 —— 右对齐，VSCode 风格 ── */}
         <div
           style={{
             display: 'flex',
@@ -159,7 +136,7 @@ function AlertDialog({
           }}
         >
           <Button
-            ref={btnRef}
+            ref={primaryButtonRef}
             variant="default"
             size="sm"
             onClick={handleClose}
@@ -171,8 +148,6 @@ function AlertDialog({
     </div>
   )
 }
-
-// ===== 公共 API =====
 
 /**
  * 显示弹窗报错，返回 Promise（用户确认后 resolve）。
@@ -186,24 +161,12 @@ export function alertError(
   message: string,
   options?: AlertOptions,
 ): Promise<void> {
-  return new Promise(resolve => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
-
-    const root = createRoot(container)
-    const cleanup = () => {
-      root.unmount()
-      document.body.removeChild(container)
-      resolve()
-    }
-
-    root.render(
-      <AlertDialog
-        message={message}
-        title={options?.title}
-        confirmText={options?.confirmText}
-        onClose={cleanup}
-      />
-    )
-  })
+  return mountImperativeModal<void>(finish => (
+    <AlertDialog
+      message={message}
+      title={options?.title}
+      confirmText={options?.confirmText}
+      onClose={() => finish()}
+    />
+  ))
 }

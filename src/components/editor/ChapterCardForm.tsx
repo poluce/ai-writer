@@ -3,7 +3,7 @@
  * 从 ChapterCardEditor 拆出的受控展示与编辑组件。
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Check, MoreHorizontal, PenLine, Plus, Trash2, X } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
@@ -13,6 +13,7 @@ import { cn } from '../../lib/utils'
 import { useI18n } from '../i18n/use-i18n'
 import type { ChapterBlueprint } from '../../services/blueprint-domain'
 import type { EditableChapterBlueprintField } from '../../shared/chapter-card-draft-ledger'
+import { AutoGrowTextarea } from './AutoGrowTextarea'
 import { roleLabel, roleOptionsFor, roleToneClass } from './chapter-card-shared'
 
 export interface ChapterCardFormProps {
@@ -44,37 +45,15 @@ function LedgerAutoGrowTextarea({
   label: string
   minHeight?: number
 }) {
-  const ref = useRef<HTMLTextAreaElement>(null)
-
-  const syncHeight = () => {
-    const element = ref.current
-    if (!element) return
-    element.style.height = 'auto'
-    element.style.height = `${Math.max(element.scrollHeight, minHeight)}px`
-  }
-
-  useLayoutEffect(() => {
-    syncHeight()
-  })
-
-  useEffect(() => {
-    const element = ref.current
-    if (!element || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(syncHeight)
-    observer.observe(element)
-    return () => observer.disconnect()
-  })
-
   return (
-    <textarea
-      ref={ref}
-      aria-label={label}
-      className="chapter-ledger-textarea"
+    <AutoGrowTextarea
       value={value}
+      onChange={onChange}
+      ariaLabel={label}
       placeholder={placeholder}
+      minHeight={minHeight}
       rows={1}
-      style={{ minHeight }}
-      onChange={event => onChange(event.target.value)}
+      className="chapter-ledger-textarea"
     />
   )
 }

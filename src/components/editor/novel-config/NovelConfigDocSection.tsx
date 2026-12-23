@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
 import { PenLine, RefreshCw } from 'lucide-react'
 import type { I18nText } from '../../i18n/use-i18n'
 import { Button } from '../../ui/Button'
+import { AutoGrowTextarea } from '../AutoGrowTextarea'
 import { formatFieldSize, hasFieldContent } from './novel-config-model'
 
 export interface NovelConfigDocSectionProps {
@@ -83,7 +83,11 @@ export function NovelConfigDocSection({
           value={content}
           onChange={onChange}
           placeholder={placeholder}
-          label={title}
+          ariaLabel={title}
+          minHeight={96}
+          rows={3}
+          autoFocus
+          className="novel-settings-textarea"
         />
       ) : hasContent ? (
         <div className="novel-settings-prose" role="textbox" tabIndex={0} onClick={onEdit} onKeyDown={(event) => {
@@ -114,56 +118,5 @@ export function NovelConfigDocSection({
         </div>
       )}
     </section>
-  )
-}
-
-function AutoGrowTextarea({
-  value,
-  onChange,
-  placeholder,
-  label,
-}: {
-  value: string
-  onChange: (value: string) => void
-  placeholder: string
-  label: string
-}) {
-  const ref = useRef<HTMLTextAreaElement>(null)
-
-  useEffect(() => {
-    const element = ref.current
-    if (!element) return
-
-    const fitHeight = () => {
-      if (element.clientWidth <= 0) return
-      element.style.height = 'auto'
-      element.style.height = `${Math.max(element.scrollHeight, 96)}px`
-    }
-
-    fitHeight()
-    let lastWidth = element.clientWidth
-    const observer = new ResizeObserver(() => {
-      if (element.clientWidth === lastWidth) return
-      lastWidth = element.clientWidth
-      fitHeight()
-    })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [value])
-
-  useEffect(() => {
-    ref.current?.focus()
-  }, [])
-
-  return (
-    <textarea
-      ref={ref}
-      aria-label={label}
-      className="novel-settings-textarea"
-      value={value}
-      placeholder={placeholder}
-      rows={3}
-      onChange={event => onChange(event.target.value)}
-    />
   )
 }
