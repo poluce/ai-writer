@@ -171,7 +171,7 @@ export function buildCoordinateSummary(
   const genreText = [localizedFacts.genre, config.subGenre?.trim()].filter(Boolean).join(' / ')
   const lengthText = [
     config.totalChapters ? text(`${config.totalChapters} 章`, `${config.totalChapters} chapters`) : '',
-    config.wordsPerChapter ? text(`每章 ${config.wordsPerChapter} 字`, `${config.wordsPerChapter} words/chapter`) : '',
+    config.wordsPerChapter ? text(`每章至少 ${config.wordsPerChapter} 字`, `at least ${config.wordsPerChapter} words/chapter`) : '',
   ].filter(Boolean).join(' · ')
   const languageText = resolveWritingLanguage(config.writingLanguage) === 'en-US'
     ? 'English'

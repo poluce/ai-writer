@@ -68,10 +68,12 @@ const SECTION_ALIASES: Record<string, SectionKey> = {
   '字数': 'word_targets',
   '字数偏离': 'word_targets',
   '目标字数': 'word_targets',
+  '最少字数': 'word_targets',
+  '未达最少字数': 'word_targets',
 }
 
 const Section = StringEnum(ALL_SECTIONS, {
-  description: 'Project state section: "config", "progress", "recent_notes", "blueprints", "health", "outlines", "stats", "ledger", "summaries", or "word_targets" (chapters whose adopted word count drifts from the per-chapter target).',
+  description: 'Project state section: "config", "progress", "recent_notes", "blueprints", "health", "outlines", "stats", "ledger", "summaries", or "word_targets" (chapters whose adopted word count is below the per-chapter minimum).',
 })
 
 const Schema = Type.Object({
@@ -310,14 +312,14 @@ export function createReadProjectStateTool(
         const target = core?.wordsPerChapter || 3000
         if (deviations.length === 0) {
           parts.push(english
-            ? `## Word-count target\nNo adopted chapter drifts from the ${target}-word target by 15% or more.`
-            : `## 字数目标\n没有采用版偏离每章 ${target} 字目标达到 15% 及以上的章节。`)
+            ? `## Minimum word count\nEvery adopted chapter meets the ${target}-word minimum. Chapters may be longer.`
+            : `## 每章最少字数\n所有采用版都已达到每章最少 ${target} 字。可以多写。`)
         } else {
           parts.push([
-            english ? `## Word-count deviations (target ${target})` : `## 字数偏离（目标 ${target} 字）`,
+            english ? `## Below minimum word count (minimum ${target})` : `## 未达每章最少字数（最少 ${target} 字）`,
             ...deviations.map(row => english
-              ? `- Chapter ${row.chapterNumber}: ${row.wordCount} words (${row.delta >= 0 ? '+' : ''}${row.delta})`
-              : `- 第 ${row.chapterNumber} 章：${row.wordCount} 字（${row.delta >= 0 ? '+' : ''}${row.delta}）`),
+              ? `- Chapter ${row.chapterNumber}: ${row.wordCount} words (${row.delta})`
+              : `- 第 ${row.chapterNumber} 章：${row.wordCount} 字（${row.delta}）`),
           ].join('\n'))
         }
       }

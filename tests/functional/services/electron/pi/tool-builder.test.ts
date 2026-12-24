@@ -38,12 +38,13 @@ describe('buildAgentTools', () => {
       'novel_config', 'story_architecture',
       'read_architecture', 'manage_characters', 'read_blueprint', 'manage_drafts',
       'read_project_state', 'read_project_information', 'read_narrative_threads', 'manage_narrative_threads', 'search_knowledge', 'read_file', 'list_files',
-      'manage_skills', 'open_editor',
+      'manage_skills', 'open_editor', 'operate_app', 'annotate_app',
       'propose_chapter_blueprint', 'manage_mcp', 'manage_assistant_models',
     ]) {
       expect(names).toContain(projectTool)
     }
     expect(names).toContain('mcp__docs__search')
+    expect(names).not.toContain('report_to_lead')
     expect(names).not.toContain('load_writing_skill')
     expect(names).not.toContain('inspect_writing_skill')
     expect(names).not.toContain('install_writing_skill')
@@ -98,7 +99,7 @@ describe('buildAgentTools', () => {
       'manage_review_reports',
       'manage_skills',
       'novel_config',
-      'open_editor',
+      'operate_app',
       'propose_chapter_blueprint',
       'story_architecture',
       'submit_chapter_review',
@@ -108,6 +109,7 @@ describe('buildAgentTools', () => {
 
   it('keeps sequentialToolNames explicitly defined and decoupled from confirmation', () => {
     expect([...sequentialToolNames()].sort()).toEqual([
+      'annotate_app',
       'bash',
       'delegate_to_assistant',
       'delete_review_report',
@@ -122,7 +124,9 @@ describe('buildAgentTools', () => {
       'manage_skills',
       'novel_config',
       'open_editor',
+      'operate_app',
       'propose_chapter_blueprint',
+      'report_to_lead',
       'story_architecture',
       'submit_chapter_review',
       'write',
@@ -157,9 +161,12 @@ describe('review assistant tool closure', () => {
     expect(names).toContain('manage_review_reports')
     expect(names).toContain('list_files')
     expect(names).toContain('read_narrative_threads')
+    expect(names).not.toContain('operate_app')
+    expect(names).not.toContain('annotate_app')
     expect(names).not.toContain('manage_narrative_threads')
     expect(names).not.toContain('manage_assistant_models')
     expect(names).not.toContain('bash')
+    expect(names).toContain('report_to_lead')
   })
 
   it('mounts shared read tools for every assistant type', () => {
@@ -188,6 +195,8 @@ describe('buildWriterAgentTools', () => {
     expect(names).toContain('read_project_information')
     expect(names).toContain('search_knowledge')
     expect(names).toContain('open_editor')
+    expect(names).not.toContain('operate_app')
+    expect(names).not.toContain('annotate_app')
     expect(names).toContain('manage_skills')
 
     const manageDrafts = tools.find(t => t.name === 'manage_drafts')
@@ -204,6 +213,7 @@ describe('buildWriterAgentTools', () => {
     expect(names).not.toContain('manage_mcp')
     expect(names).not.toContain('manage_assistant_models')
     expect(names).not.toContain('delegate_to_assistant')
+    expect(names).toContain('report_to_lead')
     expect(names).not.toContain('write')
     expect(names).not.toContain('edit')
     expect(names).not.toContain('bash')
@@ -229,6 +239,8 @@ describe('buildArchitectAgentTools', () => {
     expect(names).toContain('read_file')
     expect(names).toContain('list_files')
     expect(names).toContain('open_editor')
+    expect(names).not.toContain('operate_app')
+    expect(names).not.toContain('annotate_app')
     expect(names).toContain('propose_chapter_blueprint')
     expect(names).toContain('manage_characters')
     expect(names).toContain('web_fetch')
@@ -243,6 +255,7 @@ describe('buildArchitectAgentTools', () => {
     expect(names).not.toContain('manage_mcp')
     expect(names).not.toContain('manage_assistant_models')
     expect(names).not.toContain('delegate_to_assistant')
+    expect(names).toContain('report_to_lead')
   })
 
   it('marks sequential tools appropriately for serial execution', () => {
@@ -275,6 +288,8 @@ describe('buildBlueprintAgentTools', () => {
     expect(names).toContain('read_file')
     expect(names).toContain('list_files')
     expect(names).toContain('open_editor')
+    expect(names).not.toContain('operate_app')
+    expect(names).not.toContain('annotate_app')
     expect(names).toContain('web_fetch')
 
     // 严禁包含的工具
@@ -288,6 +303,7 @@ describe('buildBlueprintAgentTools', () => {
     expect(names).not.toContain('manage_mcp')
     expect(names).not.toContain('manage_assistant_models')
     expect(names).not.toContain('delegate_to_assistant')
+    expect(names).toContain('report_to_lead')
   })
 
   it('marks blueprint proposal sequential', () => {

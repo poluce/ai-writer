@@ -26,6 +26,7 @@ export type AssistantDelegateHandler = (params: {
   result?: string
   conversationId?: string
   reviewId?: number
+  queued?: boolean
   error?: string
 }>
 
@@ -35,7 +36,7 @@ const AssistantEnum = StringEnum([
   'writer',
   'review',
 ] as const, {
-  description: '目标助手："architect"（架构助手，专职世界观/核心设定/全书分卷大纲与战力体系）、"blueprint"（章节细纲助手，专职单章细纲/场景节拍/出场人物与章末悬念）、"writer"（写作助手，专职章节正文起草/扩写/润色/改稿及同步人物与伏笔进度）或 "review"（审稿助手，专职章节草稿质量审查、前后文矛盾与伏笔排查、章节目标验收与审稿报告出具）',
+  description: '目标助手："architect"（架构助手，专职世界观/核心设定/故事前提与战力体系）、"blueprint"（细纲助手，专职故事大纲、单章细纲/场景节拍/出场人物与章末悬念）、"writer"（写作助手，专职章节正文起草/扩写/润色/改稿及同步人物与伏笔进度）或 "review"（审稿助手，专职章节草稿质量审查、前后文矛盾与伏笔排查、章节目标验收与审稿报告出具）',
 })
 
 const Schema = Type.Object({
@@ -69,8 +70,8 @@ export function createDelegateToAssistantTool(
     label: isEn ? 'Delegate to Assistant' : '委派助手任务',
     description: writingLanguageText(
       language,
-      '向专门领域助手（架构助手、章节细纲助手、写作助手或审稿助手）委派专门任务并获取执行结果。所有助手共享项目权威数据库并自带专属读取工具。委派写作或审稿任务前，系统会自动保存作者当前打开的单章草稿；保存失败会中止委派。委派时遵守【指针传递】原则：仅需指定目标助手、核心任务、目标章节（chapter_number，如适用）以及作者的关注重点（instructions）。委派审稿时，作者点名要重点检查的维度用 review_dimensions 传递（与主界面「AI 审稿」弹窗的勾选一致），不要塞进 instructions。可用 model_id 指定本次委派使用的模型；若要让该助手之后继续使用新模型，先调用 manage_assistant_models 的 set。严禁在此复制大段正文或设定，目标助手会以专业角色自行调用工具精准调取事实并深入推演。',
-      'Delegate a dedicated task to the Architecture Assistant, Chapter Brief Assistant, Writing Assistant, or Review Assistant and retrieve their response. All assistants share the project authoritative database and possess dedicated tools. Before a writing or review delegation, the system automatically saves the author\'s currently open chapter draft; if saving fails the delegation is aborted. Follow the "Pass Pointers, Not Payloads" principle: supply only the target assistant, core task, chapter_number (if applicable), and author focus instructions. For review delegations, pass the dimensions the author wants prioritized via review_dimensions (same options as the AI review dialog in the main workspace) instead of stuffing them into instructions. Pass model_id to run this delegation on a specific model. To keep using that model afterwards, call manage_assistant_models with action set. Never copy draft text or settings into the parameters; the target assistant will query the database directly using its own tools.',
+      '向专门领域助手（架构助手、章节细纲助手、写作助手或审稿助手）派发任务。任务送出后立即返回，不等待对方完成。所有助手共享项目权威数据库并自带专属读取工具。委派写作或审稿任务前，系统会自动保存作者当前打开的单章草稿；保存失败会中止委派。委派时遵守【指针传递】原则：仅需指定目标助手、核心任务、目标章节（chapter_number，如适用）以及作者的关注重点（instructions）。委派审稿时，作者点名要重点检查的维度用 review_dimensions 传递（与主界面「AI 审稿」弹窗的勾选一致），不要塞进 instructions。可用 model_id 指定本次委派使用的模型；若要让该助手之后继续使用新模型，先调用 manage_assistant_models 的 set。严禁在此复制大段正文或设定，目标助手会以专业角色自行调用工具精准调取事实并深入推演。',
+      'Dispatch a dedicated task to the Architecture Assistant, Chapter Brief Assistant, Writing Assistant, or Review Assistant. The tool returns as soon as the task is handed off and does not wait for that assistant to finish. All assistants share the project authoritative database and possess dedicated tools. Before a writing or review delegation, the system automatically saves the author\'s currently open chapter draft; if saving fails the delegation is aborted. Follow the "Pass Pointers, Not Payloads" principle: supply only the target assistant, core task, chapter_number (if applicable), and author focus instructions. For review delegations, pass the dimensions the author wants prioritized via review_dimensions (same options as the AI review dialog in the main workspace) instead of stuffing them into instructions. Pass model_id to run this delegation on a specific model. To keep using that model afterwards, call manage_assistant_models with action set. Never copy draft text or settings into the parameters; the target assistant will query the database directly using its own tools.',
     ),
     parameters: Schema,
     isWriteOperation: () => true,
@@ -124,35 +125,33 @@ export function createDelegateToAssistantTool(
         ...(requestedModelId ? { model_id: requestedModelId } : {}),
       })
 
-      if (!response.success || !response.result) {
+      if (!response.success || !response.conversationId) {
         throw new Error(
           response.error
             || (isEn
-              ? `Failed to delegate task to ${targetLabel}${params.chapter_number ? ` for chapter ${params.chapter_number}` : ''}: the assistant returned no result and no error message.`
-              : `向${targetLabel}委派任务失败${params.chapter_number ? `（第 ${params.chapter_number} 章）` : ''}：目标助手没有返回结果，也没有返回错误原因。`),
+              ? `Failed to dispatch the task to ${targetLabel}${params.chapter_number ? ` for chapter ${params.chapter_number}` : ''}: the assistant conversation was not created and no error message was returned.`
+              : `向${targetLabel}派发任务失败${params.chapter_number ? `（第 ${params.chapter_number} 章）` : ''}：没有建立目标助手会话，也没有返回错误原因。`),
         )
       }
 
-      const guidance = writingLanguageText(
-        language,
-        `\n\n[系统协同提示：成果已由${targetLabel}直接调用工具在主工作区打开呈现。向作者汇报时，请保持极简卡片式导读（3-5句话概括核心结论，严禁在对话框长篇复读清单），明确引导作者直接在主界面的主工作区面板中查阅与交互操作。]`,
-        `\n\n[System Coordination Note: The deliverable has been opened in the main workspace by the ${targetLabel}. When reporting to the author, provide a concise qualitative overview (3-5 sentences; do NOT restate lengthy checklists in the chat), and guide the author to view details directly in the main workspace.]`,
-      )
+      const queuedNote = response.queued
+        ? writingLanguageText(language, '对方当前正忙，任务已排队，轮到后会开始执行。', ' The assistant is busy; the task is queued and will start when its current turn finishes.')
+        : ''
 
       return {
         content: [{
           type: 'text',
           text: writingLanguageText(
             language,
-            `【${targetLabel}已完成任务】\n\n${response.result}${guidance}`,
-            `[${targetLabel} completed the task]\n\n${response.result}${guidance}`,
+            `已向${targetLabel}派发任务。对方已收到来自项目助手的任务委派，正在其会话中执行。对方完成后必须调用 report_to_lead 向你回报；对方如果没有调用这个工具，你一定收不到完成消息。不要等待或复述其尚未完成的结果；请告知作者到对应助手面板查看进度。${queuedNote}`,
+            `Dispatched the task to the ${targetLabel}. That assistant has received the delegation and is working in its own conversation. After finishing, it must call report_to_lead to report back to you; if it does not call that tool, you will definitely not receive the completion message. Do not wait for or restate an unfinished result; tell the author to follow progress in that assistant panel.${queuedNote}`,
           ),
         }],
         details: {
           assistant: target,
           conversationId: response.conversationId,
-          result: response.result,
-          ...(response.reviewId === undefined ? {} : { reviewId: response.reviewId }),
+          dispatched: true,
+          ...(response.queued ? { queued: true } : {}),
           ...(reviewDimensions.length === 0 ? {} : { reviewDimensions }),
           ...(savedDraftSummary ? { savedDraft: savedDraftSummary } : {}),
         },

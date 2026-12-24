@@ -86,6 +86,7 @@ export default function Sidebar() {
           type="button"
           onClick={() => useLayoutStore.getState().toggleSidebar()}
           aria-label={text('收起侧边栏', 'Collapse sidebar')}
+          data-ui-target="sidebar.collapse"
           className={`${showWatchButton ? '' : 'ml-auto '}flex h-6 w-6 items-center justify-center rounded transition-colors hover:bg-[var(--color-hover)]`}
           style={{ color: 'var(--color-text-muted)' }}
         >

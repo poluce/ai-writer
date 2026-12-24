@@ -32,8 +32,8 @@ export function createReadProjectInformationTool(
 ): AgentTool<typeof Schema, ReadProjectInformationDetails> {
   const text = (zhCN: string, enUS: string) => writingLanguageText(language, zhCN, enUS)
   const description = language === 'en-US'
-    ? 'Read the current project facts: name, genre, readers, chapter scale, structure, point of view, core outline, golden finger, world setting, protagonist profile, and writing style. Defaults to the full text. Pass since_revision to read only the field diff from that revision. The result always includes the current revision.'
-    : '读取当前项目事实：名称、类型、读者、章节规模、结构、视角、核心大纲、金手指、世界观、主角人设与写作风格。默认返回全文。传入 since_revision 时返回相对该修订号的字段差异。结果始终带当前修订号。'
+    ? 'Read the current project facts: name, genre, readers, chapter scale, structure, point of view, story-settings text, writing rules, writing style, and story architecture (premise, worldbuilding, outline). Defaults to the full text. Pass since_revision to read only the field diff from that revision. The result always includes the current revision.'
+    : '读取当前项目事实：名称、类型、读者、章节规模、结构、视角、作品设定正文、写作要求、文风，以及故事架构的前提、世界观与大纲。默认返回全文。传入 since_revision 时返回相对该修订号的字段差异。结果始终带当前修订号。'
 
   return {
     name: 'read_project_information',

@@ -74,7 +74,7 @@ export default function ExportDialog({ isOpen, onClose }: Props) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-[480px]">
+      <DialogContent className="max-w-[480px]" data-ui-target="dialog.export">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Download size={16} className="text-[var(--color-accent)]" />

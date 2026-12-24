@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { FolderOpen } from 'lucide-react'
+import { useLayoutStore } from '../../stores/layout-store'
 import { useProjectStore } from '../../stores/project-store'
 
 import {
@@ -52,13 +53,14 @@ export default function NewProjectDialog({ open, onClose }: NewProjectDialogProp
     })
     setCreating(false)
     if (success) {
+      useLayoutStore.getState().closeProjectPicker()
       onClose()
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-[420px]">
+      <DialogContent className="max-w-[420px]" data-ui-target="dialog.new-project">
         <DialogHeader>
           <DialogTitle>{text('新建项目', 'New project')}</DialogTitle>
         </DialogHeader>

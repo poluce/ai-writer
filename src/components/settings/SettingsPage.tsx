@@ -121,6 +121,7 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                     key={item.id}
                     type="button"
                     data-settings-section={item.id}
+                    data-ui-target={`settings.${item.id}`}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => setSection(item.id)}
                     className={cn('settings-nav-item', active && 'settings-nav-item--active')}
@@ -142,7 +143,7 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
               <h1 ref={titleRef} tabIndex={-1} className="settings-page-title">{sectionTitle}</h1>
               <p className="settings-page-description">{sectionDescription}</p>
             </div>
-            <button type="button" className="settings-back-button" onClick={onBack}>
+            <button type="button" className="settings-back-button" data-ui-target="settings.back" onClick={onBack}>
               <ArrowLeft size={14} aria-hidden="true" />
               {text('返回工作台', 'Back to workspace')}
             </button>

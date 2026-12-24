@@ -34,7 +34,7 @@
 
 ## 二、 业务功能决策（Feature Specifications — `features/`）
 
-记录长篇小说创作特定业务领域的实体心智、连续性法则与功能交互边界（常用常新，共 7 篇）：
+记录长篇小说创作特定业务领域的实体心智、连续性法则与功能交互边界（常用常新，共 14 篇）：
 
 | 编号 | 决策标题 | 业务领域与核心规则 |
 | :--- | :--- | :--- |
@@ -45,3 +45,10 @@
 | [`0005`](features/0005-finalized-continuity-projection-and-narrative-threads.md) | 连续性推演严格源自定稿事实，叙事线索计划分层 | 连续性事实与人物状态唯一源自已定稿正文，作者伏笔计划具有不可侵犯最高优先级 |
 | [`0006`](features/0006-plot-tree-is-a-derived-snapshot.md) | 剧情树作为可重建的只读派生快照 | 剧情树只用于主支线全景浏览与导航，不反向篡改大纲，避免双重事实源 |
 | [`0007`](features/0007-writing-skills-are-on-demand-guidance.md) | 写作技能（Skill）按需调用与自包含约束 | Skill 不绑定创作阶段，由 `manage_skills` 按需加载；纯提示词自包含 |
+| [`0008`](features/0008-ui-operate-and-annotation-are-controlled-channels.md) | 界面操作与标注是受控通道，不是任意屏幕点击 | 主助手通过稳定界面目标打开页面、操作入口并放置临时标注；草稿段落按唯一摘录或序号定位 |
+| [`0009`](features/0009-tool-results-always-carry-system-context.md) | 工具结果始终携带 system_context 更新块 | 每个工具结果开头都带同一套 XML 包裹；有更新写提醒，没有更新写「无」 |
+| [`0010`](features/0010-project-information-includes-settings-and-architecture.md) | 项目信息包含作品设定与故事架构 | 项目信息快照、读取、投影和默认监听覆盖写作要求与故事架构正文 |
+| [`0011`](features/0011-delegation-returns-when-task-is-handed-off.md) | 委派在任务送出后立即返回 | 主助手派出任务后立即结束工具调用；专职助手可随时给主助手发消息；不调用回报工具则主助手收不到 |
+| [`0012`](features/0012-words-per-chapter-is-a-minimum.md) | 每章字数是下限 | 达到设定字数即可，可以多写；进度检查只列出写短了的章节 |
+| [`0013`](features/0013-story-outline-belongs-to-brief-assistant.md) | 故事大纲归细纲助手 | 架构助手只写故事架构；故事大纲和章节细纲由细纲助手负责 |
+| [`0014`](features/0014-title-bar-project-tabs.md) | 标题栏用项目标签切换作品 | 打开项目后仍能从标题栏看到最近项目；打开项目时共用启动页选择存档或新建 |

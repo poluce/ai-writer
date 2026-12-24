@@ -32,8 +32,11 @@
 | :--- | :---: | :--- |
 | `feedback-overlays.browser.tsx` | 9 | `confirm()`：一开始聚焦确认按钮、确认返回 `true` 并移除对话框、取消按钮/Escape 返回 `false`；`alertError()`：错误对话框的无障碍语义、确认按钮焦点、确认/Escape 关闭；`ContextMenu`：禁用项不响应、启用项只执行一次并请求关闭、Escape 与外部按下关闭；`Switch`：鼠标与空格切换受控状态、禁用态不触发回调 |
 | `project-dialogs.browser.tsx` | 8 | `ClearProjectDataDialog`：勾选数量达到条件后才允许清除、只提交选中的数据范围、清除中锁定复选框/按钮并忽略 Escape 与遮罩点击、后续刷新完成后才关闭、失败时弹出告警并恢复控件、取消/Escape/遮罩关闭且不触发清除；`ExportDialog`：切换导出格式与大纲复选框、导出中禁用并显示进度、成功后显示目标位置、失败时在弹窗内反馈并支持重试、取消选择目录后保持空闲；`NewProjectDialog`：必填字段达到条件才允许提交、Enter 提交、创建中禁用、失败后恢复输入与按钮 |
+| `ui-operate-annotate.browser.tsx` | 4 | 打开设置分类、世界地图、作品设定目录或章节草稿后，对应入口和标注同时可见 |
+| `project-tab-strip.browser.tsx` | 5 | 标题栏列出最近项目标签；点另一本书会打开它；加号打开共用启动页；关掉标签后最近列表里仍留着那本书 |
+| `project-picker-overlay.browser.tsx` | 4 | 已打开项目时，加号盖上同一张启动页；可返回当前书、继续当前书而不重开，也可改选另一本或新建 |
 
-根目录新增用例全部为真实 Chromium 浏览器用例，共 17 个；此外本模块子目录承载迁入的旧交互/组件测试（Node 与真实浏览器均有，见 `components/**` 等），共同构成当前全部界面交互回归。
+根目录新增用例全部为真实 Chromium 浏览器用例，共 30 个；此外本模块子目录承载迁入的旧交互/组件测试（Node 与真实浏览器均有，见 `components/**` 等），共同构成当前全部界面交互回归。
 
 ### 未覆盖项与后续可补方向
 

@@ -32,6 +32,9 @@
 | `novel-settings-page-gutter.browser.tsx` | 作品设定文档卡片与编辑区上沿、左右沿之间只保留较窄空隙；编辑区拉宽后卡片和正文一起铺开。 |
 | `novel-settings-header.browser.tsx` | 作品设定页头收成两行：完成时只留完成数，未齐时才显示补齐设定和待补项。 |
 | `novel-settings-document-scroll.browser.tsx` | 作品设定滚动时页头和左侧目录保持不动，当前章节标题停在正文顶部。 |
+| `hover-tip-placement.browser.tsx` | 靠近窗口上沿的按钮悬停时，说明出现在指针侧面，不落到指针下方。 |
+| `ui-annotation-overlay.browser.tsx` | 浮动标注出现在目标旁边且不盖住目标；窗口尺寸变化或段落滚动后仍对齐。 |
+| `project-tab-strip.browser.tsx` | 标题栏项目标签截断长书名；当前标签和下面工作区连成一块；标签旁不出现竖向滚动条；标题栏中间空白处可以拖动窗口；打开项目页盖住工作区时，标题栏项目标签仍然看得见。 |
 
 根目录新增用例均为真实浏览器测试（`*.browser.tsx`）；迁入的旧测试还包含 Node 环境中的样式变量、
 主题/语言状态仓库等用例（位于子目录）。新增浏览器显示验收需要真实布局和浏览器尺寸变化通知接口

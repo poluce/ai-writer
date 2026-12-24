@@ -51,6 +51,7 @@ export function AssistantSwitcher() {
             role="tab"
             aria-selected={active}
             aria-label={text(zh, en)}
+            data-ui-target={`assistant.${id}`}
             onClick={() => openRightPanel(id)}
             className="relative flex flex-1 items-center justify-center rounded-md transition-colors"
             style={{

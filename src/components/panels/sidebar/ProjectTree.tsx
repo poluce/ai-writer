@@ -298,6 +298,7 @@ export default function ProjectTree() {
                   className="rounded p-0.5 hover:bg-[var(--color-hover)]"
                   onClick={() => setMenuOpen(v => !v)}
                   aria-label={text('更多项目操作', 'More project actions')}
+                  data-ui-target="project.more-actions"
                 >
                   <MoreHorizontal size={12} />
                 </button>
@@ -313,6 +314,7 @@ export default function ProjectTree() {
                       boxShadow: 'var(--shadow-popover)',
                     }}
                   >
+                    <div data-ui-target="project.clear-generated">
                     <MenuItem
                       label={text('清除项目生成内容', 'Clear generated project data')}
                       icon={<Trash2 size={13} />}
@@ -320,12 +322,15 @@ export default function ProjectTree() {
                       disabledHint={text('工作流运行中', 'Workflow running')}
                       onClick={() => { setMenuOpen(false); setClearDialogOpen(true) }}
                     />
+                    </div>
+                    <div data-ui-target="project.delete">
                     <MenuItem
                       label={text('删除项目', 'Delete project')}
                       icon={<Trash2 size={13} />}
                       danger
                       onClick={() => void handleDeleteProject()}
                     />
+                    </div>
                   </div>
                 )}
               </div>
@@ -354,6 +359,7 @@ export default function ProjectTree() {
             ? 'var(--color-warning-text, #7A5414)'
             : undefined
         }
+        uiTarget="project.story-settings"
         onClick={openConfigEditor}
         onContextMenu={e => showSidebarMenu([
           {
@@ -372,6 +378,7 @@ export default function ProjectTree() {
         iconName="map"
         label={text('世界地图', 'World map')}
         desc={text('AI 生成的大陆、宗门位置与势力等级', 'AI-generated continents, sect locations, and faction tiers')}
+        uiTarget="project.world-map"
         onClick={() => openBuiltinEditor('world-map-editor', text('世界地图', 'World map'), 'world-map')}
       />
 
@@ -391,6 +398,7 @@ export default function ProjectTree() {
             ? 'var(--color-warning-text, #7A5414)'
             : undefined
         }
+        uiTarget="project.synopsis"
         onClick={() => openBuiltinEditor('synopsis-editor', text('故事大纲', 'Story outline'), 'synopsis')}
       />
 
@@ -406,6 +414,7 @@ export default function ProjectTree() {
         }
         badgeDone={nc.totalChapters > 0 && blueprintCount >= nc.totalChapters}
         doneLabel={text('已完成', 'Complete')}
+        uiTarget="project.chapter-briefs"
         onClick={() => openBuiltinEditor('chapter-card-editor', text('章节细纲', 'Chapter briefs'), 'chapter-card')}
         onContextMenu={e => showSidebarMenu([
           {
@@ -431,6 +440,7 @@ export default function ProjectTree() {
             ? 'var(--color-warning-text, #7A5414)'
             : undefined
         }
+        uiTarget="project.plot-threads"
         onClick={() => openBuiltinEditor('narrative-thread-editor', text('剧情线索', 'Plot threads'), 'narrative-thread', 'plot-tree')}
       />
 
@@ -516,6 +526,7 @@ function WorldBuildingGroup({
       <div
         className="tree-item gap-1.5 cursor-pointer select-none"
         style={{ paddingLeft: 8 }}
+        data-ui-target="project.architecture"
         onClick={() => openBuiltinEditor('world-building-editor', text('故事架构', 'Story architecture'), 'world-building')}
       >
         <FolderTree size={14} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />

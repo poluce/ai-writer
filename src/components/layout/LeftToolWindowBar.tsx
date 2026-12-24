@@ -29,7 +29,8 @@ function LeftNavButton({
   pulse,
   disabled,
   onClick,
-  title}: {
+  title,
+  uiTarget}: {
   icon: typeof FolderOpen
   label: string
   active?: boolean
@@ -37,6 +38,7 @@ function LeftNavButton({
   disabled?: boolean
   onClick: () => void
   title?: string
+  uiTarget?: string
 }) {
   const { text } = useI18n()
   const resolvedTitle = disabled
@@ -50,6 +52,7 @@ function LeftNavButton({
           onClick={onClick}
           disabled={disabled}
           aria-label={resolvedTitle}
+          data-ui-target={uiTarget}
           className={leftNavButtonClassName(active, disabled)}
         >
           <Icon size={19} strokeWidth={active ? 2 : 1.65} />
@@ -111,6 +114,7 @@ export default function LeftToolWindowBar() {
               active={isActive}
               disabled={isDisabled}
               title={label}
+              uiTarget="rail.project"
               onClick={() => {
                 if (isDisabled) return
                 if (id === 'project') openProjectWorkspace()
@@ -130,6 +134,7 @@ export default function LeftToolWindowBar() {
             active={activeRailItem === 'characters'}
             disabled={!hasOpenProject}
             title={text('人物', 'Cast')}
+            uiTarget="rail.cast"
             onClick={() => {
               if (!hasOpenProject) return
               setSidebarView('characters')
@@ -141,6 +146,7 @@ export default function LeftToolWindowBar() {
             active={activeRailItem === 'knowledge'}
             disabled={!hasOpenProject}
             title={text('知识库', 'Knowledge base')}
+            uiTarget="rail.knowledge"
             onClick={() => {
               if (!hasOpenProject) return
               setSidebarView('knowledge')
@@ -161,6 +167,7 @@ export default function LeftToolWindowBar() {
           icon={Settings}
           label={text('设置', 'Settings')}
           active={activeRailItem === 'settings'}
+          uiTarget="rail.settings"
           onClick={() => {
             // 设置已是当前主视图时不再重复打开，避免重置到默认分类。
             if (!useLayoutStore.getState().settingsOpen) openSettings()

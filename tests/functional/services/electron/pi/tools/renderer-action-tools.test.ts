@@ -39,7 +39,10 @@ beforeEach(() => {
 describe('open_editor', () => {
   it('opens a built-in page without reading any file', async () => {
     const actions: RendererAction[] = []
-    const tool = createOpenEditorTool('zh-CN', (a) => { actions.push(a) })
+    const tool = createOpenEditorTool('zh-CN', async (a) => {
+      actions.push(a)
+      return { ok: true, summary: '已打开「章节蓝图」页面' }
+    })
     const result = await tool.execute('c1', { target: 'blueprints' })
 
     expect(actions).toEqual([{ type: 'open_editor', target: 'builtin', editor: 'blueprints' }])
@@ -53,7 +56,10 @@ describe('open_editor', () => {
     readTextMock.mockResolvedValue('文件内容')
 
     const actions: RendererAction[] = []
-    const tool = createOpenEditorTool('zh-CN', (a) => { actions.push(a) })
+    const tool = createOpenEditorTool('zh-CN', async (a) => {
+      actions.push(a)
+      return { ok: true, summary: '已在编辑器中打开：notes.md' }
+    })
     await tool.execute('c1', { target: 'file', file_path: 'notes.md' })
 
     expect(actions).toHaveLength(1)
@@ -72,7 +78,10 @@ describe('open_editor', () => {
 
   it('accepts Chinese target aliases and normalizes to builtin editor targets', async () => {
     const actions: RendererAction[] = []
-    const tool = createOpenEditorTool('zh-CN', (a) => { actions.push(a) })
+    const tool = createOpenEditorTool('zh-CN', async (a) => {
+      actions.push(a)
+      return { ok: true, summary: '已打开「故事架构」页面' }
+    })
     const result = await tool.execute('c1', { target: '故事架构' as never })
 
     expect(actions).toEqual([{ type: 'open_editor', target: 'builtin', editor: 'architecture' }])
@@ -82,7 +91,10 @@ describe('open_editor', () => {
   it('opens a chapter draft tab in the main workspace when target is draft', async () => {
     getLatestByChapterMock.mockReturnValue({ id: 101, chapterNumber: 3, version: 1 })
     const actions: RendererAction[] = []
-    const tool = createOpenEditorTool('zh-CN', (a) => { actions.push(a) })
+    const tool = createOpenEditorTool('zh-CN', async (a) => {
+      actions.push(a)
+      return { ok: true, summary: '已在主工作区打开第 3 章草稿' }
+    })
     const result = await tool.execute('c1', { target: 'draft', chapter_number: 3 })
 
     expect(getLatestByChapterMock).toHaveBeenCalledWith(3)

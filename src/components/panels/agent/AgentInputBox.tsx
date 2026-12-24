@@ -59,7 +59,7 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
   const hasProject = useProjectStore(s => s.currentProject !== null)
   const composerCitations = useAgentStore(s => s.composerCitations)
   const executionMode = useAgentStore(s => s.executionMode)
-  const generating = useAgentStore(selectIsGenerating)
+  const generating = useAgentStore(state => selectIsGenerating(state, assistantType))
   const models = useLLMStore(s => s.models)
   const copy = ASSISTANT_UI_COPY[assistantType]
   const assistantConfiguredModelId = useLLMStore(s => s.resolveTaskModelId(copy.modelTaskKey))
@@ -209,14 +209,15 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
     return () => document.removeEventListener('mousedown', listener)
   }, [showModelSelectMenu])
 
-  /** 发送或停止 */
+  /** 发送、引导或停止。生成中有文字时发送引导，不打断当前工具调用。 */
   const handleSendOrStop = useCallback(async () => {
-    if (generating) {
+    if (!hasProject) return
+    const hasDraft = Boolean(inputText.trim() || composerCitations.length > 0)
+    if (generating && !hasDraft) {
       await cancelGeneration(assistantType)
       return
     }
-    if (!hasProject) return
-    if (!inputText.trim() && composerCitations.length === 0) return
+    if (!hasDraft) return
     const text = inputText
     setInputText('')
     await sendMessage(text, assistantType)
@@ -241,7 +242,8 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
     }
   }
 
-  const canSend = hasProject && !generating && (inputText.trim().length > 0 || composerCitations.length > 0)
+  const hasDraft = inputText.trim().length > 0 || composerCitations.length > 0
+  const canSend = hasProject && hasDraft
   const selectedModelLabel = currentModel?.modelName ?? currentModel?.name
   let modelTriggerLabel = selectedModelLabel
   if (!modelTriggerLabel) {
@@ -667,24 +669,36 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
           </div>
 
           {/* 发送/停止按钮 */}
-          <HoverTip content={sendButtonTitle(text, generating, hasProject)}>
+          {generating && (
+            <HoverTip content={text('停止生成', 'Stop generation')}>
+            <button
+              onClick={() => void cancelGeneration(assistantType)}
+              aria-label={text('停止生成', 'Stop generation')}
+              className="flex items-center justify-center w-6 h-6 transition-all duration-150 shrink-0"
+              style={{
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--color-text-secondary)',
+                color: '#ffffff',
+                cursor: 'pointer'}}
+            >
+              <Square size={10} fill="currentColor" />
+            </button>
+            </HoverTip>
+          )}
+          <HoverTip content={sendButtonTitle(text, false, hasProject)}>
           <button
             onClick={handleSendOrStop}
-            disabled={!generating && !canSend}
-            aria-label={sendButtonTitle(text, generating, hasProject)}
+            disabled={!canSend}
+            aria-label={sendButtonTitle(text, false, hasProject)}
             className="flex items-center justify-center w-6 h-6 transition-all duration-150 shrink-0"
             style={{
               borderRadius: 'var(--radius-md)',
-              backgroundColor: sendButtonBackground(generating, canSend),
+              backgroundColor: sendButtonBackground(false, canSend),
               color: '#ffffff',
-              cursor: !generating && !canSend ? 'not-allowed' : 'pointer',
-              opacity: !generating && !canSend ? 0.5 : 1}}
+              cursor: !canSend ? 'not-allowed' : 'pointer',
+              opacity: !canSend ? 0.5 : 1}}
           >
-            {generating ? (
-              <Square size={10} fill="currentColor" />
-            ) : (
-              <ArrowRight size={13} strokeWidth={2.5} />
-            )}
+            <ArrowRight size={13} strokeWidth={2.5} />
           </button>
           </HoverTip>
         </div>
@@ -782,18 +796,16 @@ function ContextMenuItem({
   )
 }
 
-function sendButtonBackground(generating: boolean, canSend: boolean): string {
-  if (generating) return 'var(--color-text-secondary)'
+function sendButtonBackground(_generating: boolean, canSend: boolean): string {
   if (canSend) return 'var(--color-accent)'
   return 'rgba(128,128,128,0.3)'
 }
 
 function sendButtonTitle(
   text: (zhCNText: string, enUSText: string) => string,
-  generating: boolean,
+  _generating: boolean,
   hasProject: boolean,
 ): string {
-  if (generating) return text('停止生成', 'Stop generation')
   if (!hasProject) return text('打开项目后可用', 'Open a project to chat')
   return text('发送消息', 'Send message')
 }

@@ -17,6 +17,7 @@ import type { Locale } from '../../i18n/types'
 import type { DraftAnnotation } from '../../shared/draft-annotation'
 import { annotationDecorations } from './draft-annotations'
 import { type DraftDiffProposal, buildDiffDecorations } from './draft-diff'
+import { draftParagraphMarkers } from './draft-paragraph-markers'
 import { buildSearchPhrases } from './editor-search-phrases'
 import type { EditorMode } from './editor-theme'
 
@@ -62,6 +63,8 @@ export function buildEditorExtensions({
   ]
   if (mode === 'document') {
     exts.push(markdown({ base: markdownLanguage, codeLanguages: languages }))
+  } else {
+    exts.push(draftParagraphMarkers)
   }
   // 批注装饰的初值必须随 extensions 一起给：CodeMirror 的 view 由子组件稍后创建，
   // 父组件 effect 第一次跑的时候还不一定有 view。之后的变化由下面的 reconfigure

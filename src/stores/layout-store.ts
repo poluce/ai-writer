@@ -56,6 +56,8 @@ interface LayoutState {
   settingsReturnRailItem: LeftRailItem
   /** 新建项目对话框是否打开 */
   newProjectOpen: boolean
+  /** 打开项目时共用的启动页是否盖住当前工作区 */
+  projectPickerOpen: boolean
   /** 导出对话框是否打开 */
   exportOpen: boolean
 
@@ -82,6 +84,8 @@ interface LayoutState {
   closeSettings: () => void
   openNewProject: () => void
   closeNewProject: () => void
+  openProjectPicker: () => void
+  closeProjectPicker: () => void
   openExport: () => void
   closeExport: () => void
 }
@@ -129,6 +133,7 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
   settingsSection: 'appearance',
   settingsReturnRailItem: 'project',
   newProjectOpen: false,
+  projectPickerOpen: false,
   exportOpen: false,
 
   // Actions
@@ -143,6 +148,7 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
         sidebarOpen: nextPanelOpen(sameButton, s.sidebarOpen),
         // 左栏导航是离开设置页的显式入口：切换工作区视图时自动关闭设置。
         settingsOpen: false,
+        projectPickerOpen: false,
       }
     }),
   setSidebarWidth: (width) => set({ sidebarWidth: clamp(width, 200, 500) }),
@@ -170,6 +176,7 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
       settingsSection: resolveSettingsSection(section),
       activeRailItem: resolveSettingsRailItem(activeRailItem),
       settingsReturnRailItem: s.settingsOpen ? s.settingsReturnRailItem : s.activeRailItem,
+      projectPickerOpen: false,
     }))
   },
   closeSettings: () => set((s) => ({
@@ -178,6 +185,8 @@ export const useLayoutStore = create<LayoutState>()((set) => ({
   })),
   openNewProject: () => set({ newProjectOpen: true }),
   closeNewProject: () => set({ newProjectOpen: false }),
+  openProjectPicker: () => set({ projectPickerOpen: true, settingsOpen: false }),
+  closeProjectPicker: () => set({ projectPickerOpen: false }),
   openExport: () => set({ exportOpen: true }),
   closeExport: () => set({ exportOpen: false }),
 }))

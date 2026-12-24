@@ -10,7 +10,7 @@ import { AutoGrowTextarea } from './AutoGrowTextarea'
 import { SynopsisToc } from './SynopsisToc'
 
 import { requireIpcSuccess } from '../../services/ipc-result'
-import { handoffToArchitect } from '../../application/agent/assistant-handoff'
+import { handoffSynopsisToBlueprint } from '../../application/agent/assistant-handoff'
 import { onArchFileUpdated } from '../../application/ui/events'
 import {
   createProjectArchTabId,
@@ -201,12 +201,11 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
     return () => { unsubUpdated() }
   }, [currentProject, loadStatus])
 
-  const handleOpenArchitect = () => {
+  const handleOpenBlueprint = () => {
     const projectSession = captureProjectSession(currentProject)
     if (!projectMatches || !projectSession || !isProjectSessionPath(projectSession, projectKey)) return
     if (!isProjectSessionCurrent(projectSession)) return
-    handoffToArchitect({
-      section: 'synopsis',
+    handoffSynopsisToBlueprint({
       regenerate: exists,
     })
   }
@@ -449,9 +448,9 @@ export default function SynopsisEditor({ projectKey }: { projectKey: string }) {
           <Button
             variant="ai"
             size="sm"
-            onClick={handleOpenArchitect}
+            onClick={handleOpenBlueprint}
             disabled={disabled}
-            title={text('交给架构助手共同构思或修改故事大纲', 'Collaborate with the Architect assistant on your plot outline')}
+            title={text('交给细纲助手共同构思或修改故事大纲', 'Collaborate with the Brief assistant on your plot outline')}
           >
             <Sparkles size={12} />
             {exists ? text('AI 完善大纲', 'Refine with AI') : text('AI 构思大纲', 'Plan with AI')}

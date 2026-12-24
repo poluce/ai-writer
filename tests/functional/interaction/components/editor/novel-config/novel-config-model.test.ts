@@ -206,7 +206,7 @@ describe('novel config presentation model', () => {
       { key: 'structure', label: ['结构', 'Structure'], text: '自由结构' },
       { key: 'pov', label: ['视角', 'POV'], text: '第三人称有限' },
       { key: 'language', label: ['语言', 'Language'], text: '简体中文' },
-      { key: 'length', label: ['篇幅', 'Length'], text: '100 章 · 每章 3000 字' },
+      { key: 'length', label: ['篇幅', 'Length'], text: '100 章 · 每章至少 3000 字' },
     ])
     expect(buildCoordinateSummary(
       baseConfig({ writingLanguage: 'en-US', totalChapters: 0, wordsPerChapter: 0, subGenre: '' }),

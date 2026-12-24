@@ -10,6 +10,9 @@ import type { AllInvokeChannels, AllEventChannels } from '../../shared/ipc-chann
 export function agentAbort(...args: AllInvokeChannels['agent:abort']['args']): Promise<AllInvokeChannels['agent:abort']['return']> {
   return ipc.invoke('agent:abort', ...args)
 }
+export function agentSteer(...args: AllInvokeChannels['agent:steer']['args']): Promise<AllInvokeChannels['agent:steer']['return']> {
+  return ipc.invoke('agent:steer', ...args)
+}
 export function agentConfirm(...args: AllInvokeChannels['agent:confirm']['args']): Promise<AllInvokeChannels['agent:confirm']['return']> {
   return ipc.invoke('agent:confirm', ...args)
 }

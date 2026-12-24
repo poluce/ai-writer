@@ -312,7 +312,7 @@ export function listProjectSnapshots(projectRoot: string): string[] {
   return fs.readdirSync(root).filter(name => fs.statSync(path.join(root, name)).isDirectory()).sort()
 }
 
-export function buildWordTargetDeviations(thresholdRatio = 0.15): Array<{
+export function buildWordTargetDeviations(): Array<{
   chapterNumber: number
   wordCount: number
   target: number
@@ -332,7 +332,7 @@ export function buildWordTargetDeviations(thresholdRatio = 0.15): Array<{
         ratio: target > 0 ? delta / target : 0,
       }
     })
-    .filter(row => Math.abs(row.ratio) >= thresholdRatio)
+    .filter(row => row.wordCount < target)
 }
 
 export interface SeedLedgerCandidate {

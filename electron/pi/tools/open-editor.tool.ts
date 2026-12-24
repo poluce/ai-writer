@@ -13,6 +13,7 @@ import {
 } from '../../security/windows-safe-file-system'
 import type { RendererActionSink } from '../renderer-action'
 import type { BuiltinEditorTarget } from '../../../src/shared/agent-events'
+import { requestRendererReceipt } from './renderer-receipt'
 import {
   writingLanguageText,
   type WritingLanguage,
@@ -29,12 +30,18 @@ const TARGET_ALIASES: Record<string, BuiltinEditorTarget | 'file' | 'draft'> = {
   characters: 'characters',
   architecture: 'architecture',
   synopsis: 'synopsis',
+  'world-map': 'world-map',
+  'narrative-threads': 'narrative-threads',
+  knowledge: 'knowledge',
+  manuscripts: 'manuscripts',
   file: 'file',
   draft: 'draft',
   '小说配置': 'config',
   '配置': 'config',
+  '作品设定': 'config',
   '章节蓝图': 'blueprints',
   '蓝图': 'blueprints',
+  '章节细纲': 'blueprints',
   '角色管理': 'characters',
   '角色': 'characters',
   '人物': 'characters',
@@ -42,6 +49,12 @@ const TARGET_ALIASES: Record<string, BuiltinEditorTarget | 'file' | 'draft'> = {
   '架构': 'architecture',
   '情节大纲': 'synopsis',
   '大纲': 'synopsis',
+  '故事大纲': 'synopsis',
+  '世界地图': 'world-map',
+  '剧情线索': 'narrative-threads',
+  '叙事线': 'narrative-threads',
+  '知识库': 'knowledge',
+  '正文章节': 'manuscripts',
   '文件': 'file',
   '草稿': 'draft',
   '章节': 'draft',
@@ -49,8 +62,8 @@ const TARGET_ALIASES: Record<string, BuiltinEditorTarget | 'file' | 'draft'> = {
 }
 
 const Target = StringEnum(
-  ['config', 'blueprints', 'characters', 'architecture', 'synopsis', 'file', 'draft'] as const,
-  { description: 'Target editor: "config", "blueprints", "characters", "architecture", "synopsis", "file", or "draft".' },
+  ['config', 'blueprints', 'characters', 'architecture', 'synopsis', 'world-map', 'narrative-threads', 'knowledge', 'manuscripts', 'file', 'draft'] as const,
+  { description: 'Target editor: "config", "blueprints", "characters", "architecture", "synopsis", "world-map", "narrative-threads", "knowledge", "manuscripts", "file", or "draft".' },
 )
 
 const Schema = Type.Object({
@@ -65,6 +78,10 @@ const TARGET_LABELS: Record<BuiltinEditorTarget, readonly [string, string]> = {
   characters: ['角色管理', 'Characters'],
   architecture: ['故事架构', 'Story architecture'],
   synopsis: ['情节大纲', 'Plot outline'],
+  'world-map': ['世界地图', 'World map'],
+  'narrative-threads': ['剧情线索', 'Plot threads'],
+  knowledge: ['知识库', 'Knowledge base'],
+  manuscripts: ['正文章节', 'Manuscripts'],
 }
 
 export function createOpenEditorTool(
@@ -73,8 +90,8 @@ export function createOpenEditorTool(
 ): AgentTool<typeof Schema> {
   const text = (zhCN: string, enUS: string) => writingLanguageText(language, zhCN, enUS)
   const description = language === 'en-US'
-    ? 'Open a page in the main workspace for the user: a chapter draft (target "draft" with chapter_number), a built-in database-backed editor (config, blueprints, characters, architecture, synopsis), or a project file (target "file" requires file_path).'
-    : '在主工作区为用户打开页面展示：章节正文草稿（target 为 "draft"，需给 chapter_number）、内置编辑器（小说配置 config、章节蓝图 blueprints、角色管理 characters、故事架构 architecture、情节大纲 synopsis），或项目内的文件（target 用 file，需给 file_path）。'
+    ? 'Open a page in the main workspace for the user: a chapter draft (target "draft" with chapter_number), a built-in page (config, blueprints, characters, architecture, synopsis, world-map, narrative-threads, knowledge, manuscripts), or a project file (target "file" requires file_path).'
+    : '在主工作区为用户打开页面展示：章节正文草稿（target 为 "draft"，需给 chapter_number）、内置页面（小说配置 config、章节蓝图 blueprints、角色管理 characters、故事架构 architecture、情节大纲 synopsis、世界地图 world-map、剧情线索 narrative-threads、知识库 knowledge、正文章节 manuscripts），或项目内的文件（target 用 file，需给 file_path）。'
 
   return {
     name: 'open_editor',
@@ -100,14 +117,15 @@ export function createOpenEditorTool(
             `No draft found for Chapter ${chapterNumber}. Chapters that currently have drafts: ${[...new Set(DraftRepository.listAll().map(draft => draft.chapterNumber))].sort((a, b) => a - b).join(', ') || 'none'}.`,
           ))
         }
-        rendererAction({
+        const receipt = await requestRendererReceipt(rendererAction, {
           type: 'open_editor',
           target: 'draft',
           chapterNumber,
           draftId: draft.id,
-        })
+        }, language)
+        if (!receipt.ok) throw new Error(receipt.error)
         return {
-          content: [{ type: 'text', text: text(
+          content: [{ type: 'text', text: receipt.summary || text(
             `已在主工作区打开第 ${chapterNumber} 章草稿`,
             `Opened Chapter ${chapterNumber} draft in the main workspace`,
           ) }],
@@ -117,9 +135,14 @@ export function createOpenEditorTool(
 
       if (target !== 'file') {
         const label = TARGET_LABELS[target]
-        rendererAction({ type: 'open_editor', target: 'builtin', editor: target })
+        const receipt = await requestRendererReceipt(
+          rendererAction,
+          { type: 'open_editor', target: 'builtin', editor: target },
+          language,
+        )
+        if (!receipt.ok) throw new Error(receipt.error)
         return {
-          content: [{ type: 'text', text: text(
+          content: [{ type: 'text', text: receipt.summary || text(
             `已打开「${label[0]}」页面`,
             `Opened the ${label[1]} page`,
           ) }],
@@ -165,10 +188,15 @@ export function createOpenEditorTool(
       }
 
       const fileName = filePath.split(/[\\/]/).pop() ?? filePath
-      rendererAction({ type: 'open_editor', target: 'file', filePath: fullPath, content, fileName })
+      const receipt = await requestRendererReceipt(
+        rendererAction,
+        { type: 'open_editor', target: 'file', filePath: fullPath, content, fileName },
+        language,
+      )
+      if (!receipt.ok) throw new Error(receipt.error)
 
       return {
-        content: [{ type: 'text', text: text(
+        content: [{ type: 'text', text: receipt.summary || text(
           `已在编辑器中打开：${fileName}`,
           `Opened in the editor: ${fileName}`,
         ) }],

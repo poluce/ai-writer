@@ -21,6 +21,7 @@ interface LeafItemProps {
   doneLabel?: string
   onClick?: () => void
   onContextMenu?: (event: MouseEvent) => void
+  uiTarget?: string
 }
 
 /** 叶子节点（无子级，带可选状态徽章） */
@@ -34,11 +35,13 @@ export function LeafItem({
   doneLabel,
   onClick,
   onContextMenu,
+  uiTarget,
 }: LeafItemProps) {
   const row = (
     <div
       className="tree-item gap-1.5 cursor-pointer select-none"
       style={{ paddingLeft: 8 }}
+      data-ui-target={uiTarget}
       onClick={onClick}
       onContextMenu={onContextMenu}
     >

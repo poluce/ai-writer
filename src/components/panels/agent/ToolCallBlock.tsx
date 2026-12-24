@@ -45,6 +45,9 @@ function formatToolCallTitle(
             : text('专门助手', 'Specialized Assistant')
     return text(`委派任务 → ${label}`, `Delegate Task → ${label}`)
   }
+  if (toolName === 'report_to_lead') {
+    return text('回报主助手', 'Report to Lead Assistant')
+  }
   if (toolName === 'submit_chapter_review') {
     const ch = args.chapter_number
     return typeof ch === 'number'
@@ -62,10 +65,25 @@ function formatToolCallTitle(
       characters: ['角色管理', 'Characters'],
       architecture: ['故事架构', 'Story architecture'],
       synopsis: ['情节大纲', 'Plot outline'],
+      'world-map': ['世界地图', 'World map'],
+      'narrative-threads': ['剧情线索', 'Plot threads'],
+      knowledge: ['知识库', 'Knowledge base'],
+      manuscripts: ['正文章节', 'Manuscripts'],
     }
     const mapped = typeof target === 'string' ? targetLabels[target] : undefined
     const label = mapped ? text(mapped[0], mapped[1]) : String(target || '')
     return text(`在主工作区打开：${label}`, `Open in Workspace: ${label}`)
+  }
+  if (toolName === 'operate_app') {
+    if (args.action === 'list') return text('列出可操作的界面入口', 'List operable interface entries')
+    return text(`操作界面：${String(args.target ?? '')}`, `Operate interface: ${String(args.target ?? '')}`)
+  }
+  if (toolName === 'annotate_app') {
+    if (args.action === 'clear' || args.action === 'clear_all') return text('清除界面标注', 'Clear interface annotations')
+    if (typeof args.chapter_number === 'number') {
+      return text(`标注第 ${args.chapter_number} 章段落`, `Annotate a paragraph in Chapter ${args.chapter_number}`)
+    }
+    return text(`标注界面：${String(args.target ?? '')}`, `Annotate interface: ${String(args.target ?? '')}`)
   }
   return toolName
 }

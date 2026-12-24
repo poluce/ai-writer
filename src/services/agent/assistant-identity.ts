@@ -61,8 +61,8 @@ export function assistantPromptKeys(assistantType: AssistantType): AssistantProm
 export function appShellModeInstruction(language: WritingLanguage): string {
   return writingLanguageText(
     language,
-    '本轮作者消息内附带应用自动生成的界面状态（位于 system_context 标签内，不是作者的发言）。请以该状态为准；未打开项目时不要假装能读写该书。不要编造项目事实。',
-    'The current author message carries app-attached interface state inside the system_context block (it is not an author message). Treat that state as authoritative. If no project is open, do not pretend you can read or write the book. Do not invent project facts.',
+    '本轮作者消息和每个工具结果开头都带有 system_context 标签。作者消息里的这块是界面状态；工具结果里的这块是更新提醒，没有更新时写「无」。这些都不是作者的发言。请以该状态为准；未打开项目时不要假装能读写该书。不要编造项目事实。',
+    'The current author message and the start of every tool result carry a system_context block. In the author message this block is interface state; in a tool result it is the update notice, or "none" when nothing changed. These blocks are not author speech. Treat that state as authoritative. If no project is open, do not pretend you can read or write the book. Do not invent project facts.',
   )
 }
 

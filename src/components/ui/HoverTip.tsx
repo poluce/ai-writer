@@ -2,7 +2,7 @@
  * 跟随指针的悬停说明
  *
  * 现有 Tooltip 按触发元素定位，无法把气泡放到鼠标指针上方。
- * 本组件在指针上方留出空隙显示说明；上方空间不足时改放到指针下方或侧面，尽量不遮挡指针。
+ * 本组件在指针上方留出空隙显示说明；上方空间不足时改放到指针左侧或右侧，不放到指针下方，避免挡住鼠标。
  * 外观使用与菜单相同的面板表面、正文色、描边和弹出层阴影。
  */
 
@@ -38,22 +38,23 @@ function placeHoverTipAboveCursor(
     return { left: centeredLeft, top: aboveTop }
   }
 
-  const belowTop = cursorY + gap
-  if (belowTop + tipHeight <= viewportHeight - VIEWPORT_PAD_PX) {
-    return { left: centeredLeft, top: belowTop }
-  }
-
   const sideTop = clampTop(cursorY - tipHeight / 2)
   const rightLeft = cursorX + gap
-  if (rightLeft + tipWidth <= viewportWidth - VIEWPORT_PAD_PX) {
+  const leftSide = cursorX - gap - tipWidth
+  const rightFits = rightLeft + tipWidth <= viewportWidth - VIEWPORT_PAD_PX
+  const leftFits = leftSide >= VIEWPORT_PAD_PX
+  if (rightFits && (!leftFits || (viewportWidth - cursorX) >= cursorX)) {
     return { left: rightLeft, top: sideTop }
   }
-  const leftSide = cursorX - gap - tipWidth
-  if (leftSide >= VIEWPORT_PAD_PX) {
+  if (leftFits) {
     return { left: leftSide, top: sideTop }
   }
 
-  return { left: centeredLeft, top: clampTop(aboveTop) }
+  const roomRight = viewportWidth - cursorX
+  if (roomRight >= cursorX) {
+    return { left: clampLeft(rightLeft), top: sideTop }
+  }
+  return { left: clampLeft(leftSide), top: sideTop }
 }
 
 const HOVER_TIP_CLASS = cn(

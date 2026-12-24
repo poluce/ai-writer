@@ -22,7 +22,11 @@ const recentProject = {
 describe('最近项目列表读取', () => {
   beforeEach(() => {
     invoke.mockReset()
-    useProjectStore.setState({ recentProjects: [recentProject] })
+    useProjectStore.setState({
+      recentProjects: [recentProject],
+      projectTabs: [recentProject],
+      projectTabsReady: true,
+    })
   })
 
   it('启动后能把磁盘上的最近项目读进列表', async () => {
@@ -32,6 +36,18 @@ describe('最近项目列表读取', () => {
 
     expect(invoke).toHaveBeenCalledWith('project:recent-list')
     expect(useProjectStore.getState().recentProjects).toEqual([recentProject])
+    expect(useProjectStore.getState().projectTabs).toEqual([recentProject])
+    expect(useProjectStore.getState().projectTabsReady).toBe(true)
+  })
+
+  it('第一次读到最近项目时，标题栏标签也一起列出来', async () => {
+    useProjectStore.setState({ recentProjects: [], projectTabs: [], projectTabsReady: false })
+    invoke.mockResolvedValueOnce([recentProject])
+
+    await useProjectStore.getState().loadRecentProjects()
+
+    expect(useProjectStore.getState().recentProjects).toEqual([recentProject])
+    expect(useProjectStore.getState().projectTabs).toEqual([recentProject])
   })
 
   it('读取失败时保留已经显示的最近项目，而不是把列表清空', async () => {
@@ -40,5 +56,6 @@ describe('最近项目列表读取', () => {
     await useProjectStore.getState().loadRecentProjects()
 
     expect(useProjectStore.getState().recentProjects).toEqual([recentProject])
+    expect(useProjectStore.getState().projectTabs).toEqual([recentProject])
   })
 })

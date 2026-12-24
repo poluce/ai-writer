@@ -240,6 +240,7 @@ export class ProjectCoreRepository {
         )
         if (result.changes === 1) {
             UpdateLedgerRepository.recordArchitectureChange()
+            UpdateLedgerRepository.recordProjectInformationChange()
         }
         return result.changes === 1
     }

@@ -22,6 +22,9 @@ export interface RendererActionDispatcher {
 
 function isBlockingAction(action: RendererAction): boolean {
   return action.type === 'replace_draft_excerpt'
+    || action.type === 'open_editor'
+    || action.type === 'operate_app'
+    || action.type === 'annotate_app'
 }
 
 /**

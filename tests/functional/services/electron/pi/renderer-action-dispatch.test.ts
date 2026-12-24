@@ -23,6 +23,19 @@ afterEach(() => {
 })
 
 describe('createRendererActionDispatcher', () => {
+  it('打开页面会等到渲染层回执后才结束', async () => {
+    const { win, send } = fakeWindow()
+    const dispatcher = createRendererActionDispatcher({
+      mainWindow: () => win,
+      messages: () => messages,
+    })
+    const pending = dispatcher.rendererAction({ type: 'open_editor', target: 'builtin', editor: 'world-map' })
+    expect(pending).toBeInstanceOf(Promise)
+    const payload = send.mock.calls[0]?.[1] as { requestId: string }
+    dispatcher.complete(payload.requestId, { ok: true, summary: 'opened' })
+    await expect(pending).resolves.toEqual({ ok: true, summary: 'opened' })
+  })
+
   it('sends non-blocking actions without waiting for a receipt', () => {
     const { win, send } = fakeWindow()
     const dispatcher = createRendererActionDispatcher({

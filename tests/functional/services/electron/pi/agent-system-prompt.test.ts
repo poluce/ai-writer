@@ -58,7 +58,7 @@ describe('buildAssistantSystemPrompt', () => {
     expect([...order].sort((left, right) => left - right)).toEqual(order)
     expect(prompt.split('【不可变系统合同】')).toHaveLength(2)
     expect(prompt.split('【不可变助手边界】')).toHaveLength(2)
-    expect(prompt).toContain('system_context 标签内')
+    expect(prompt).toContain('system_context 标签')
     expect(prompt).toContain('不是作者的发言')
     expect(prompt).not.toContain('<tool_call>')
   })

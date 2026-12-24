@@ -23,6 +23,22 @@ export type PiAgentEvent =
    */
   | { type: 'tool_call_status'; call: PiToolCallInfo }
   | { type: 'tool_call_complete'; call: PiToolCallInfo }
+  /** 主助手已把任务交给目标助手；界面应立刻显示这条委派，不必等对方跑完。 */
+  | {
+      type: 'delegated_turn'
+      assistantType: 'architect' | 'blueprint' | 'writer' | 'review'
+      userText: string
+      queued: boolean
+    }
+  /** 专职助手已把消息发给主助手；主助手界面应立刻显示这条消息。 */
+  | {
+      type: 'assistant_report'
+      fromAssistantType: 'architect' | 'blueprint' | 'writer' | 'review'
+      userText: string
+      queued: boolean
+    }
+  /** 某一会话开始新的一轮生成；委派任务真正开跑时靠它接上实时输出。 */
+  | { type: 'turn_start'; userText: string }
   | { type: 'done'; fullText: string }
   | { type: 'error'; message: string }
 
@@ -33,12 +49,28 @@ export type BuiltinEditorTarget =
   | 'characters'
   | 'architecture'
   | 'synopsis'
+  | 'world-map'
+  | 'narrative-threads'
+  | 'knowledge'
+  | 'manuscripts'
 
 /** Serializable renderer-side action a main-process tool asks the renderer to perform. */
 export type RendererAction =
   | { type: 'open_editor'; target: 'builtin'; editor: BuiltinEditorTarget }
   | { type: 'open_editor'; target: 'file'; filePath: string; content: string; fileName: string }
   | { type: 'open_editor'; target: 'draft'; chapterNumber: number; draftId?: number }
+  | { type: 'operate_app'; action: 'list' | 'open' | 'click'; target?: string }
+  | {
+      type: 'annotate_app'
+      action: 'show' | 'clear' | 'clear_all'
+      target?: string
+      note?: string
+      chapterNumber?: number
+      quote?: string
+      paragraphIndex?: number
+      draftId?: number
+      annotationId?: string
+    }
   | {
       type: 'replace_draft_excerpt'
       chapterNumber: number
@@ -117,7 +149,11 @@ export interface AgentLayoutSnapshot {
   bottomPanelOpen: boolean
   bottomTab: string
   settingsOpen: boolean
+  settingsSection?: string
   newProjectOpen: boolean
+  exportOpen?: boolean
+  sidebarOpen?: boolean
+  aiPanelOpen?: boolean
 }
 
 export interface AgentAppChange {

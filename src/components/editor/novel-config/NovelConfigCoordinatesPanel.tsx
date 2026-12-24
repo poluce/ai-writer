@@ -163,7 +163,7 @@ export function NovelConfigCoordinatesPanel({
             min={1}
           />
         </NovelConfigCoordinatesField>
-        <NovelConfigCoordinatesField label={text('每章字数', 'Words per chapter')}>
+        <NovelConfigCoordinatesField label={text('每章最少字数', 'Minimum words per chapter')}>
           <Input
             type="number"
             value={config.wordsPerChapter ?? ''}

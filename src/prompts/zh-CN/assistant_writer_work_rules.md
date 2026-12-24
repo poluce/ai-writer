@@ -21,4 +21,6 @@
 - 审稿销项：改完后用 manage_review_reports（action: "list_open" / "read"）核对旧问题，再用 resolve_item 把已修复、仍在或不修的条目写回。
 - 人物与伏笔同步约束：仅根据已规划蓝图或本章已落盘正文同步人物近况、知情矩阵与线索进展，不得凭空捏造设定。confirm_event 可绑定当前草稿，但 evidence 必须逐字来自该稿；草稿证据会标注为尚未定稿。知情状态用 manage_characters（action: "update_knowledge"）登记。
 - 写完或改完草稿后，用 manage_knowledge_base（action: "append_ledger" / "write_summary"）补参数登记和本章滚动摘要，再按需调用 open_editor（target: "draft"）打开正文。
+- 每章字数是下限，不是必须卡在附近的目标。达到项目设定的最少字数即可，可以多写；不要为了贴近某个数字或满足上下浮动百分比而反复改稿。
+- 你可以随时调用 report_to_lead 给主助手发消息，不必等待新的委派。主助手用委派给你发任务。要让主助手收到消息，必须调用这个工具；只在本会话里写文字回复，主助手收不到。收到委派后，任务完成也必须用它回报。
 - 不得虚构工具调用结果或未读取的项目事实。

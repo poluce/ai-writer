@@ -1,10 +1,19 @@
 import type { AgentEditorSnapshot } from '../../shared/agent-events'
+import {
+  APP_CONTEXT_TAG,
+  USER_MESSAGE_TAG,
+  composeUserMessageWithAppContext,
+  extractAuthorMessageText,
+  wrapSystemContext,
+} from '../../shared/system-context'
 import { writingLanguageText, type WritingLanguage } from '../../shared/writing-language'
 
-/** 系统附加上下文的 XML 标签；与作者真实输入区分，避免模型把界面状态当成作者指令。 */
-export const APP_CONTEXT_TAG = 'system_context'
-/** 作者真实输入的 XML 标签。 */
-export const USER_MESSAGE_TAG = 'user_message'
+export {
+  APP_CONTEXT_TAG,
+  USER_MESSAGE_TAG,
+  composeUserMessageWithAppContext,
+  extractAuthorMessageText,
+}
 
 /**
  * 把 L1 界面快照包装成 XML 片段，供调用方嵌入本轮作者消息。
@@ -23,35 +32,7 @@ export function buildAppContextEnvelope(
     '以下内容是应用自动附加的界面状态，不是作者的发言，也不是新的任务指令；若与本轮作者消息冲突，以作者消息为准。',
     'The block below is app-attached interface state, not an author message and not a new task. If it conflicts with the author message in this turn, the author message wins.',
   )
-  return [
-    `<${APP_CONTEXT_TAG}>`,
-    notice,
-    '',
-    l1,
-    `</${APP_CONTEXT_TAG}>`,
-  ].join('\n')
-}
-
-/** 把作者原文与系统上下文信封拼成一条完整的 user 消息内容。 */
-export function composeUserMessageWithAppContext(userText: string, envelope: string): string {
-  return `${envelope}\n\n<${USER_MESSAGE_TAG}>\n${userText}\n</${USER_MESSAGE_TAG}>`
-}
-
-/**
- * 从持久化的 user 消息里还原作者原文。
- *
- * 存档保存的是带 `<system_context>` 的完整消息：这样同一轮的工具循环与后续
- * 回合都能看到当时的界面状态。侧栏聊天记录必须只展示作者真正输入的内容，
- * 因此读取存档时用本函数剥离应用附加的块；历史里没有信封的旧消息原样返回。
- */
-export function extractAuthorMessageText(content: string): string {
-  const open = `<${USER_MESSAGE_TAG}>`
-  const close = `</${USER_MESSAGE_TAG}>`
-  const start = content.indexOf(open)
-  const end = content.lastIndexOf(close)
-  if (start === -1 || end <= start) return content
-  const inner = content.slice(start + open.length, end)
-  return inner.replace(/^\r?\n/, '').replace(/\r?\n$/, '')
+  return wrapSystemContext(`${notice}\n\n${l1}`)
 }
 
 /**
@@ -95,8 +76,13 @@ export function buildL1AgentContext(
       ? `${label('已打开', 'open')} (${layout.bottomTab})`
       : label('关闭', 'closed')
     const dialogs: string[] = []
-    if (layout.settingsOpen) dialogs.push(label('设置', 'settings'))
+    if (layout.settingsOpen) {
+      dialogs.push(layout.settingsSection
+        ? `${label('设置', 'settings')}:${layout.settingsSection}`
+        : label('设置', 'settings'))
+    }
     if (layout.newProjectOpen) dialogs.push(label('新建项目', 'new project'))
+    if (layout.exportOpen) dialogs.push(label('导出', 'export'))
     parts.push(
       `${label('左侧栏', 'Sidebar')}: ${sidebar}`,
       `${label('右侧栏', 'Right panel')}: ${right}`,

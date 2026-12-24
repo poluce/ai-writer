@@ -174,7 +174,7 @@ export function registerAgentController(): void {
     resolveLanguage: () => resolveLanguage(),
     emit: (conversationId, event) => {
       mainWindow()?.webContents.send('agent:event', { conversationId, event })
-      if (event.type === 'done') {
+      if (event.type === 'done' || event.type === 'error') {
         mainWindow()?.webContents.send('agent:conversations-updated', { conversationId })
       }
     },
@@ -243,6 +243,16 @@ export function registerAgentController(): void {
   ipcMain.handle('agent:abort', async (_event, conversationId: string) => {
     dispatcher.abortAll()
     return manager.abort(conversationId)
+  })
+
+  ipcMain.handle('agent:steer', async (_event, conversationId: string, input: string) => {
+    if (!conversationId || typeof conversationId !== 'string') {
+      return { success: false, error: '缺少会话，引导没有插入。' }
+    }
+    if (!input || typeof input !== 'string' || !input.trim()) {
+      return { success: false, error: '引导内容为空，没有插入。' }
+    }
+    return manager.steer(conversationId, input)
   })
 
   ipcMain.handle('agent:renderer-action-result', async (_event, requestId: string, result: RendererActionResult) => {

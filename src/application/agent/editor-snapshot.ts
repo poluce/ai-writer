@@ -17,7 +17,9 @@ interface PreviousAppSurface {
   sidebarView: string
   rightView: string
   settingsOpen: boolean
+  settingsSection: string
   newProjectOpen: boolean
+  exportOpen: boolean
 }
 
 let previousSurface: PreviousAppSurface | null = null
@@ -47,9 +49,11 @@ function diffSurface(previous: PreviousAppSurface | null, next: PreviousAppSurfa
   }
   const previousDialog = [
     previous.newProjectOpen && 'new_project',
+    previous.exportOpen && 'export',
   ].filter(Boolean).join(',') || 'none'
   const nextDialog = [
     next.newProjectOpen && 'new_project',
+    next.exportOpen && 'export',
   ].filter(Boolean).join(',') || 'none'
   if (previousDialog !== nextDialog) {
     changes.push({ kind: 'dialog', from: previousDialog, to: nextDialog })
@@ -97,7 +101,11 @@ export function captureAgentEditorSnapshot(options?: { commitSurface?: boolean }
     bottomPanelOpen: layoutState.bottomPanelOpen,
     bottomTab: layoutState.bottomTab,
     settingsOpen: layoutState.settingsOpen,
+    settingsSection: layoutState.settingsSection,
     newProjectOpen: layoutState.newProjectOpen,
+    exportOpen: layoutState.exportOpen,
+    sidebarOpen: layoutState.sidebarOpen,
+    aiPanelOpen: layoutState.aiPanelOpen,
   }
 
   const mcpState = useMCPStore.getState()
@@ -111,7 +119,9 @@ export function captureAgentEditorSnapshot(options?: { commitSurface?: boolean }
     sidebarView: layout.sidebarView,
     rightView: layout.rightView,
     settingsOpen: layout.settingsOpen,
+    settingsSection: layout.settingsSection ?? 'appearance',
     newProjectOpen: layout.newProjectOpen,
+    exportOpen: Boolean(layout.exportOpen),
   }
   const changes = diffSurface(previousSurface, surface)
   if (options?.commitSurface !== false) previousSurface = surface

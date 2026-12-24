@@ -11,6 +11,7 @@ import {
 import type { Locale } from '../../i18n/types'
 
 import type { RecentProjectEntry, RecentProjectSnapshot } from '../../shared/recent-projects'
+import { sameProjectPathKey } from '../../shared/project-session-context'
 import { useLLMStore } from '../../stores/llm-store'
 import { useLayoutStore } from '../../stores/layout-store'
 import { useI18n } from '../i18n/use-i18n'
@@ -381,6 +382,8 @@ export function OpenProjectFirstPage({
   const { text } = useI18n()
   const { locale } = useI18n()
   const recentProjects = useProjectStore(s => s.recentProjects)
+  const currentProject = useProjectStore(s => s.currentProject)
+  const projectPickerOpen = useLayoutStore(s => s.projectPickerOpen)
   const modelReady = useLLMStore(s => s.models.length > 0)
   const modelName = useLLMStore((s) => {
     const model = s.models.find(item => item.id === s.defaultModelId) ?? s.models[0]
@@ -389,7 +392,9 @@ export function OpenProjectFirstPage({
   const [allProjectsOpen, setAllProjectsOpen] = useState(false)
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [query, setQuery] = useState('')
-  const [selectedPath, setSelectedPath] = useState<string | null>(null)
+  const [selectedPath, setSelectedPath] = useState<string | null>(
+    () => useProjectStore.getState().currentProject?.path ?? null,
+  )
 
   const featured = recentProjects.find(project => project.path === selectedPath) ?? recentProjects[0]
 
@@ -407,16 +412,31 @@ export function OpenProjectFirstPage({
 
   const openNewProject = () => useLayoutStore.getState().openNewProject()
   const openSettings = () => useLayoutStore.getState().openSettings()
-  const openProject = (projectPath: string) => {
-    void useProjectStore.getState().openProject(projectPath)
+  const openProject = async (projectPath: string) => {
+    if (sameProjectPathKey(useProjectStore.getState().currentProject?.path, projectPath)) {
+      useLayoutStore.getState().closeProjectPicker()
+      return
+    }
+    const opened = await useProjectStore.getState().openProject(projectPath)
+    if (opened) useLayoutStore.getState().closeProjectPicker()
   }
   const openBlueprint = async (projectPath: string) => {
+    if (sameProjectPathKey(useProjectStore.getState().currentProject?.path, projectPath)) {
+      useLayoutStore.getState().closeProjectPicker()
+      useLayoutStore.getState().openRightPanel('blueprint')
+      return
+    }
     const opened = await useProjectStore.getState().openProject(projectPath)
-    if (opened) useLayoutStore.getState().openRightPanel('blueprint')
+    if (opened) {
+      useLayoutStore.getState().closeProjectPicker()
+      useLayoutStore.getState().openRightPanel('blueprint')
+    }
   }
   const pickProject = async () => {
     const folder = await dialogSelectFolder()
-    if (folder) await useProjectStore.getState().openProject(folder)
+    if (!folder) return
+    const opened = await useProjectStore.getState().openProject(folder)
+    if (opened) useLayoutStore.getState().closeProjectPicker()
   }
 
   /** 从最近项目移除记录（不删项目文件） */
@@ -499,6 +519,15 @@ export function OpenProjectFirstPage({
         <div className="launcher-inner">
           <header className="launcher-top">
             <span className="launcher-kicker">{text('VELA · 工作台', 'VELA · Workbench')}</span>
+            {projectPickerOpen && currentProject && (
+              <button
+                type="button"
+                className="launcher-model-change focus-ring"
+                onClick={() => useLayoutStore.getState().closeProjectPicker()}
+              >
+                {text('返回当前项目', 'Back to current project')}
+              </button>
+            )}
             <div className="launcher-model-line">
               <span
                 className={`launcher-model-dot${modelReady ? '' : ' launcher-model-dot-warn'}`}

@@ -136,7 +136,7 @@ describe('作品设定页头', () => {
     }
     await expect.element(page.getByText('都市 / 都市科技', { exact: true })).toBeVisible()
     await expect.element(page.getByText('简体中文', { exact: true })).toBeVisible()
-    await expect.element(page.getByText('100 章 · 每章 3000 字', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('100 章 · 每章至少 3000 字', { exact: true })).toBeVisible()
   })
 
   it('设定未齐时，页头显示补齐设定和待补项', async () => {

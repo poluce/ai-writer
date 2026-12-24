@@ -182,7 +182,7 @@ export function buildAssistantProjectFactsBlock(core: ProjectCoreData | null, la
     parts.push(`${label('计划章节数', 'Planned chapters')}: ${core.totalChapters}`)
   }
   if (core.wordsPerChapter) {
-    parts.push(`${label('每章目标字数', 'Target words per chapter')}: ${core.wordsPerChapter}`)
+    parts.push(`${label('每章最少字数', 'Minimum words per chapter')}: ${core.wordsPerChapter}`)
   }
   if (modelFacts.plotStructure) {
     parts.push(`${label('故事结构', 'Story structure')}: ${modelFacts.plotStructure}`)

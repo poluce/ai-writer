@@ -39,8 +39,8 @@ const RESOURCE_TOGGLES: Array<{
     key: 'projectInformation',
     zh: '项目信息',
     en: 'Project facts',
-    tipZh: '项目事实变更时通知助手',
-    tipEn: 'Notify assistants when project facts change',
+    tipZh: '作品设定或故事架构变更时通知助手',
+    tipEn: 'Notify assistants when story settings or architecture change',
   },
   {
     key: 'architecture',

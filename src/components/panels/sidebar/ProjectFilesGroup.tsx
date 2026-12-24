@@ -215,6 +215,7 @@ export default function ProjectFilesGroup({
           className="sidebar-section-header-toggle"
           onClick={onToggle}
           aria-expanded={open}
+          data-ui-target="project.files"
         >
           {open
             ? <ChevronDown size={12} />

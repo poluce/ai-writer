@@ -59,10 +59,16 @@ function emptyArchitectureMessage(
   requested: 'all' | ArchitectureSectionKey,
   text: (zhCNText: string, enUSText: string) => string,
 ): string {
+  if (requested === 'synopsis') {
+    return text(
+      '故事大纲尚未生成。可由细纲助手通过 story_architecture 与作者共同讨论并写入。',
+      'The plot outline has not been generated yet. Plan and write it with the Brief assistant via story_architecture.',
+    )
+  }
   if (requested === 'all') {
     return text(
-      '架构为空，暂无故事前提、世界观与情节大纲。可由「架构」助手通过 story_architecture / manage_characters 与作者共同讨论并写入。',
-      'The architecture is empty: no premise, worldbuilding, or plot outline yet. Plan and write them with the Architect assistant via story_architecture and manage_characters.',
+      '架构为空，暂无故事前提、世界观与情节大纲。故事前提和世界观由架构助手写入，故事大纲由细纲助手写入。',
+      'The architecture is empty: no premise, worldbuilding, or plot outline yet. The Architect assistant writes premise and worldbuilding; the Brief assistant writes the plot outline.',
     )
   }
   return text(

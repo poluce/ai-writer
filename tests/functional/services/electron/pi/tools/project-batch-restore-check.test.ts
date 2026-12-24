@@ -41,18 +41,25 @@ afterEach(() => {
 })
 
 describe('字数偏离、批量候选、全书核对与快照回滚', () => {
-  it('lists chapters whose adopted word count drifts from the target', async () => {
+  it('lists chapters whose adopted word count is below the per-chapter minimum', async () => {
     DraftRepository.create({
       chapterNumber: 1,
       source: 'write',
       content: '短章。',
       wordCount: 2200,
     })
+    DraftRepository.create({
+      chapterNumber: 2,
+      source: 'write',
+      content: '长章。',
+      wordCount: 3600,
+    })
     const tool = createReadProjectStateTool('zh-CN')
     const result = await tool.execute('w1', { sections: ['word_targets'] })
-    expect(textOf(result)).toContain('字数偏离')
+    expect(textOf(result)).toContain('未达每章最少字数')
     expect(textOf(result)).toContain('第 1 章')
     expect(textOf(result)).toContain('2200')
+    expect(textOf(result)).not.toContain('第 2 章')
   })
 
   it('previews blueprint seed candidates and writes them only after commit', async () => {

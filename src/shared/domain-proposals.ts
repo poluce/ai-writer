@@ -55,6 +55,8 @@ const NOVEL_CONFIG_FIELD_ALIASES: Record<string, keyof NovelConfig> = {
   words_per_chapter: 'wordsPerChapter',
   '每章字数': 'wordsPerChapter',
   '单章字数': 'wordsPerChapter',
+  '每章最少字数': 'wordsPerChapter',
+  '每章目标字数': 'wordsPerChapter',
 
   plotStructure: 'plotStructure',
   plot_structure: 'plotStructure',

@@ -272,6 +272,7 @@ export default function ManuscriptGroup({ files, projectPath }: { files: Manuscr
       <div
         className="tree-item gap-1.5 cursor-pointer select-none"
         style={{ paddingLeft: 8 }}
+        data-ui-target="project.manuscripts"
         onClick={() => setOpen(v => !v)}
       >
         <PenTool size={14} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />

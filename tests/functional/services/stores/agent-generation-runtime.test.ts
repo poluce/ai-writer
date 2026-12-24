@@ -255,6 +255,86 @@ describe('助手功能的进程间通信桥接', () => {
     expect(selectIsGenerating(useAgentStore.getState())).toBe(false)
   })
 
+  it('主助手正在生成时，其他助手的输入状态仍按各自会话判断，并且可以继续提问', async () => {
+    const pending = new Map<string, (value: { success: boolean }) => void>()
+    ipcInvoke.mockImplementation((channel: string, conversationId?: string) => {
+      if (channel !== 'agent:prompt') return Promise.resolve({ success: true })
+      return new Promise(resolve => {
+        pending.set(String(conversationId), resolve)
+      })
+    })
+
+    useAgentStore.setState({
+      conversations: [
+        {
+          id: 'lead-1',
+          title: '主助手',
+          messages: [],
+          createdAt: 1,
+          updatedAt: 1,
+          mode: 'planning',
+          modelId: null,
+          thinkingLevel: null,
+          assistantType: 'general',
+        },
+        {
+          id: 'writer-1',
+          title: '写作助手',
+          messages: [],
+          createdAt: 1,
+          updatedAt: 1,
+          mode: 'planning',
+          modelId: null,
+          thinkingLevel: null,
+          assistantType: 'writer',
+        },
+      ],
+      activeConversationId: 'lead-1',
+      activeWriterConversationId: 'writer-1',
+    })
+
+    const leadTurn = useAgentStore.getState().sendMessage('先问主助手', 'general')
+    await vi.waitFor(() => {
+      expect(selectIsGenerating(useAgentStore.getState(), 'general')).toBe(true)
+    })
+    expect(selectIsGenerating(useAgentStore.getState(), 'writer')).toBe(false)
+
+    const writerTurn = useAgentStore.getState().sendMessage('再问写作助手', 'writer')
+    await vi.waitFor(() => {
+      expect(selectIsGenerating(useAgentStore.getState(), 'writer')).toBe(true)
+    })
+    expect(ipcInvoke.mock.calls.filter(([channel]) => channel === 'agent:prompt')).toHaveLength(2)
+
+    pending.get('lead-1')?.({ success: true })
+    await leadTurn
+    expect(selectIsGenerating(useAgentStore.getState(), 'general')).toBe(false)
+    expect(selectIsGenerating(useAgentStore.getState(), 'writer')).toBe(true)
+
+    pending.get('writer-1')?.({ success: true })
+    await writerTurn
+    expect(selectIsGenerating(useAgentStore.getState(), 'writer')).toBe(false)
+  })
+
+  it('助手正在生成时再发消息会走引导，而不会中止当前回合', async () => {
+    ipcInvoke.mockImplementation((channel: string) => {
+      if (channel === 'agent:prompt') return new Promise(() => {})
+      return Promise.resolve({ success: true })
+    })
+
+    void useAgentStore.getState().sendMessage('先写第一章', 'general')
+    await vi.waitFor(() => {
+      expect(selectIsGenerating(useAgentStore.getState(), 'general')).toBe(true)
+    })
+
+    await useAgentStore.getState().sendMessage('改成先写第二章', 'general')
+
+    expect(ipcInvoke).toHaveBeenCalledWith('agent:steer', expect.any(String), '改成先写第二章')
+    expect(ipcInvoke.mock.calls.some(([channel]) => channel === 'agent:abort')).toBe(false)
+    const messages = useAgentStore.getState().getActiveConversation()?.messages ?? []
+    expect(messages.some(message => message.role === 'user' && message.content === '改成先写第二章')).toBe(true)
+    expect(selectIsGenerating(useAgentStore.getState(), 'general')).toBe(true)
+  })
+
   it('surfaces an empty successful turn instead of leaving a blank streaming bubble', async () => {
     useLocaleStore.setState({ locale: 'en-US', initialized: true })
     ipcInvoke.mockResolvedValue({ success: true })

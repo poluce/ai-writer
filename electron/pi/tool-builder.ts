@@ -17,6 +17,8 @@ import { createReadFileTool } from './tools/read-file.tool'
 import { createListFilesTool } from './tools/list-files.tool'
 import { createManageSkillsTool } from './tools/manage-skills.tool'
 import { createOpenEditorTool } from './tools/open-editor.tool'
+import { createOperateAppTool } from './tools/operate-app.tool'
+import { createAnnotateAppTool } from './tools/annotate-app.tool'
 import { createProposeChapterBlueprintTool } from './tools/propose-chapter-blueprint.tool'
 import { createManageCharactersTool } from './tools/manage-characters.tool'
 import { createManageMcpTool } from './tools/manage-mcp.tool'
@@ -28,6 +30,7 @@ import { createReadNarrativeThreadsTool } from './tools/read-narrative-threads.t
 import { createManageNarrativeThreadsTool } from './tools/manage-narrative-threads.tool'
 import { createSubmitChapterReviewTool } from './tools/submit-chapter-review.tool'
 import { createDelegateToAssistantTool, type AssistantDelegateHandler, type DelegatableAssistantType } from './tools/delegate-to-assistant.tool'
+import { createReportToLeadTool, type ReportToLeadHandler } from './tools/report-to-lead.tool'
 import type { AnyAgentTool } from './tool-types'
 import {
   SourceFreshnessGuard,
@@ -43,6 +46,7 @@ import type { AssistantType } from '../../src/shared/agent-conversation-archive'
 import { completeToolResult, describeToolFailure } from './tools/tool-outcome'
 
 export type { AssistantDelegateHandler, DelegatableAssistantType }
+export type { ReportToLeadHandler }
 
 /**
  * 需要串行执行的工具名单（写操作、环境变动与命令执行）。
@@ -54,6 +58,8 @@ export function sequentialToolNames(): ReadonlySet<string> {
     'edit',
     'bash',
     'open_editor',
+    'operate_app',
+    'annotate_app',
     'manage_drafts',
     'novel_config',
     'story_architecture',
@@ -68,6 +74,7 @@ export function sequentialToolNames(): ReadonlySet<string> {
     'manage_review_reports',
     'delete_review_report',
     'delegate_to_assistant',
+    'report_to_lead',
   ])
 }
 
@@ -133,6 +140,8 @@ export function buildAgentTools(
     createReadFileTool(language),
     createListFilesTool(language),
     createOpenEditorTool(language, rendererAction),
+    createOperateAppTool(language, rendererAction),
+    createAnnotateAppTool(language, rendererAction),
     createProposeChapterBlueprintTool(language, rendererAction),
     createManageCharactersTool(language, rendererAction),
     createManageMcpTool(language),
@@ -152,7 +161,7 @@ export function buildAgentTools(
 /**
  * Build the tools dedicated to the Architecture Assistant.
  *
- * 架构助手专属工具集：聚焦于故事大纲、世界观设定、小说全局配置、人物体系与章节蓝图。
+ * 架构助手专属工具集：聚焦于故事前提、世界观设定、小说全局配置、人物体系与章节蓝图。故事大纲由细纲助手写入。
  * 严禁挂载底层破坏性写工具（write/edit/bash）与正文草稿工具（manage_drafts）。
  */
 export function buildArchitectAgentTools(
@@ -162,7 +171,9 @@ export function buildArchitectAgentTools(
 ): AnyAgentTool[] {
   return [
     createNovelConfigTool(language, rendererAction),
-    createStoryArchitectureTool(language, rendererAction),
+    createStoryArchitectureTool(language, rendererAction, {
+      writableSections: ['premise', 'worldbuilding'],
+    }),
     createReadArchitectureTool(language),
     createReadBlueprintTool(language),
     createReadProjectStateTool(language),
@@ -180,13 +191,14 @@ export function buildArchitectAgentTools(
     createManageSkillsTool(language, options.skills ?? [], options.skillRoots ?? [], {
       assistantType: 'architect',
     }),
+    createReportToLeadTool(language, options.reportToLeadHandler),
   ].map(tool => withCompleteToolResults(withExecutionMode(tool), language))
 }
 
 /**
  * Build the tools dedicated to the Chapter Blueprint Assistant.
  *
- * 章节蓝图助手专属工具集：专注章节蓝图推演与落盘、前文状态感知、人物与世界观读取。
+ * 章节蓝图助手专属工具集：专注故事大纲与章节蓝图推演落盘、前文状态感知、人物与世界观读取。
  * 严禁挂载底层写工具与正文草稿修改工具。
  */
 export function buildBlueprintAgentTools(
@@ -196,6 +208,9 @@ export function buildBlueprintAgentTools(
 ): AnyAgentTool[] {
   return [
     createProposeChapterBlueprintTool(language, rendererAction),
+    createStoryArchitectureTool(language, rendererAction, {
+      writableSections: ['synopsis'],
+    }),
     createReadBlueprintTool(language),
     createReadContinuityFactsTool(language),
     createReadNarrativeThreadsTool(language),
@@ -211,6 +226,7 @@ export function buildBlueprintAgentTools(
     createManageSkillsTool(language, options.skills ?? [], options.skillRoots ?? [], {
       assistantType: 'blueprint',
     }),
+    createReportToLeadTool(language, options.reportToLeadHandler),
   ].map(tool => withCompleteToolResults(withExecutionMode(tool), language))
 }
 
@@ -245,6 +261,7 @@ export function buildReviewAgentTools(
     createManageSkillsTool(language, options.skills ?? [], options.skillRoots ?? [], {
       assistantType: 'review',
     }),
+    createReportToLeadTool(language, options.reportToLeadHandler),
   ].map(tool => withCompleteToolResults(withExecutionMode(tool), language))
 }
 
@@ -279,6 +296,7 @@ export function buildWriterAgentTools(
     createManageSkillsTool(language, options.skills ?? [], options.skillRoots ?? [], {
       assistantType: 'writer',
     }),
+    createReportToLeadTool(language, options.reportToLeadHandler),
   ].map(tool => withCompleteToolResults(withExecutionMode(tool), language))
 }
 
@@ -286,6 +304,7 @@ export interface AssistantToolKitOptions {
   skills?: readonly AgentSkillCatalogEntry[]
   skillRoots?: readonly string[]
   delegateHandler?: AssistantDelegateHandler
+  reportToLeadHandler?: ReportToLeadHandler
 }
 
 /** 助手类型到工具集的唯一分发点：五个助手各有一套职责边界。 */
@@ -434,7 +453,6 @@ export function confirmationToolNames(): ReadonlySet<string> {
     'write',
     'edit',
     'bash',
-    'open_editor',
     'manage_drafts',
     'novel_config',
     'story_architecture',
@@ -449,5 +467,6 @@ export function confirmationToolNames(): ReadonlySet<string> {
     'manage_review_reports',
     'delete_review_report',
     'delegate_to_assistant',
+    'operate_app',
   ])
 }

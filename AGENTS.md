@@ -72,7 +72,7 @@
 
 | 事实 | 权威存储 / 入口 | 说明 |
 | :--- | :--- | :--- |
-| 全局配置、外观、模型设置、最近项目 | `~/.vela/config.json`、`~/.vela/models.json`、`~/.vela/recent-projects.json` | 由 `electron/utils/config-utils.ts` 等定义；MCP 配置另存 `~/.vela/mcp_config.json` |
+| 全局配置、外观、模型设置、最近项目 | `~/.vela/config.json`、`~/.vela/models.json`、`~/.vela/recent-projects.json` | 由 `electron/utils/config-utils.ts` 等定义；MCP 配置另存 `~/.vela/mcp_config.json`。标题栏项目标签读取这份最近项目名单，用来切换、新建或打开作品 |
 | 项目创作事实 | `<项目根>/.vela/vela.db`（SQLite） | 项目核心、细纲、草稿/修订、审稿、定稿、后处理、连续性、叙事线、恢复/知识库元数据等；schema 与事务由 `electron/repositories/**` 拥有 |
 | 项目更新账本 | `<项目根>/.vela/vela.db` | 资源修订、项目信息快照、本项目监听设置与各会话已读/已提醒游标。会话正文仍以 durable 日志为权威；删除会话或 `/clear` 时删除该 `conversationId` 的游标 |
 | 助手会话 | `<项目根>/.vela/agent-durable/<conversationId>/main.jsonl` + `.vela/agent-durable/index.json` | 唯一权威会话日志与索引；残留的 `<项目根>/.vela/agent-sessions/**` 文件会被忽略，不再导入 |
@@ -232,7 +232,7 @@ flowchart LR
 * **复用 Pi 原生内核**：多轮循环、工具调用、重试、压缩与恢复由 `@earendil-works/pi-durable` 的 `Harness` 承担，模型传输走 `@earendil-works/pi-ai`，领域工具通过 `electron/pi/tool-types.ts` / `submit-tools.ts` 适配。`@earendil-works/pi-agent-core` 1.10 在这里主要提供 `AgentTool`/消息类型等，不要再引入旧的实验性 `AgentHarness`/`SessionRepo`/`ExecutionEnv`/Skills API。
 * 应用自有组合位于 `electron/pi/`：`agent-session.ts` 把 domain tools、execution tools、确认钩子、系统提示、用量记账接到 durable harness；`execution-env.ts`、`confined-execution-env.ts`、`local-execution-env.ts`、`execution-tools.ts` 提供 read/write/edit/bash 的受控执行环境；`agent-system-prompt.ts` 与 `electron/services/writing-skill-catalog.ts` 负责系统提示/技能目录。
 * **会话数据唯一权威**：每个会话的 durable JSONL 位于 `<项目>/.vela/agent-durable/<id>/`（`main.jsonl` + 文档日志），由 `AgentConversationStore` + `DurableConversationSession`（`electron/pi/agent-conversation-store.ts`、`durable-conversation-store.ts`）管理；`.vela/agent-durable/index.json` 存标题与配置快照。前端不得恢复 `agent-conversations.json` 双轨或防抖写盘。
-* **项目设定读取入口**：五个助手用 `read_project_information` 读取设定正文（名称、类型、核心大纲、世界观等）。`read_project_state` 仍是进度总览；`novel_config` 继续负责读写设定。
+* **项目设定读取入口**：五个助手用 `read_project_information` 读取设定正文（名称、类型、作品设定、写作要求、文风，以及故事架构的前提、世界观与大纲）。`read_project_state` 仍是进度总览；`novel_config` 继续负责读写设定。
 * `electron/pi/agent-conversation-store.ts` 是 `AgentConversationStore` 的公共门面与生命周期编排（打开/关闭/删除/列表/重命名/并发器）；条目折叠、索引 schema 与持久化、配置解析、会话记录/水合、存储创建/清理等实现位于 `electron/pi/agent-conversation/*`，不要恢复为单文件 God file。
 * 残留的 `<项目>/.vela/agent-sessions/**/*.jsonl` 不再导入。列出、打开、重命名只读取 durable 存储；索引里若仍留有过时的 `legacySources` 字段，读取时忽略。durable 条目经 `durable-entry-mapping.ts` 还原成折叠用消息形状。
 * `electron/pi/tools/manage-characters.tool.ts` 只保留工具 schema/注册、只读 guard 与分发入口；动作输入/计划/格式化以及各 action handler 位于 `electron/pi/tools/manage-characters/*`。修改角色工具时优先改对应子模块，不要重新堆回入口文件。

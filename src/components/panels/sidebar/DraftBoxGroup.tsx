@@ -60,6 +60,7 @@ export default function DraftBoxGroup({
       <div
         className="tree-item gap-1.5 cursor-pointer select-none"
         style={{ paddingLeft: 8 }}
+        data-ui-target="project.drafts"
         onClick={() => setOpen(v => !v)}
       >
         <FilePen size={14} style={{ color: 'var(--color-text-muted)', flexShrink: 0 }} />

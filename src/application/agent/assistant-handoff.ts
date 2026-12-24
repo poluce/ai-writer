@@ -18,7 +18,11 @@ import { requireIpcSuccess } from '../../services/ipc-result'
 import { dbDraftCreateWithSession, dbDraftGetFullWithSession, dbDraftGetLatestWithSession, dbDraftGetMetaWithSession } from '../../services/clients/draft-client'
 
 
-export type ArchitectureHandoffSection = 'all' | 'premise' | 'worldbuilding' | 'characters' | 'synopsis'
+export type ArchitectureHandoffSection = 'all' | 'premise' | 'worldbuilding' | 'characters'
+
+export interface SynopsisHandoffOptions {
+  regenerate?: boolean
+}
 
 export interface ArchitectHandoffOptions {
   section: ArchitectureHandoffSection
@@ -60,7 +64,7 @@ function isSessionActive(projectSession: ProjectSessionContext): boolean {
 }
 
 /**
- * 将「故事架构 / 情节大纲」页面的构思请求带入右侧架构助手。
+ * 将「故事架构」页面的构思请求带入右侧架构助手。
  */
 export function handoffToArchitect(options: ArchitectHandoffOptions): void {
   const text = getI18nState().text
@@ -69,14 +73,12 @@ export function handoffToArchitect(options: ArchitectHandoffOptions): void {
     premise: '前提概要',
     worldbuilding: '环境与世界观',
     characters: '核心人物与关系网',
-    synopsis: '分卷情节大纲',
   }
   const sectionLabelEn: Record<ArchitectureHandoffSection, string> = {
     all: 'story architecture (premise, worldbuilding, and core cast)',
     premise: 'story premise',
     worldbuilding: 'worldbuilding and setting',
     characters: 'core characters and relationship map',
-    synopsis: 'plot outline',
   }
 
   const label = text(sectionLabelZh[options.section], sectionLabelEn[options.section])
@@ -102,6 +104,25 @@ export function handoffToArchitect(options: ArchitectHandoffOptions): void {
 
   useLayoutStore.getState().openRightPanel('architect')
   void useAgentStore.getState().sendMessage(prompt, 'architect')
+}
+
+/**
+ * 将「故事大纲」页面的构思请求带入右侧细纲助手。
+ */
+export function handoffSynopsisToBlueprint(options: SynopsisHandoffOptions = {}): void {
+  const text = getI18nState().text
+  const prompt = options.regenerate
+    ? text(
+      '请先用 read_architecture 读取当前故事大纲，以及作品设定、故事前提和世界观，指出可优化处并与我逐段推敲；确认方向后用 story_architecture（section: "synopsis"，优先局部修改）更新故事大纲。不要改故事前提或世界观。',
+      'Read the current plot outline with read_architecture, plus the project settings, premise, and worldbuilding. Suggest improvements, iterate with me, and update the confirmed outline with story_architecture (section: "synopsis"). Do not change the premise or worldbuilding.',
+    )
+    : text(
+      '请先读取作品设定、故事前提与世界观，和我一起构建故事大纲；先提出核心方案供我讨论，我确认后再用 story_architecture（section: "synopsis"）写入。不要改故事前提或世界观。',
+      'Read the project settings, premise, and worldbuilding first, then propose an initial plot outline so we can refine and write it via story_architecture (section: "synopsis") once confirmed. Do not change the premise or worldbuilding.',
+    )
+
+  useLayoutStore.getState().openRightPanel('blueprint')
+  void useAgentStore.getState().sendMessage(prompt, 'blueprint')
 }
 
 /**

@@ -34,7 +34,7 @@ export function formatProjectInformationText(
     parts.push(`${label('计划章节数', 'Planned chapters')}: ${core.totalChapters}`)
   }
   if (core.wordsPerChapter) {
-    parts.push(`${label('每章目标字数', 'Target words per chapter')}: ${core.wordsPerChapter}`)
+    parts.push(`${label('每章最少字数', 'Minimum words per chapter')}: ${core.wordsPerChapter}`)
   }
   if (modelFacts.plotStructure) {
     parts.push(`${label('故事结构', 'Story structure')}: ${modelFacts.plotStructure}`)
@@ -60,6 +60,18 @@ export function formatProjectInformationText(
   if (core.writingStyle) {
     parts.push(`${label('写作风格', 'Writing style')}: ${core.writingStyle}`)
   }
+  if ('globalGuidance' in core && core.globalGuidance) {
+    parts.push(`${label('写作要求', 'Writing rules')}: ${core.globalGuidance}`)
+  }
+  if ('premise' in core && core.premise) {
+    parts.push(`${label('故事前提', 'Story premise')}: ${core.premise}`)
+  }
+  if ('worldbuilding' in core && core.worldbuilding) {
+    parts.push(`${label('故事架构世界观', 'Architecture worldbuilding')}: ${core.worldbuilding}`)
+  }
+  if ('synopsis' in core && core.synopsis) {
+    parts.push(`${label('故事大纲', 'Story outline')}: ${core.synopsis}`)
+  }
   return parts.join('\n')
 }
 
@@ -77,7 +89,7 @@ export function formatProjectInformationDiff(
     ['subGenre', '细分流派', 'Subgenre'],
     ['targetAudience', '目标读者', 'Target readers'],
     ['totalChapters', '计划章节数', 'Planned chapters'],
-    ['wordsPerChapter', '每章目标字数', 'Target words per chapter'],
+    ['wordsPerChapter', '每章最少字数', 'Minimum words per chapter'],
     ['plotStructure', '故事结构', 'Story structure'],
     ['narrativePov', '叙事视角', 'Point of view'],
     ['coreOutline', '核心大纲', 'Core outline'],
@@ -86,6 +98,10 @@ export function formatProjectInformationDiff(
     ['worldSetting', '世界观设定', 'World setting'],
     ['protagonistProfile', '主角人设', 'Protagonist profile'],
     ['writingStyle', '写作风格', 'Writing style'],
+    ['globalGuidance', '写作要求', 'Writing rules'],
+    ['premise', '故事前提', 'Story premise'],
+    ['worldbuilding', '故事架构世界观', 'Architecture worldbuilding'],
+    ['synopsis', '故事大纲', 'Story outline'],
   ]
   const changes = fields.filter(([key]) => previous[key] !== current[key])
   if (changes.length === 0) {

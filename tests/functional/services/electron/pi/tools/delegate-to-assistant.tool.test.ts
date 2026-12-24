@@ -14,14 +14,13 @@ describe('createDelegateToAssistantTool', () => {
     const handler = vi.fn()
     const tool = createDelegateToAssistantTool('zh-CN', handler)
     expect(tool.name).toBe('delegate_to_assistant')
-    expect(tool.description).toContain('向专门领域助手（架构助手、章节细纲助手、写作助手或审稿助手）委派专门任务')
+    expect(tool.description).toContain('向专门领域助手（架构助手、章节细纲助手、写作助手或审稿助手）派发任务')
     expect(tool.isWriteOperation?.({ assistant: 'architect', task: '完善设定' })).toBe(true)
   })
 
   it('delegates task to architect and returns structured response', async () => {
     const handler = vi.fn().mockResolvedValue({
       success: true,
-      result: '千机阁设定已完成，拥有三大支系。',
       conversationId: 'architect-123',
     })
 
@@ -39,19 +38,19 @@ describe('createDelegateToAssistantTool', () => {
       instructions: '主角第10章潜入',
     })
     const textContent = result.content[0] as { type: 'text'; text: string }
-    expect(textContent.text).toContain('【架构助手已完成任务】')
-    expect(textContent.text).toContain('千机阁设定已完成')
+    expect(textContent.text).toContain('已向架构助手派发任务')
+    expect(textContent.text).toContain('对方已收到来自项目助手的任务委派')
+    expect(textContent.text).toContain('对方如果没有调用这个工具，你一定收不到完成消息')
     expect(result.details).toEqual({
       assistant: 'architect',
       conversationId: 'architect-123',
-      result: '千机阁设定已完成，拥有三大支系。',
+      dispatched: true,
     })
   })
 
   it('delegates task to blueprint in English locale with chapter_number', async () => {
     const handler = vi.fn().mockResolvedValue({
       success: true,
-      result: 'Chapter 10 blueprint designed with cliffhanger.',
       conversationId: 'blueprint-456',
     })
 
@@ -69,14 +68,13 @@ describe('createDelegateToAssistantTool', () => {
       instructions: undefined,
     })
     const textContent = result.content[0] as { type: 'text'; text: string }
-    expect(textContent.text).toContain('[Chapter Brief Assistant completed the task]')
-    expect(textContent.text).toContain('Chapter 10 blueprint designed with cliffhanger.')
+    expect(textContent.text).toContain('Dispatched the task to the Chapter Brief Assistant')
+    expect(textContent.text).toContain('has received the delegation')
   })
 
   it('delegates task to review assistant with chapter_number and instructions', async () => {
     const handler = vi.fn().mockResolvedValue({
       success: true,
-      result: '第1章审稿完成，已生成审稿报告。发现2处伏笔遗漏。',
       conversationId: 'review-789',
     })
 
@@ -95,21 +93,18 @@ describe('createDelegateToAssistantTool', () => {
       instructions: '重点关注开篇节奏',
     })
     const textContent = result.content[0] as { type: 'text'; text: string }
-    expect(textContent.text).toContain('【审稿助手已完成任务】')
-    expect(textContent.text).toContain('第1章审稿完成')
+    expect(textContent.text).toContain('已向审稿助手派发任务')
     expect(result.details).toEqual({
       assistant: 'review',
       conversationId: 'review-789',
-      result: '第1章审稿完成，已生成审稿报告。发现2处伏笔遗漏。',
+      dispatched: true,
     })
   })
 
   it('passes author-selected review dimensions through in canonical order', async () => {
     const handler = vi.fn().mockResolvedValue({
       success: true,
-      result: '审稿完成，报告已生成。',
       conversationId: 'review-321',
-      reviewId: 7,
     })
 
     const tool = createDelegateToAssistantTool('zh-CN', handler)
@@ -128,7 +123,7 @@ describe('createDelegateToAssistantTool', () => {
       review_dimensions: ['continuity', 'foreshadow'],
     })
     expect(result.details).toMatchObject({
-      reviewId: 7,
+      dispatched: true,
       reviewDimensions: ['continuity', 'foreshadow'],
     })
   })
@@ -136,7 +131,6 @@ describe('createDelegateToAssistantTool', () => {
   it('ignores review dimensions when delegating to non-review assistants', async () => {
     const handler = vi.fn().mockResolvedValue({
       success: true,
-      result: '设定完成',
       conversationId: 'architect-2',
     })
 
@@ -172,9 +166,7 @@ describe('createDelegateToAssistantTool', () => {
   it('saves the active draft before delegating to the review assistant', async () => {
     const handler = vi.fn().mockResolvedValue({
       success: true,
-      result: '审稿完成，报告已生成。',
       conversationId: 'review-999',
-      reviewId: 42,
     })
     const rendererAction = vi.fn().mockResolvedValue({ ok: true, summary: '已保存第 2 章草稿。' })
 
@@ -196,7 +188,7 @@ describe('createDelegateToAssistantTool', () => {
     expect(result.details).toMatchObject({
       assistant: 'review',
       conversationId: 'review-999',
-      reviewId: 42,
+      dispatched: true,
       savedDraft: '已保存第 2 章草稿。',
     })
   })
@@ -217,7 +209,6 @@ describe('createDelegateToAssistantTool', () => {
   it('saves the active draft before delegating to the writer assistant', async () => {
     const handler = vi.fn().mockResolvedValue({
       success: true,
-      result: '第 4 章正文已写入。',
       conversationId: 'writer-888',
     })
     const rendererAction = vi.fn().mockResolvedValue({ ok: true, summary: '已保存第 4 章草稿。' })
@@ -238,10 +229,11 @@ describe('createDelegateToAssistantTool', () => {
       instructions: '突出人物动作感',
     })
     const textContent = result.content[0] as { type: 'text'; text: string }
-    expect(textContent.text).toContain('【写作助手已完成任务】')
+    expect(textContent.text).toContain('已向写作助手派发任务')
     expect(result.details).toMatchObject({
       assistant: 'writer',
       conversationId: 'writer-888',
+      dispatched: true,
       savedDraft: '已保存第 4 章草稿。',
     })
   })
@@ -262,7 +254,6 @@ describe('createDelegateToAssistantTool', () => {
   it('forwards a requested model id and rejects an unknown model with the available ids', async () => {
     const handler = vi.fn().mockResolvedValue({
       success: true,
-      result: '正文已写入。',
       conversationId: 'writer-1',
     })
     const tool = createDelegateToAssistantTool('zh-CN', handler)
@@ -291,7 +282,6 @@ describe('createDelegateToAssistantTool', () => {
   it('does not save drafts before delegating to architect or blueprint assistants', async () => {
     const handler = vi.fn().mockResolvedValue({
       success: true,
-      result: '设定完成',
       conversationId: 'architect-1',
     })
     const rendererAction = vi.fn()

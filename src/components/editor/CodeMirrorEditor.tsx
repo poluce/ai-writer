@@ -273,7 +273,7 @@ export default function CodeMirrorEditor({
       <div className="flex-1 relative min-h-0 overflow-hidden"
         onContextMenu={handleContextMenu}
         onBlur={handleEditorAreaBlur}>
-        <div className="absolute inset-0">
+        <div className="absolute inset-0" data-draft-editor={mode === 'prose' ? '' : undefined}>
           <CodeMirror
             ref={editorRef}
             value={editorContent}

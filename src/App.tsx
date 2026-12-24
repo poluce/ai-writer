@@ -27,6 +27,7 @@ import SettingsPage from './components/settings/SettingsPage'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { actionToast } from './components/ui/ActionToast'
 import { UpdateNotifier } from './components/updates/UpdateNotifier'
+import { UiAnnotationHost } from './components/UiAnnotationHost'
 import { globalEventBus } from './shared/event-bus'
 import {
   projectSessionContextFromProject,
@@ -41,9 +42,8 @@ import { dbDraftGetLatestWithSession } from './services/clients/draft-client'
 import { isElectron, setZoomLevel } from './services/clients/environment-client'
 import { projectSmokeOpenConfirm, projectSmokeOpenRequest } from './services/clients/project-client'
 import { dialogSelectFolder } from './services/clients/window-client'
+import { ProjectPickerOverlay } from './components/layout/ProjectPickerOverlay'
 
-
-// eslint-disable-next-line react-refresh/only-export-components
 function assistantTypeForRightView(view: RightView): AssistantType {
   return view === 'agent' ? 'general' : view
 }
@@ -236,6 +236,10 @@ export default function App() {
         useLayoutStore.getState().openNewProject()
       } else if (e.key === 'o' || e.key === 'O') {
         e.preventDefault()
+        if (useProjectStore.getState().currentProject) {
+          useLayoutStore.getState().openProjectPicker()
+          return
+        }
         const folder = await dialogSelectFolder()
         if (folder) {
           useProjectStore.getState().openProject(folder)
@@ -265,7 +269,7 @@ export default function App() {
         │   │     BottomPanel (全宽)        │   │
         └───┴──────────────────────────────┴───┘
       */}
-      <div className="app-skin-main-region flex flex-1 overflow-hidden">
+      <div className="app-skin-main-region relative flex flex-1 overflow-hidden">
 
         {/* 左侧工具窗口栏（全高，包括底部面板区域） */}
         <LeftToolWindowBar />
@@ -348,6 +352,7 @@ export default function App() {
 
         {/* 右侧助手栏：面板收起后保留窄图标条，五个视图随时可点回 */}
         {!settingsOpen && <AssistantRail />}
+        <ProjectPickerOverlay />
       </div>
 
       {/* 状态栏（全宽） */}
@@ -364,6 +369,8 @@ export default function App() {
           onClose={closeExport}
         />
       </ErrorBoundary>
+
+      <UiAnnotationHost />
 
     </AppSkinRoot>
   )

@@ -50,6 +50,7 @@ export function BottomPanelTabs() {
           <button
             key={id}
             type="button"
+            data-ui-target={id === 'log' ? 'bottom.logs' : `bottom.${id}`}
             onClick={() => selectBottomTab(id)}
             aria-expanded={active}
             className="relative flex h-full items-center transition-colors"

@@ -13,6 +13,7 @@ import {
   confirmAndCancelProjectWorkflows} from '../services/ports/project-workflow-gate-port'
 import { getRendererServices } from '../services/ports/renderer-services'
 import type { RecentProjectEntry } from '../shared/recent-projects'
+import { mergeProjectTabs, upsertRecentProject } from '../shared/project-tabs'
 import { requireIpcSuccess } from '../services/ipc-result'
 import {
   projectPathKey,
@@ -224,6 +225,10 @@ interface ProjectState {
   fileTree: FileNode[]
   /** 最近项目列表（含启动页写作快照） */
   recentProjects: RecentProjectEntry[]
+  /** 标题栏项目标签，顺序在一次使用过程中保持稳定 */
+  projectTabs: RecentProjectEntry[]
+  /** 最近项目已经读进标题栏标签；之后关掉的标签不会因为再次读取名单就全部回来 */
+  projectTabsReady: boolean
   /** 是否正在加载 */
   loading: boolean
   /** 每次成功打开项目都递增；同一路径重开也属于新的渲染进程项目会话。 */
@@ -259,14 +264,24 @@ interface ProjectState {
   deleteProject: (projectPath: string) => Promise<boolean>
   /** 关闭项目 */
   closeProject: () => Promise<boolean>
+  /** 关掉标题栏标签：当前书会关闭项目，其它书只离开标签条，仍留在最近项目里 */
+  closeProjectTab: (projectPath: string) => Promise<boolean>
   /** 更新角色状态（内存 + 持久化） */
   updateCharacterStates: (states: string) => Promise<void>
 }
 
-export const useProjectStore = create<ProjectState>()((set, get) => ({
+const projectStoreHot = globalThis as typeof globalThis & {
+  __aiWriterProjectStore?: ReturnType<typeof createProjectStore>
+  __aiWriterProjectStoreBound?: boolean
+}
+
+function createProjectStore() {
+  return create<ProjectState>()((set, get) => ({
   currentProject: null,
   fileTree: [],
   recentProjects: [],
+  projectTabs: [],
+  projectTabsReady: false,
   loading: false,
   projectSessionEpoch: 0,
 
@@ -456,9 +471,20 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
             operation: 'open'})
           return false
         }
-        set((state) => ({
-          currentProject: { ...result.project!, novelConfig: restored.value },
-          projectSessionEpoch: state.projectSessionEpoch + 1}))
+        set((state) => {
+          const currentProject = { ...result.project!, novelConfig: restored.value }
+          const recentProjects = upsertRecentProject(state.recentProjects, {
+            name: result.project!.name,
+            path: result.project!.path,
+            updatedAt: result.project!.updatedAt,
+          })
+          return {
+            currentProject,
+            projectSessionEpoch: state.projectSessionEpoch + 1,
+            recentProjects,
+            projectTabs: mergeProjectTabs(state.projectTabs, recentProjects, currentProject),
+          }
+        })
         const partialLoadWarnings: string[] = []
         // 核心项目身份已经提交。文件树属于可降级的第二层视图，
         // 失败不能再把这个已打开的项目报告成整体打开失败。
@@ -695,7 +721,15 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         seenProjectPaths.add(key)
         return true
       })
-      set({ recentProjects })
+      set((state) => ({
+        recentProjects,
+        projectTabs: mergeProjectTabs(
+          state.projectTabsReady ? state.projectTabs : recentProjects,
+          recentProjects,
+          state.currentProject,
+        ),
+        projectTabsReady: true,
+      }))
     } catch (error) {
       if (requestId !== recentProjectsRequestSequence) return
       console.error('[project-store.loadRecentProjects] 读取最近项目失败:', error)
@@ -712,10 +746,15 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         )
         return false
       }
-      set(state => ({
-        recentProjects: state.recentProjects.filter(project => (
+      set(state => {
+        const recentProjects = state.recentProjects.filter(project => (
           !sameProjectPathKey(project.path, projectPath)
-        ))}))
+        ))
+        return {
+          recentProjects,
+          projectTabs: mergeProjectTabs(state.projectTabs, recentProjects, state.currentProject),
+        }
+      })
       return true
     } catch (error) {
       alertError(
@@ -794,7 +833,11 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
 
       const currentProject = get().currentProject
       if (sameProjectSessionContext(projectSession, projectSessionContextFromProject(currentProject))) {
-        set({ currentProject: null, fileTree: [] })
+        set((state) => ({
+          currentProject: null,
+          fileTree: [],
+          projectTabs: mergeProjectTabs(state.projectTabs, state.recentProjects, null),
+        }))
         try {
           await callProjectClosed(projectPath)
         } catch (cleanupError) {
@@ -828,6 +871,18 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         set({ loading: false })
       }
     }
+  },
+
+  closeProjectTab: async (projectPath) => {
+    const currentPath = get().currentProject?.path
+    if (sameProjectPathKey(currentPath, projectPath)) {
+      return get().closeProject()
+    }
+    set((state) => ({
+      projectTabs: state.projectTabs.filter(tab => !sameProjectPathKey(tab.path, projectPath)),
+      projectTabsReady: true,
+    }))
+    return true
   },
 
   closeProject: async () => {
@@ -873,7 +928,11 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
           projectSession,
           projectSessionContextFromProject(get().currentProject),
         )) return false
-        set({ currentProject: null, fileTree: [] })
+        set((state) => ({
+          currentProject: null,
+          fileTree: [],
+          projectTabs: mergeProjectTabs(state.projectTabs, state.recentProjects, null),
+        }))
         try {
           await callProjectClosed(projectPath)
         } catch (cleanupError) {
@@ -935,10 +994,31 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
     // 【迁移优化】: project:save 已经持久化到 project_core 表的 characterStates 字段，
     // 此处无需为了全局（-1）再进行一次 db:save-summary-snapshot 的冗余调用。
   }}))
+}
 
-// 任何 currentProject 提交都会同步刷新 IPC 的默认会话与只读项目快照登记处；
-// 工作流另行持有自己的冻结副本。
-useProjectStore.subscribe((state) => {
-  setActiveProjectSessionContext(projectSessionContextFromProject(state.currentProject))
-  setActiveProjectSnapshot(state.currentProject)
-})
+// 开发热更新时复用同一份项目状态，避免标题栏拿到空仓库、工作区仍显示已打开项目。
+export const useProjectStore = projectStoreHot.__aiWriterProjectStore ?? createProjectStore()
+projectStoreHot.__aiWriterProjectStore = useProjectStore
+
+const hydratedProjectState = useProjectStore.getState()
+if (
+  !Array.isArray(hydratedProjectState.recentProjects)
+  || !Array.isArray(hydratedProjectState.projectTabs)
+  || typeof hydratedProjectState.projectTabsReady !== 'boolean'
+) {
+  useProjectStore.setState({
+    recentProjects: Array.isArray(hydratedProjectState.recentProjects) ? hydratedProjectState.recentProjects : [],
+    projectTabs: Array.isArray(hydratedProjectState.projectTabs) ? hydratedProjectState.projectTabs : [],
+    projectTabsReady: hydratedProjectState.projectTabsReady === true,
+  })
+}
+
+if (!projectStoreHot.__aiWriterProjectStoreBound) {
+  projectStoreHot.__aiWriterProjectStoreBound = true
+  // 任何 currentProject 提交都会同步刷新 IPC 的默认会话与只读项目快照登记处；
+  // 工作流另行持有自己的冻结副本。
+  useProjectStore.subscribe((state) => {
+    setActiveProjectSessionContext(projectSessionContextFromProject(state.currentProject))
+    setActiveProjectSnapshot(state.currentProject)
+  })
+}

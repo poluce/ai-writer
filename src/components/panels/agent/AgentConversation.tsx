@@ -144,7 +144,7 @@ function EmptyState({ assistantType = 'general' }: { assistantType?: AssistantTy
 function ActiveConversation({ assistantType = 'general' }: { assistantType?: AssistantType }) {
   const { text } = useI18n()
   const { getActiveConversation } = useAgentStore()
-  const generating = useAgentStore(selectIsGenerating)
+  const generating = useAgentStore(state => selectIsGenerating(state, assistantType))
   const activeConv = getActiveConversation(assistantType)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [isAtBottom, setIsAtBottom] = useState(true)

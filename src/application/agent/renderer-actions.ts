@@ -14,6 +14,9 @@ import { useAgentStore } from '../../stores/agent-store'
 import { assistantTaskKey } from '../../shared/agent-conversation-state'
 import { countDraftUnits } from '../../shared/draft-units'
 import { dbDraftGetFullWithSession, dbDraftGetLatestWithSession, dbDraftGetMetaWithSession, dbDraftUpdateContentWithSession } from '../../services/clients/draft-client'
+import { useLayoutStore } from '../../stores/layout-store'
+import { handleOperateApp } from './operate-app'
+import { handleAnnotateApp } from './annotate-app'
 
 
 /**
@@ -23,19 +26,31 @@ import { dbDraftGetFullWithSession, dbDraftGetLatestWithSession, dbDraftGetMetaW
 export async function handleRendererAction(action: RendererAction): Promise<RendererActionResult | void> {
   switch (action.type) {
     case 'open_editor': {
+      const uiText = getI18nState().text
       if (action.target === 'draft') {
         const project = useProjectStore.getState().currentProject
-        if (!project) return
+        if (!project) {
+          return { ok: false, error: uiText('未打开小说项目', 'No novel project is currently open') }
+        }
         const projectSession = projectSessionContextFromProject(project)
-        if (!projectSession) return
+        if (!projectSession) {
+          return { ok: false, error: uiText('项目会话已失效，请重新打开项目', 'The project session has expired; reopen the project') }
+        }
         const draftMeta: DraftMeta | null = action.draftId
           ? await dbDraftGetMetaWithSession(projectSession, action.draftId, project.path)
           : await dbDraftGetLatestWithSession(projectSession, action.chapterNumber, project.path)
-        if (!draftMeta) return
+        if (!draftMeta) {
+          return {
+            ok: false,
+            error: uiText(
+              `找不到第 ${action.chapterNumber} 章的草稿。`,
+              `No draft found for Chapter ${action.chapterNumber}.`,
+            ),
+          }
+        }
         const full = await dbDraftGetFullWithSession(projectSession, draftMeta.id, project.path)
         const content = full?.content ?? ''
         const filePath = `vela://draft/${draftMeta.id}`
-        const uiText = getI18nState().text
         useEditorStore.getState().openFile({
           id: filePath,
           name: draftMeta.chapterTitle || uiText(`第${draftMeta.chapterNumber}章`, `Chapter ${draftMeta.chapterNumber}`),
@@ -48,16 +63,33 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
           draftStatus: draftMeta.status as DraftStatus,
           projectKey: project.path,
         })
-        return
+        return {
+          ok: true,
+          summary: uiText(
+            `已在主工作区打开第 ${draftMeta.chapterNumber} 章草稿`,
+            `Opened Chapter ${draftMeta.chapterNumber} draft in the main workspace`,
+          ),
+        }
       }
       if (action.target === 'builtin') {
-        const uiText = getI18nState().text
+        if (action.editor === 'knowledge') {
+          if (useLayoutStore.getState().settingsOpen) useLayoutStore.getState().closeSettings()
+          useLayoutStore.getState().setSidebarView('knowledge')
+          return { ok: true, summary: uiText('已打开知识库', 'Opened the knowledge base') }
+        }
+        if (action.editor === 'manuscripts') {
+          if (useLayoutStore.getState().settingsOpen) useLayoutStore.getState().closeSettings()
+          useLayoutStore.setState({ sidebarOpen: true, sidebarView: 'project', activeRailItem: 'project' })
+          return { ok: true, summary: uiText('已打开正文章节列表', 'Opened the manuscript list') }
+        }
         const builtin = {
           config: null,
           blueprints: ['chapter-card-editor', uiText('章节细纲', 'Chapter briefs'), 'chapter-card'],
           characters: ['character-editor', uiText('角色管理', 'Characters'), 'character'],
           architecture: ['world-building-editor', uiText('故事架构', 'Story architecture'), 'world-building'],
           synopsis: ['synopsis-editor', uiText('故事大纲', 'Story outline'), 'synopsis'],
+          'world-map': ['world-map-editor', uiText('世界地图', 'World map'), 'world-map'],
+          'narrative-threads': ['narrative-thread-editor', uiText('剧情线索', 'Plot threads'), 'narrative-thread'],
         } as const
         const entry = builtin[action.editor]
         if (entry === null) {
@@ -67,10 +99,14 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
             type: 'config',
             projectKey: useProjectStore.getState().currentProject?.path ?? '',
           })
-          return
+          return { ok: true, summary: uiText('已打开作品设定', 'Opened story settings') }
         }
-        openBuiltinEditor(entry[0], entry[1], entry[2])
-        return
+        if (action.editor === 'narrative-threads') {
+          openBuiltinEditor(entry[0], entry[1], 'narrative-thread', 'plot-tree')
+        } else {
+          openBuiltinEditor(entry[0], entry[1], entry[2])
+        }
+        return { ok: true, summary: uiText(`已打开「${entry[1]}」页面`, `Opened the ${entry[1]} page`) }
       }
       useEditorStore.getState().openFile({
         id: `agent-${Date.now()}`,
@@ -81,8 +117,12 @@ export async function handleRendererAction(action: RendererAction): Promise<Rend
         savedContent: action.content,
         projectKey: useProjectStore.getState().currentProject?.path ?? '',
       })
-      return
+      return { ok: true, summary: uiText(`已打开 ${action.fileName}`, `Opened ${action.fileName}`) }
     }
+    case 'operate_app':
+      return handleOperateApp(action)
+    case 'annotate_app':
+      return handleAnnotateApp(action)
     case 'replace_draft_excerpt': {
       const { applyDraftExcerptReplace } = await import('./apply-draft-excerpt')
       try {

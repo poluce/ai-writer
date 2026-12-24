@@ -37,6 +37,11 @@ export interface AgentChannels {
     args: [conversationId: string]
     return: { success: boolean }
   }
+  /** 当前回合仍在进行时，把作者的新要求作为引导插入，不中止工具调用。 */
+  'agent:steer': {
+    args: [conversationId: string, input: string]
+    return: { success: boolean; error?: string }
+  }
   'agent:discard-session': {
     args: [conversationId: string]
     return: { success: boolean }

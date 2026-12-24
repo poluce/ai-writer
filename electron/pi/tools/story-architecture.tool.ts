@@ -53,6 +53,27 @@ const SECTION_LABELS: Record<string, readonly [string, string]> = {
   synopsis: ['全书情节大纲', 'Plot Outline'],
 }
 
+export const STORY_ARCHITECTURE_SECTIONS = ['premise', 'worldbuilding', 'synopsis'] as const
+export type StoryArchitectureSection = typeof STORY_ARCHITECTURE_SECTIONS[number]
+
+export interface StoryArchitectureToolOptions {
+  /** 当前助手允许写入的板块。省略时三个板块都可写，供主助手使用。 */
+  writableSections?: readonly StoryArchitectureSection[]
+}
+
+function writableSectionList(
+  options: StoryArchitectureToolOptions,
+): readonly StoryArchitectureSection[] {
+  return options.writableSections ?? STORY_ARCHITECTURE_SECTIONS
+}
+
+function writableSectionLabels(
+  sections: readonly StoryArchitectureSection[],
+  text: (zhCN: string, enUS: string) => string,
+): string {
+  return sections.map(section => text(SECTION_LABELS[section][0], SECTION_LABELS[section][1])).join(text('、', ', '))
+}
+
 /** 判定某次 story_architecture 调用是否为写入操作（单一真实事实源）。 */
 export function isStoryArchitectureWrite(params: Record<string, unknown>): boolean {
   const rawAction = String(params.action ?? '').toLowerCase().trim()
@@ -73,11 +94,36 @@ export function isStoryArchitectureWrite(params: Record<string, unknown>): boole
 export function createStoryArchitectureTool(
   language: WritingLanguage,
   rendererAction: RendererActionSink,
+  options: StoryArchitectureToolOptions = {},
 ): AgentTool<typeof Schema, { action: string; sections?: string[] }> {
   const text = (zhCN: string, enUS: string) => writingLanguageText(language, zhCN, enUS)
+  const writableSections = writableSectionList(options)
+  const writableLabel = writableSectionLabels(writableSections, text)
+  const canWriteSynopsis = writableSections.includes('synopsis')
+  const canWriteArchitecture = writableSections.includes('premise') || writableSections.includes('worldbuilding')
   const description = language === 'en-US'
-    ? 'Read or update the story architecture documents: story premise (premise), worldbuilding (worldbuilding), and whole-book plot outline (synopsis). Discuss the content with the author first, then fill the designated document directly. Write Markdown headings only in the project writing language; do not append translated titles in another language. Read existing documents with action: "read" before modifying them; use old_text/new_text to change one excerpt without rewriting everything. Use manage_characters for character cards.'
-    : '读取或修改故事架构三大核心文档：故事前提（premise）、世界观（worldbuilding）、全书情节大纲（synopsis）。与作者讨论确定后，可直接将生成的文档填充到指定架构部分。Markdown 标题只使用项目写作语言，不要附加英文或其他语言的译名。修改已有文档前先用 action: "read" 读取现状；只需改一段时用 old_text/new_text 局部替换，避免整篇重写。角色资料请用 manage_characters。'
+    ? canWriteSynopsis && canWriteArchitecture
+      ? 'Read or update the story architecture documents: story premise (premise), worldbuilding (worldbuilding), and whole-book plot outline (synopsis). Discuss the content with the author first, then fill the designated document directly. Write Markdown headings only in the project writing language; do not append translated titles in another language. Read existing documents with action: "read" before modifying them; use old_text/new_text to change one excerpt without rewriting everything. Use manage_characters for character cards.'
+      : canWriteSynopsis
+        ? 'Read the story premise, worldbuilding, and whole-book plot outline. You may update only the plot outline (synopsis). Premise and worldbuilding belong to the Architecture Assistant. Discuss the outline with the author first, then write it with this tool. Read the current outline with action: "read" before modifying it; use old_text/new_text to change one excerpt without rewriting everything.'
+        : 'Read the story premise, worldbuilding, and whole-book plot outline. You may update only the story premise (premise) and worldbuilding (worldbuilding). The plot outline (synopsis) belongs to the Brief Assistant. Discuss architecture with the author first, then write the confirmed sections. Read existing documents with action: "read" before modifying them; use old_text/new_text to change one excerpt without rewriting everything. Use manage_characters for character cards.'
+    : canWriteSynopsis && canWriteArchitecture
+      ? '读取或修改故事架构三大核心文档：故事前提（premise）、世界观（worldbuilding）、全书情节大纲（synopsis）。与作者讨论确定后，可直接将生成的文档填充到指定架构部分。Markdown 标题只使用项目写作语言，不要附加英文或其他语言的译名。修改已有文档前先用 action: "read" 读取现状；只需改一段时用 old_text/new_text 局部替换，避免整篇重写。角色资料请用 manage_characters。'
+      : canWriteSynopsis
+        ? '读取故事前提、世界观与全书情节大纲。你只能修改全书情节大纲（synopsis）；故事前提和世界观由架构助手负责。与作者讨论确定后，用本工具写入大纲。修改前先用 action: "read" 读取现状；只需改一段时用 old_text/new_text 局部替换。'
+        : '读取故事前提、世界观与全书情节大纲。你只能修改故事前提（premise）和世界观（worldbuilding）；全书情节大纲由细纲助手负责。与作者讨论确定后，用本工具写入已确认的架构部分。修改前先用 action: "read" 读取现状；只需改一段时用 old_text/new_text 局部替换。角色资料请用 manage_characters。'
+
+  const refuseUnwritableSection = (section: StoryArchitectureSection): never => {
+    const sectionName = text(SECTION_LABELS[section][0], SECTION_LABELS[section][1])
+    throw new Error(text(
+      `当前助手不能修改【${sectionName}】。可修改的部分：${writableLabel}。`,
+      `This assistant cannot update [${sectionName}]. Writable sections: ${writableLabel}.`,
+    ))
+  }
+
+  const assertWritableSection = (section: StoryArchitectureSection): void => {
+    if (!writableSections.includes(section)) refuseUnwritableSection(section)
+  }
 
   return {
     name: 'story_architecture',
@@ -147,14 +193,15 @@ export function createStoryArchitectureTool(
 
       // ========== 局部片段精准替换逻辑 ==========
       if (params.old_text && params.new_text) {
-        const rawSection = params.section ?? 'synopsis'
-        const targetSection = SECTION_ALIASES[rawSection] ?? 'synopsis'
+        const rawSection = params.section ?? (writableSections.length === 1 ? writableSections[0] : 'synopsis')
+        const targetSection = SECTION_ALIASES[rawSection] ?? (writableSections.length === 1 ? writableSections[0] : 'synopsis')
         if (targetSection === 'all') {
           throw new Error(text(
             '局部替换时请指定具体故事架构模块（premise / worldbuilding / synopsis）。',
             'Please specify a concrete section for targeted replacement.',
           ))
         }
+        assertWritableSection(targetSection)
         const currentVal = String(core[targetSection] ?? '')
         if (!currentVal.includes(params.old_text)) {
           const sectionName = text(SECTION_LABELS[targetSection][0], SECTION_LABELS[targetSection][1])
@@ -184,19 +231,29 @@ export function createStoryArchitectureTool(
       // ========== 整体章节写入 / 填充逻辑 ==========
       const updates: Partial<{ premise: string; worldbuilding: string; synopsis: string }> = {}
 
-      if (params.premise !== undefined) updates.premise = params.premise
-      if (params.worldbuilding !== undefined) updates.worldbuilding = params.worldbuilding
-      if (params.synopsis !== undefined) updates.synopsis = params.synopsis
+      if (params.premise !== undefined) {
+        assertWritableSection('premise')
+        updates.premise = params.premise
+      }
+      if (params.worldbuilding !== undefined) {
+        assertWritableSection('worldbuilding')
+        updates.worldbuilding = params.worldbuilding
+      }
+      if (params.synopsis !== undefined) {
+        assertWritableSection('synopsis')
+        updates.synopsis = params.synopsis
+      }
 
       if (params.content !== undefined) {
-        const rawSection = params.section ?? 'synopsis'
-        const targetSection = SECTION_ALIASES[rawSection]
+        const rawSection = params.section ?? (writableSections.length === 1 ? writableSections[0] : undefined)
+        const targetSection = rawSection ? SECTION_ALIASES[rawSection] : undefined
         if (!targetSection || targetSection === 'all') {
           throw new Error(text(
             '更新故事架构时请指定具体部分（premise / worldbuilding / synopsis）',
             'Please specify a concrete section when updating architecture',
           ))
         }
+        assertWritableSection(targetSection)
         updates[targetSection] = params.content
       }
 

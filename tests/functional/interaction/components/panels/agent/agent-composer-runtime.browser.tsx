@@ -196,4 +196,48 @@ describe('assistant composer runtime pickers', () => {
     expect(useAgentStore.getState().composerDrafts.writer).toBe('')
     expect(sendMessage).not.toHaveBeenCalled()
   })
+
+  it('主助手正在生成时，切到写作助手后输入框仍显示可发送，而不是停止', async () => {
+    useAgentStore.setState({
+      conversations: [
+        {
+          id: 'lead-1',
+          title: '主助手',
+          messages: [{
+            id: 'lead-stream',
+            role: 'assistant',
+            content: '',
+            createdAt: 1,
+            streaming: true,
+          }],
+          createdAt: 1,
+          updatedAt: 1,
+          mode: 'planning',
+          modelId: null,
+          thinkingLevel: null,
+          assistantType: 'general',
+        },
+        {
+          id: 'writer-1',
+          title: '写作助手',
+          messages: [],
+          createdAt: 1,
+          updatedAt: 1,
+          mode: 'planning',
+          modelId: null,
+          thinkingLevel: null,
+          assistantType: 'writer',
+        },
+      ],
+      activeConversationId: 'lead-1',
+      activeWriterConversationId: 'writer-1',
+    })
+
+    await act(async () => root.render(<AgentInputBox assistantType="writer" />))
+    expect(container.querySelector('button[aria-label="停止生成"], button[aria-label="Stop generation"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="发送消息"], button[aria-label="Send message"]')).not.toBeNull()
+
+    await act(async () => root.render(<AgentInputBox assistantType="general" />))
+    expect(container.querySelector('button[aria-label="停止生成"], button[aria-label="Stop generation"]')).not.toBeNull()
+  })
 })

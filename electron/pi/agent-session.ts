@@ -28,14 +28,21 @@ import type { Models, Usage } from '@earendil-works/pi-ai'
 
 import { recordAgentCall, recordAgentFailure } from './llm-call-accounting'
 import { afterUnknownCommit } from './commit-state'
-import { TOOL_RESULT_MAX_BYTES, TOOL_RESULT_MAX_LINES, truncateToolResultContent, truncateToolText } from './tool-result'
+import { truncateToolResultContent } from './tool-result'
 import type { AnyAgentTool } from './tool-types'
 import { buildExecutionTools } from './execution-tools'
 import { withCompleteToolResults } from './tool-builder'
 import { ConfinedExecutionEnv } from './confined-execution-env'
 import type { ExecutionEnv } from './execution-env'
 import { logFailure, logInfo } from '../../src/shared/fail-log'
-import { buildAppContextEnvelope, composeUserMessageWithAppContext } from './agent-l1-context'
+import {
+  buildAppContextEnvelope,
+  buildToolResultSystemContext,
+  composeUserMessageWithAppContext,
+  prependSystemContextToToolOutput,
+  stripLeadingSystemContext,
+  wrapSystemContext,
+} from './agent-l1-context'
 import {
   appendAgentsFilePrompt,
   latestCompactionEntryId,
@@ -514,7 +521,7 @@ export class AgentSession {
     const truncated = Array.isArray(result.output)
       ? truncateToolResultContent(result.output as Array<{ type: string; text?: string }>)
       : result.output
-    const output = await this.appendUpdateNoticesAfterTool(call, {
+    const output = await this.attachToolResultSystemContext(call, {
       ...result,
       ...(truncated !== undefined ? { output: truncated as ToolExecutionResult['output'] } : {}),
     })
@@ -624,32 +631,37 @@ export class AgentSession {
         '以下内容是应用自动附加的界面状态，不是作者的发言，也不是新的任务指令；若与本轮作者消息冲突，以作者消息为准。',
         'The block below is app-attached interface state, not an author message and not a new task. If it conflicts with the author message in this turn, the author message wins.',
       )
-      return ['<system_context>', notice, '', extra, '</system_context>'].join('\n')
+      return wrapSystemContext(`${notice}\n\n${extra}`)
     }
     return uiEnvelope.replace('</system_context>', `${extra}\n</system_context>`)
   }
 
-  private async appendUpdateNoticesAfterTool(
+  private async attachToolResultSystemContext(
     call: ToolHookCall,
     result: ToolExecutionResult,
   ): Promise<ToolExecutionResult['output']> {
     const output = result.output
-    if (!this.conversationId) return output
-    const conversationId = this.conversationId
-    try {
-      return await withConversationNoticeLock(conversationId, () => {
-        const args = (call.arguments ?? {}) as Record<string, unknown>
-        const isError = result.isError === true
-        if (!isError) {
-          this.advanceCursorAfterTool(conversationId, call.name, args)
-        }
-        const notices = takePendingNoticeText(conversationId, this.language)
-        if (!notices) return output
-        return appendTextToToolOutput(output, notices)
-      })
-    } catch {
-      return output
+    let notices = ''
+    if (this.conversationId) {
+      const conversationId = this.conversationId
+      try {
+        notices = await withConversationNoticeLock(conversationId, () => {
+          const args = (call.arguments ?? {}) as Record<string, unknown>
+          const isError = result.isError === true
+          if (!isError) {
+            this.advanceCursorAfterTool(conversationId, call.name, args)
+          }
+          return takePendingNoticeText(conversationId, this.language)
+        })
+      } catch {
+        notices = ''
+      }
     }
+    const envelope = buildToolResultSystemContext(notices, this.language)
+    const withContext = prependSystemContextToToolOutput(output, envelope)
+    return (Array.isArray(withContext)
+      ? truncateToolResultContent(withContext as Array<{ type: string; text?: string }>)
+      : withContext) as ToolExecutionResult['output']
   }
 
   private advanceCursorAfterTool(
@@ -710,6 +722,12 @@ export class AgentSession {
     }
 
     if (toolName === 'delete_review_report') return true
+
+    if (toolName === 'operate_app') {
+      const tool = this.toolsMap.get(toolName)
+      if (tool?.isWriteOperation) return tool.isWriteOperation(args ?? {})
+      return false
+    }
 
     if (this.executionMode === 'writing') {
       if (toolName === 'bash') return true
@@ -941,6 +959,7 @@ export class AgentSession {
     const content = envelope ? composeUserMessageWithAppContext(input, envelope) : input
     try {
       await this.ensureWatchStarted()
+      this.emit({ type: 'turn_start', userText: input })
       const submission = await this.conversation.submit({ type: 'input', content }, BACKGROUND_CONTEXT)
       const settled: SettledSubmissionRecord = await submission.wait(BACKGROUND_CONTEXT)
       // Ensure the final entries are processed even if the last watch publication is queued.
@@ -1001,6 +1020,19 @@ export class AgentSession {
 
   isBusy(): boolean {
     return this.busy
+  }
+
+  /** 当前回合仍在进行时插入引导。不中止正在执行的工具，也不另开一轮。 */
+  async steer(input: string): Promise<void> {
+    if (!this.conversation || !this.harness) throw new Error('agent session is not initialized')
+    if (!this.busy) {
+      throw new Error(this.language === 'en-US'
+        ? 'This conversation is not running, so the guidance was not inserted.'
+        : '当前会话没有正在进行的回合，引导没有插入。')
+    }
+    const envelope = await this.buildTurnSystemContext()
+    const content = envelope ? composeUserMessageWithAppContext(input, envelope) : input
+    await this.conversation.submit({ type: 'input', content, whenBusy: 'steer' }, BACKGROUND_CONTEXT)
   }
 
   private confirmationRejectedReason(): string {
@@ -1093,6 +1125,7 @@ function toolResultErrorTextFromOutput(result: ToolExecutionResult): string {
       .join('\n')
       .trim()
   }
+  text = stripLeadingSystemContext(text).trim()
   if (text) return text
   const diagnostics = result.diagnostics
   if (Array.isArray(diagnostics)) {
@@ -1105,34 +1138,6 @@ function toolResultErrorTextFromOutput(result: ToolExecutionResult): string {
 }
 
 /** manage_mcp 的写入判定兜底：若装配的工具未附带 isWriteOperation（例如测试 mock），按此兜底。 */
-function appendTextToToolOutput(
-  output: ToolExecutionResult['output'],
-  extra: string,
-): ToolExecutionResult['output'] {
-  if (!extra) return output
-  if (!Array.isArray(output)) {
-    return [{ type: 'text', text: extra }]
-  }
-  const blocks = output.map(block => ({ ...block }))
-  for (let index = blocks.length - 1; index >= 0; index -= 1) {
-    const block = blocks[index] as { type?: string; text?: string }
-    if (block?.type === 'text' && typeof block.text === 'string') {
-      const noticeLines = extra.split('\n').length + 2
-      const noticeBytes = Buffer.byteLength(`\n\n${extra}`, 'utf8')
-      // truncateToolText 在超限时还会追加截断说明行，预留这些行以免通知被后续按开头保留的截断裁掉。
-      const truncationMarkerLines = 3
-      const truncationMarkerBytes = 96
-      const body = truncateToolText(block.text, {
-        maxLines: Math.max(1, TOOL_RESULT_MAX_LINES - noticeLines - truncationMarkerLines),
-        maxBytes: Math.max(1, TOOL_RESULT_MAX_BYTES - noticeBytes - truncationMarkerBytes),
-      })
-      blocks[index] = { type: 'text', text: body ? `${body}\n\n${extra}` : extra }
-      return blocks as ToolExecutionResult['output']
-    }
-  }
-  return [...blocks, { type: 'text', text: extra }] as ToolExecutionResult['output']
-}
-
 function isManageMcpWriteFallback(params: Record<string, unknown>): boolean {
   const rawAction = String(params.action ?? 'list').toLowerCase().trim()
   return !(

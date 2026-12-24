@@ -189,6 +189,7 @@ describe('AgentSession (pi-durable)', () => {
     await session.close()
 
     const types = events.map((e) => e.type)
+    expect(types).toContain('turn_start')
     expect(types).toContain('text_delta')
     expect(types).toContain('tool_call_start')
     expect(types).toContain('tool_call_confirm')
@@ -706,6 +707,52 @@ describe('AgentSession (pi-durable)', () => {
     expect(faux.getPendingResponseCount()).toBe(1)
   }, 20000)
 
+  it('工具等待确认时插入引导，不会中止当前工具调用', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-durable-steer-'))
+    roots.push(directory)
+    const faux = fauxProvider()
+    const models = createModels()
+    models.setProvider(faux.provider)
+    const model = fauxChatModel(faux)
+    faux.setResponses([
+      fauxAssistantMessage([fauxToolCall('add_numbers', { a: 1, b: 2 })], { stopReason: 'toolUse' }),
+      fauxAssistantMessage('已按引导继续。'),
+    ])
+    const events: PiAgentEvent[] = []
+    let resolveSeen: (() => void) | null = null
+    const seen = new Promise<void>((resolve) => { resolveSeen = resolve })
+    let confirmId = ''
+    const session = await AgentSession.create({
+      models,
+      model,
+      modelIdentity: { modelId: 'faux-model', modelName: 'faux-model' },
+      systemPrompt: 'sys',
+      tools: [addTool] as never,
+      confirmationToolNames: new Set(['add_numbers']),
+      language: 'zh-CN',
+      emit: (event) => {
+        events.push(event)
+        if (event.type === 'tool_call_confirm') {
+          confirmId = event.call.id
+          resolveSeen?.()
+        }
+      },
+      session: fakeSession(directory) as never,
+      conversationId: 'conv-steer',
+    })
+    const pending = session.prompt('先算一下')
+    await seen
+    await session.steer('算完后告诉我结果就行')
+    session.confirm(confirmId, true)
+    await pending
+    await session.close()
+    expect(events.some(event => event.type === 'error')).toBe(false)
+    expect(events.some(event => event.type === 'tool_call_complete')).toBe(true)
+    expect(events.some(event => event.type === 'done')).toBe(true)
+    const entries = await readDurableEntries(directory)
+    expect(JSON.stringify(entries)).toContain('算完后告诉我结果就行')
+  }, 20000)
+
   it('records one successful llm_calls row per model turn with its usage', async () => {
     const logCall = vi.spyOn(LLMHistoryRepository, 'logCall').mockImplementation(() => {})
     try {
@@ -887,7 +934,7 @@ describe('AgentSession project-information notices', () => {
       .toContain('本会话尚未读取项目信息')
   })
 
-  it('appends update notices after tool-result truncation and does not add interface notices mid-turn', async () => {
+  it('puts update notices in a system_context block at the start of the tool result after truncation, and does not add interface notices mid-turn', async () => {
     projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-session-notice-'))
     initProjectDatabase(projectRoot)
     ProjectCoreRepository.init('测试书')
@@ -933,11 +980,50 @@ describe('AgentSession project-information notices', () => {
     const toolText = capturedContexts[1]?.messages
       .map(message => textOf((message as { content?: unknown }).content))
       .join('\n') ?? ''
+    expect(toolText).toContain('<system_context>')
     expect(toolText).toContain('项目信息已更新到修订')
     expect(toolText).toContain('line 1')
     expect(toolText).not.toContain(`line ${TOOL_RESULT_MAX_LINES + 20}`)
-    expect(toolText.indexOf('line 1')).toBeLessThan(toolText.indexOf('项目信息已更新到修订'))
+    expect(toolText.indexOf('<system_context>')).toBeLessThan(toolText.indexOf('项目信息已更新到修订'))
+    expect(toolText.indexOf('项目信息已更新到修订')).toBeLessThan(toolText.indexOf('line 1'))
     expect(toolText).not.toContain('未保存')
+  })
+
+  it('still puts a system_context block at the start of a tool result when nothing changed', async () => {
+    projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-session-notice-none-'))
+    initProjectDatabase(projectRoot)
+    ProjectCoreRepository.init('测试书')
+    UpdateLedgerRepository.ensureInitialized()
+    UpdateLedgerRepository.advanceConversationRead('conv-1', 'project_information')
+
+    const readTool = {
+      name: 'short_read',
+      label: 'Short Read',
+      description: 'Return a short body.',
+      parameters: Type.Object({}),
+      execute: async () => ({
+        content: [{ type: 'text', text: '正文还在' }],
+        details: {},
+      }),
+    }
+
+    const { session } = await buildSession({
+      tools: [readTool] as never,
+      confirmationToolNames: new Set(),
+      responses: [
+        fauxAssistantMessage([fauxToolCall('short_read', {})], { stopReason: 'toolUse' }),
+        fauxAssistantMessage('看完了'),
+      ],
+    })
+    await session.prompt('读一下')
+    await session.close()
+
+    const toolText = capturedContexts[1]?.messages
+      .map(message => textOf((message as { content?: unknown }).content))
+      .join('\n') ?? ''
+    expect(toolText).toContain('<system_context>\n无\n</system_context>')
+    expect(toolText.indexOf('<system_context>')).toBeLessThan(toolText.indexOf('正文还在'))
+    expect(toolText).not.toContain('项目信息已更新到修订')
   })
 
   it('puts an unread project update into the next user turn when the assistant is idle', async () => {

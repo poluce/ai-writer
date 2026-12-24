@@ -36,6 +36,7 @@ export default function AssistantRail() {
               type="button"
               className="rail-button"
               aria-label={label}
+              data-ui-target={`assistant.${id}`}
               onClick={() => openRightPanel(id)}
             >
               <Icon size={17} strokeWidth={1.7} />

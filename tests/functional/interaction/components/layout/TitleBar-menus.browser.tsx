@@ -36,7 +36,7 @@ const project: ProjectData = {
 beforeEach(() => {
   useLocaleStore.setState({ locale: 'zh-CN' })
   useThemeStore.setState({ theme: 'light', resolvedTheme: 'light' })
-  useProjectStore.setState({ currentProject: null })
+  useProjectStore.setState({ currentProject: null, recentProjects: [], projectTabs: [] })
   useLayoutStore.setState({ aiPanelOpen: true })
   Object.defineProperty(window, 'velaAPI', {
     configurable: true,
@@ -182,13 +182,13 @@ describe('TitleBar menus', () => {
   it('shows the project switch only while a project is open', async () => {
     await act(async () => root.render(<TitleBar />))
 
-    // 启动页没有项目：不显示「当前项目：未打开项目」
-    expect(page.getByText('当前项目：').query()).toBeNull()
-    expect(page.getByRole('button', { name: '未打开项目' }).query()).toBeNull()
+    // 启动页没有项目：不显示当前书名标签，但仍保留打开或新建入口
+    expect(page.getByRole('tab', { name: '测试书' }).query()).toBeNull()
+    await expect.element(page.getByRole('button', { name: '打开项目' })).toBeVisible()
 
     await act(async () => useProjectStore.setState({ currentProject: project }))
 
-    await expect.element(page.getByText('当前项目：')).toBeVisible()
-    await expect.element(page.getByRole('button', { name: '测试书' })).toBeVisible()
+    await expect.element(page.getByRole('tab', { name: '测试书' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: '打开项目' })).toBeVisible()
   })
 })

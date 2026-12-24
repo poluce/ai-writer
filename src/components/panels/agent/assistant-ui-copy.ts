@@ -45,14 +45,6 @@ const ARCHITECT_STARTERS: readonly AssistantStarter[] = [
     promptEn: 'Please help me clarify the core premise of this novel (protagonist desire, obstacles, central dilemma, and irreversible stakes).',
   },
   {
-    titleZh: '规划分卷大纲与高潮起伏',
-    titleEn: 'Outline Volume Arc & Climax',
-    descZh: '依循故事结构编织全书主线与第一卷高潮',
-    descEn: 'Structure volume arcs and first volume climax',
-    promptZh: '请根据当前设定，帮我规划全书的分卷大纲架构，并设计第一卷的高潮起伏与关键转折节拍。',
-    promptEn: 'Please help me outline the overarching multi-volume arcs and design the first volume climax beats.',
-  },
-  {
     titleZh: '设计世界观与力量体系',
     titleEn: 'Design Worldbuilding & Power System',
     descZh: '构建严密自洽的社会、阵营与力量层级',
@@ -71,6 +63,14 @@ const ARCHITECT_STARTERS: readonly AssistantStarter[] = [
 ]
 
 const BLUEPRINT_STARTERS: readonly AssistantStarter[] = [
+  {
+    titleZh: '规划分卷大纲与高潮起伏',
+    titleEn: 'Outline Volume Arc & Climax',
+    descZh: '依循故事结构编织全书主线与第一卷高潮',
+    descEn: 'Structure volume arcs and first volume climax',
+    promptZh: '请根据当前设定与故事架构，帮我规划全书的分卷大纲，并设计第一卷的高潮起伏与关键转折节拍。确认后用 story_architecture 写入故事大纲。',
+    promptEn: 'Please help me outline the overarching multi-volume arcs and design the first volume climax beats from the current settings and architecture. Persist the confirmed outline with story_architecture.',
+  },
   {
     titleZh: '推演下一章核心细纲',
     titleEn: 'Deduce Next Chapter Blueprint',
@@ -188,12 +188,12 @@ export const ASSISTANT_UI_COPY: Record<AssistantType, AssistantUiCopy> = {
   architect: {
     title: text => text('AI 架构助手', 'AI Architecture Assistant'),
     description: text => text(
-      '架构助手 — 专注世界观、全书大纲、战力体系与角色推演',
-      'Architecture Assistant — Focus on worldbuilding, outline, power systems, and characters',
+      '架构助手 — 专注世界观、故事前提、战力体系与角色推演',
+      'Architecture Assistant — Focus on worldbuilding, premise, power systems, and characters',
     ),
     placeholder: text => text(
-      '探讨世界观、大纲、设定与冲突推演...（Enter 发送）',
-      'Discuss worldbuilding, outline, setting, and plot beats... (Enter to send)',
+      '探讨世界观、前提、设定与冲突推演...（Enter 发送）',
+      'Discuss worldbuilding, premise, setting, and plot beats... (Enter to send)',
     ),
     closeTitle: text => text('关闭架构助手', 'Close Architecture panel'),
     historyLinkLabel: text => text('查看全部架构推演记录', 'View all architecture discussions'),
@@ -205,12 +205,12 @@ export const ASSISTANT_UI_COPY: Record<AssistantType, AssistantUiCopy> = {
   blueprint: {
     title: text => text('AI 细纲助手', 'AI Brief Assistant'),
     description: text => text(
-      '细纲助手 — 专注单章细纲推演、场景节拍设计、伏笔回收与章末悬念',
-      'Brief Assistant — Focus on chapter briefs, scene beats, foreshadowing, and cliffhangers',
+      '细纲助手 — 专注故事大纲、单章细纲推演、场景节拍设计、伏笔回收与章末悬念',
+      'Brief Assistant — Focus on the plot outline, chapter briefs, scene beats, foreshadowing, and cliffhangers',
     ),
     placeholder: text => text(
-      '推演章节细纲、核心事件、角色登场与章末悬念...（Enter 发送）',
-      'Deduce chapter blueprint, events, characters, and cliffhangers... (Enter to send)',
+      '推演故事大纲、章节细纲、核心事件与章末悬念...（Enter 发送）',
+      'Deduce the plot outline, chapter brief, events, and cliffhangers... (Enter to send)',
     ),
     closeTitle: text => text('关闭细纲助手', 'Close Brief panel'),
     historyLinkLabel: text => text('查看全部细纲推演记录', 'View all brief discussions'),

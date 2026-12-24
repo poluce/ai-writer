@@ -44,6 +44,10 @@ export const PROJECT_INFORMATION_FIELDS = [
   'goldenFinger',
   'needsGoldenFinger',
   'protagonistProfile',
+  'globalGuidance',
+  'premise',
+  'worldbuilding',
+  'synopsis',
 ] as const
 
 export const ARCHITECTURE_FIELDS = [
@@ -70,6 +74,10 @@ export interface ProjectInformationSnapshot {
   goldenFinger: string
   needsGoldenFinger: boolean
   protagonistProfile: string
+  globalGuidance: string
+  premise: string
+  worldbuilding: string
+  synopsis: string
 }
 
 export interface ResourceRevisionRecord {
@@ -129,6 +137,10 @@ export function snapshotProjectInformation(
     goldenFinger: core?.goldenFinger ?? '',
     needsGoldenFinger: core?.needsGoldenFinger !== false,
     protagonistProfile: core?.protagonistProfile ?? '',
+    globalGuidance: core?.globalGuidance ?? '',
+    premise: core?.premise ?? '',
+    worldbuilding: core?.worldbuilding ?? '',
+    synopsis: core?.synopsis ?? '',
   }
 }
 
@@ -297,6 +309,10 @@ function currentProjectInformationSnapshot(): ProjectInformationSnapshot {
       goldenFinger: String(row.golden_finger ?? ''),
       needsGoldenFinger: row.needs_golden_finger !== 0,
       protagonistProfile: String(row.protagonist_profile ?? ''),
+      globalGuidance: String(row.global_guidance ?? ''),
+      premise: String(row.premise ?? ''),
+      worldbuilding: String(row.worldbuilding ?? ''),
+      synopsis: String(row.synopsis ?? ''),
     })
   } catch {
     return snapshotProjectInformation(null)

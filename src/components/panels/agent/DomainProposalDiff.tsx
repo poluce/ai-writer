@@ -16,7 +16,7 @@ import { dbBlueprintGetWithSession } from '../../../services/clients/blueprint-c
 
 export const CONFIG_LABELS: Record<string, readonly [string, string]> = {
   genre: ['类型', 'Genre'], subGenre: ['子类型', 'Subgenre'], targetAudience: ['目标读者', 'Target audience'],
-  totalChapters: ['总章节数', 'Total chapters'], wordsPerChapter: ['每章字数', 'Words per chapter'],
+  totalChapters: ['总章节数', 'Total chapters'], wordsPerChapter: ['每章最少字数', 'Minimum words per chapter'],
   plotStructure: ['情节结构', 'Plot structure'], narrativePOV: ['叙事视角', 'Narrative POV'],
   coreOutline: ['核心大纲', 'Core outline'], worldSetting: ['世界设定', 'World setting'],
   goldenFinger: ['金手指', 'Special advantage'], protagonistProfile: ['主角设定', 'Protagonist profile'],

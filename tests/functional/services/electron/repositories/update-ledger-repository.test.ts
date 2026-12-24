@@ -44,10 +44,16 @@ describe('update ledger classification', () => {
 
     ProjectCoreRepository.update({ synopsis: '新情节大纲' })
     expect(UpdateLedgerRepository.getRevision(ARCHITECTURE_RESOURCE).revision).toBe(archBefore + 1)
+    expect(UpdateLedgerRepository.getRevision(PROJECT_INFORMATION_RESOURCE).revision).toBe(infoBefore + 2)
+  })
+
+  it('bumps project information when writing rules change', () => {
+    const infoBefore = UpdateLedgerRepository.getRevision(PROJECT_INFORMATION_RESOURCE).revision
+    ProjectCoreRepository.update({ globalGuidance: '每章留一个可回收的钩子。' })
     expect(UpdateLedgerRepository.getRevision(PROJECT_INFORMATION_RESOURCE).revision).toBe(infoBefore + 1)
   })
 
-  it('bumps only architecture when committing a synopsis', () => {
+  it('bumps project information and architecture when committing a synopsis', () => {
     const infoBefore = UpdateLedgerRepository.getRevision(PROJECT_INFORMATION_RESOURCE).revision
     const archBefore = UpdateLedgerRepository.getRevision(ARCHITECTURE_RESOURCE).revision
     const core = ProjectCoreRepository.get()!
@@ -68,7 +74,7 @@ describe('update ledger classification', () => {
       },
     })).toBe(true)
     expect(UpdateLedgerRepository.getRevision(ARCHITECTURE_RESOURCE).revision).toBe(archBefore + 1)
-    expect(UpdateLedgerRepository.getRevision(PROJECT_INFORMATION_RESOURCE).revision).toBe(infoBefore)
+    expect(UpdateLedgerRepository.getRevision(PROJECT_INFORMATION_RESOURCE).revision).toBe(infoBefore + 1)
   })
 
   it('bumps both project information and architecture when creative fields are reset', () => {
@@ -124,7 +130,7 @@ describe('update ledger classification', () => {
 
   it('does not notify a conversation of a resource it is not watching', () => {
     UpdateLedgerRepository.saveWatchSettings({
-      projectInformation: true,
+      projectInformation: false,
       architecture: false,
       blueprint: false,
       characters: false,
@@ -135,6 +141,23 @@ describe('update ledger classification', () => {
     UpdateLedgerRepository.advanceConversationRead('conv-a', PROJECT_INFORMATION_RESOURCE)
     ProjectCoreRepository.update({ synopsis: '只改架构' })
     expect(UpdateLedgerRepository.listPendingNotices('conv-a')).toEqual([])
+  })
+
+  it('notifies project information when story architecture text changes', () => {
+    UpdateLedgerRepository.saveWatchSettings({
+      projectInformation: true,
+      architecture: false,
+      blueprint: false,
+      characters: false,
+      narrativeThreads: false,
+      interfaceState: true,
+      files: [],
+    })
+    UpdateLedgerRepository.advanceConversationRead('conv-a', PROJECT_INFORMATION_RESOURCE)
+    ProjectCoreRepository.update({ synopsis: '只改架构' })
+    expect(UpdateLedgerRepository.listPendingNotices('conv-a').some(item => (
+      item.resourceKey === PROJECT_INFORMATION_RESOURCE
+    ))).toBe(true)
   })
 
   it('does not notify the conversation that just wrote the watched resource', () => {

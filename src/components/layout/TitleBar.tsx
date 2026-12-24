@@ -29,6 +29,7 @@ import { discardAllEditorChanges } from '../../application/editor/editor-discard
 import { useLayoutStore } from '../../stores/layout-store'
 import { APP_BRAND } from '../../shared/brand'
 import { publicAssetUrl } from '../../shared/public-asset'
+import ProjectTabStrip from './ProjectTabStrip'
 
 import { useI18n } from '../i18n/use-i18n'
 import type { MessageKey } from '../../i18n/core'
@@ -41,7 +42,7 @@ import { HoverTip } from '../ui/HoverTip'
 import { alertError } from '../ui/AlertDialog'
 import { MenuItem } from '../ui/MenuItem'
 import { useOutsideClick } from '../../hooks/useOutsideClick'
-import { dialogSelectFolder, onWindowCloseRequested, windowClose, windowMinimize, windowResolveClose, windowToggleMaximize } from '../../services/clients/window-client'
+import { onWindowCloseRequested, windowClose, windowMinimize, windowResolveClose, windowToggleMaximize } from '../../services/clients/window-client'
 
 
 const isMac = navigator.userAgent.includes('Mac')
@@ -61,7 +62,6 @@ const themeLabelKeys: Record<Theme, MessageKey> = {
 
 export default function TitleBar() {
   const currentProject = useProjectStore((s) => s.currentProject)
-  const openProject = useProjectStore((s) => s.openProject)
   const { theme, setTheme } = useThemeStore()
   const { zoom, zoomIn, zoomOut, zoomReset } = useThemeStore()
   const tabs = useEditorStore(s => s.tabs)
@@ -70,6 +70,7 @@ export default function TitleBar() {
   // 没有任何可保存的编辑器项时（例如启动页），保存状态没有意义，不渲染指示灯
   const hasTrackedEditors = tabs.length > 0 || Object.keys(draftLedgers).length > 0
   const openNewProject = useLayoutStore(s => s.openNewProject)
+  const openProjectPicker = useLayoutStore(s => s.openProjectPicker)
   const openExport = useLayoutStore(s => s.openExport)
   const aiPanelOpen = useLayoutStore(s => s.aiPanelOpen)
   const toggleAIPanel = useLayoutStore(s => s.toggleAIPanel)
@@ -213,13 +214,6 @@ export default function TitleBar() {
     return () => window.removeEventListener('keydown', handleKey)
   }, [zoomIn, zoomOut, zoomReset, toggleAIPanel])
 
-  const handleOpenProject = async () => {
-    const folder = await dialogSelectFolder()
-    if (folder) {
-      openProject(folder)
-    }
-  }
-
   const zoomLabel = `${Math.round(zoom * 100)}%`
 
   return (
@@ -245,7 +239,7 @@ export default function TitleBar() {
         </HoverTip>
       </div>
 
-      <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="writer-titlebar-main flex min-w-0 flex-1 gap-2">
         <div className="relative" ref={mainMenuRef}>
           <HoverTip content={text('主菜单', 'Main menu')}>
           <button
@@ -253,6 +247,7 @@ export default function TitleBar() {
             aria-label={text('主菜单', 'Main menu')}
             aria-haspopup="menu"
             aria-expanded={showMainMenu}
+            data-ui-target="title.menu"
             onClick={() => setShowMainMenu(v => !v)}
           >
             <Menu size={17} strokeWidth={1.8} />
@@ -286,7 +281,7 @@ export default function TitleBar() {
                 label={text('打开项目…', 'Open project…')}
                 icon={<FolderOpen size={13} />}
                 shortcut={isMac ? '⌘O' : 'Ctrl+O'}
-                onClick={() => { setShowMainMenu(false); void handleOpenProject() }}
+                onClick={() => { setShowMainMenu(false); openProjectPicker() }}
               />
               <div className="my-1 h-px mx-2" style={{ backgroundColor: 'var(--color-border)' }} />
               <div className="px-3 pb-0.5 pt-1 text-[10px] font-medium" style={{ color: 'var(--color-text-muted)' }}>
@@ -361,21 +356,7 @@ export default function TitleBar() {
           )}
         </div>
 
-        {currentProject && (
-          <>
-            <span className="text-xs font-semibold opacity-90 whitespace-nowrap">
-              {t('project.currentLabel')}
-            </span>
-            <HoverTip content={t('project.switch')}>
-            <button
-              className="writer-command-button max-w-[280px]"
-              onClick={handleOpenProject}
-            >
-              <span className="truncate">{currentProject.name}</span>
-            </button>
-            </HoverTip>
-          </>
-        )}
+        <ProjectTabStrip />
 
         {hasTrackedEditors && (
           <HoverTip content={hasDirty ? t('save.dirty') : t('save.saved')}>
@@ -446,6 +427,7 @@ export default function TitleBar() {
         <button
           className="writer-command-button"
           aria-label={t('common.close')}
+          data-ui-target="app.quit"
           onClick={() => windowClose()}
           style={{ minHeight: 24, padding: '0 7px' }}
         >

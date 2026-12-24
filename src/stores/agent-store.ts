@@ -33,7 +33,7 @@ import {
   type DraftPassageCitation,
 } from '../shared/draft-excerpt'
 
-import { logFailure, logInfo } from '../shared/fail-log'
+import { logFailure } from '../shared/fail-log'
 import { describeProviderFailure } from '../shared/provider-error-message'
 import { describeAgentTurnRefusal } from '../shared/agent-turn-refusal'
 import type {
@@ -57,7 +57,7 @@ import { generateHelpText } from '../services/agent/assistant-help-text'
 import type { AgentConversation, AgentMessage, AgentMode } from '../shared/agent-ui-types'
 import type { Locale } from '../i18n/types'
 import { localize } from '../i18n/core'
-import { agentAbort, agentConfirm, agentDiscardSession, agentPrompt, agentRenameConversation, agentRendererActionResult, onAgentConversationsUpdated, onAgentEvent, onAgentRendererAction } from '../services/clients/agent-client'
+import { agentAbort, agentConfirm, agentDiscardSession, agentPrompt, agentRenameConversation, agentRendererActionResult, agentSteer, onAgentConversationsUpdated, onAgentEvent, onAgentRendererAction } from '../services/clients/agent-client'
 
 export type { AgentConversation, AgentMessage, AgentMode }
 
@@ -160,10 +160,29 @@ interface InflightTurn {
 }
 const inflightTurns = new Map<string, InflightTurn>()
 
-/** True when the active conversation has an in-flight assistant turn. */
-export function selectIsGenerating(state: Pick<AgentState, 'conversations' | 'activeConversationId'>): boolean {
-  const conversation = state.conversations.find(item => item.id === state.activeConversationId)
+type GeneratingState = Pick<
+  AgentState,
+  | 'conversations'
+  | 'activeConversationId'
+  | 'activeArchitectConversationId'
+  | 'activeBlueprintConversationId'
+  | 'activeWriterConversationId'
+  | 'activeReviewConversationId'
+>
+
+/** 当前这位助手自己的会话是否正在生成。切换助手后，输入框只看该助手的实际状态。 */
+export function selectIsGenerating(state: GeneratingState, type: AssistantType = 'general'): boolean {
+  const targetId = state[ACTIVE_CONVERSATION_FIELD[type]]
+  const conversation = (targetId
+    ? state.conversations.find(item => item.id === targetId)
+    : undefined)
+    ?? state.conversations.find(item => (item.assistantType ?? 'general') === type)
   return Boolean(conversation?.messages.some(message => message.streaming))
+}
+
+function remainingActiveRequestId(): string | null {
+  const remaining = [...inflightTurns.values()]
+  return remaining.at(-1)?.assistantMsgId ?? null
 }
 
 /** 把主进程 PiToolCallInfo 映射为渲染层 ToolCallInfo（UI 兼容）。 */
@@ -487,10 +506,6 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
 
   sendMessage: async (content, type = 'general') => {
     if (!content.trim() && get().composerCitations.length === 0) return
-    if (selectIsGenerating(get())) {
-      logInfo('Agent', 'ignored send while a turn is already in flight')
-      return
-    }
     const requestLocale = readActiveLocale()
     const text = (zhCNText: string, enUSText: string) => requestLocale === 'en-US' ? enUSText : zhCNText
     let skillInvocation: { skill: LoadedSkill; input: string } | null = null
@@ -500,7 +515,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
 
     // ===== P0-4: / 命令拦截 =====
     const trimmedContent = content.trim()
-    if (trimmedContent.startsWith('/')) {
+    if (trimmedContent.startsWith('/') && !selectIsGenerating(get(), type)) {
       const { command, args } = parseSlashCommand(trimmedContent, requestLocale)
       if (command) {
         switch (command.name) {
@@ -598,6 +613,24 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
       createdAt: Date.now(),
     }
 
+    if (selectIsGenerating(get(), type)) {
+      set(state => ({
+        conversations: state.conversations.map(c =>
+          c.id === convId
+            ? { ...c, messages: [...c.messages, userMsg], updatedAt: Date.now() }
+            : c
+        ),
+      }))
+      const steered = await agentSteer(convId, content.trim())
+      if (!steered.success) {
+        logFailure('Agent', 'steer failed', undefined, {
+          conversationId: convId,
+          error: steered.error,
+        })
+      }
+      return
+    }
+
     // 构建占位助手消息（ReAct 循环中实时更新）
     const assistantMsg: AgentMessage = {
       id: genId(),
@@ -669,7 +702,8 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
             : text('生成失败，请重试。', 'Generation failed. Please try again.'),
           streaming: false,
         }))
-        set({ activeRequestId: null })
+        inflightTurns.delete(convId)
+        set({ activeRequestId: remainingActiveRequestId() })
         return
       }
       updateAssistantMsg(m => ({
@@ -682,7 +716,8 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
             'Generation finished with no text. See ~/.vela/logs/vela.log',
           ),
       }))
-      set({ activeRequestId: null })
+      inflightTurns.delete(convId)
+      set({ activeRequestId: remainingActiveRequestId() })
     } catch (error) {
       logFailure('Agent', 'renderer prompt threw', error, { conversationId: convId, modelId })
       updateAssistantMsg(m => ({
@@ -690,7 +725,8 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
         content: text('生成失败，请重试。', 'Generation failed. Please try again.'),
         streaming: false,
       }))
-      set({ activeRequestId: null })
+      inflightTurns.delete(convId)
+      set({ activeRequestId: remainingActiveRequestId() })
     }
   },
 
@@ -715,7 +751,7 @@ export const useAgentStore = create<AgentState>()((set, get) => ({
 
     // 只关闭当前会话里正在 streaming 的消息
     set(current => ({
-      activeRequestId: null,
+      activeRequestId: remainingActiveRequestId(),
       conversations: current.conversations.map(c => c.id !== convId
         ? c
         : {
@@ -820,11 +856,114 @@ function updateInflightAssistantMsg(
  * 处理主进程推来的 Agent 事件：按会话定位在途回合，当前可见的是哪一个不影响。
  * 导出以便直接测试路由（渲染层监听在 window 存在时才注册）。
  */
+function ensureConversationForEvent(
+  conversationId: string,
+  assistantType?: AssistantType,
+): void {
+  const state = useAgentStore.getState()
+  if (state.conversations.some(conversation => conversation.id === conversationId)) {
+    if (assistantType) state.selectConversation(conversationId, assistantType)
+    return
+  }
+  const resolvedType = assistantType ?? assistantTypeFromConversationId(conversationId)
+  const isEn = readActiveLocale() === 'en-US'
+  const conversation: AgentConversation = {
+    id: conversationId,
+    title: isEn
+      ? DEFAULT_CONVERSATION_TITLES[resolvedType][1]
+      : DEFAULT_CONVERSATION_TITLES[resolvedType][0],
+    messages: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    mode: state.defaultMode,
+    modelId: null,
+    thinkingLevel: null,
+    assistantType: resolvedType,
+  }
+  useAgentStore.setState(current => ({
+    conversations: [conversation, ...current.conversations],
+    ...activeConversationPatch(resolvedType, conversationId),
+  }))
+}
+
+function appendUserMessageIfMissing(conversationId: string, userText: string): void {
+  const text = userText.trim()
+  if (!text) return
+  useAgentStore.setState(state => ({
+    conversations: state.conversations.map(conversation => {
+      if (conversation.id !== conversationId) return conversation
+      const lastUser = [...conversation.messages].reverse().find(message => message.role === 'user')
+      if (lastUser?.content === text) return conversation
+      return {
+        ...conversation,
+        updatedAt: Date.now(),
+        messages: [...conversation.messages, {
+          id: genId(),
+          role: 'user',
+          content: text,
+          createdAt: Date.now(),
+        }],
+      }
+    }),
+  }))
+}
+
+function beginInflightAssistantTurn(conversationId: string): void {
+  if (inflightTurns.has(conversationId)) return
+  const assistantMsgId = genId()
+  inflightTurns.set(conversationId, { assistantMsgId, uiLocale: readActiveLocale() })
+  useAgentStore.setState(state => ({
+    activeRequestId: assistantMsgId,
+    conversations: state.conversations.map(conversation => {
+      if (conversation.id !== conversationId) return conversation
+      const last = conversation.messages.at(-1)
+      if (last?.role === 'assistant' && last.streaming) return conversation
+      return {
+        ...conversation,
+        updatedAt: Date.now(),
+        messages: [...conversation.messages, {
+          id: assistantMsgId,
+          role: 'assistant',
+          content: '',
+          createdAt: Date.now(),
+          streaming: true,
+          toolCalls: [],
+          artifacts: [],
+        }],
+      }
+    }),
+  }))
+}
+
 export function handleAgentEvent({ conversationId, event }: {
   conversationId: string
   event: PiAgentEvent
 }): void {
-    if (!inflightTurns.has(conversationId)) return
+    if (event.type === 'delegated_turn') {
+      ensureConversationForEvent(conversationId, event.assistantType)
+      appendUserMessageIfMissing(conversationId, event.userText)
+      if (!event.queued) beginInflightAssistantTurn(conversationId)
+      return
+    }
+    if (event.type === 'assistant_report') {
+      ensureConversationForEvent(conversationId, 'general')
+      appendUserMessageIfMissing(conversationId, event.userText)
+      if (!event.queued) beginInflightAssistantTurn(conversationId)
+      return
+    }
+    if (event.type === 'turn_start') {
+      ensureConversationForEvent(conversationId)
+      if (!inflightTurns.has(conversationId)) {
+        appendUserMessageIfMissing(conversationId, event.userText)
+        beginInflightAssistantTurn(conversationId)
+      }
+      return
+    }
+    if (!inflightTurns.has(conversationId)) {
+      if (event.type !== 'error') return
+      ensureConversationForEvent(conversationId)
+      beginInflightAssistantTurn(conversationId)
+    }
     switch (event.type) {
       case 'text_delta':
         updateInflightAssistantMsg(conversationId, m => ({ ...m, content: m.content + event.delta }))
@@ -871,7 +1010,7 @@ export function handleAgentEvent({ conversationId, event }: {
         }))
         inflightTurns.delete(conversationId)
         useAgentStore.setState(state => ({
-          activeRequestId: null,
+          activeRequestId: remainingActiveRequestId(),
           conversations: state.conversations.map(c =>
             c.id === conversationId ? { ...c, updatedAt: Date.now() } : c
           ),
@@ -892,7 +1031,7 @@ export function handleAgentEvent({ conversationId, event }: {
           streaming: false,
         }))
         inflightTurns.delete(conversationId)
-        useAgentStore.setState({ activeRequestId: null })
+        useAgentStore.setState({ activeRequestId: remainingActiveRequestId() })
         break
     }
 }

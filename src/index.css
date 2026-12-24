@@ -441,7 +441,7 @@
   .light,
   .dark,
   .galaxy {
-    --writer-surface-topbar: var(--color-titlebar);
+    --writer-surface-topbar: var(--color-bg);
     --writer-topbar-text: var(--color-titlebar-text);
     --writer-chrome-border: var(--color-border);
     --writer-topbar-shadow: none;
@@ -700,6 +700,119 @@
   .writer-command-button:disabled {
     cursor: not-allowed;
     opacity: 0.45;
+  }
+
+  .writer-titlebar-main {
+    align-self: stretch;
+    align-items: center;
+  }
+
+  .writer-project-tabs {
+    -webkit-app-region: drag;
+    display: flex;
+    align-items: flex-end;
+    align-self: stretch;
+    min-width: 0;
+    flex: 1;
+    gap: 2px;
+  }
+
+  .writer-project-tab-scroll {
+    display: flex;
+    align-items: flex-end;
+    min-width: 0;
+    flex: 0 1 auto;
+    gap: 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    height: 100%;
+  }
+
+  .writer-project-tab-menu {
+    position: fixed;
+    z-index: 80;
+    width: 176px;
+    padding: 4px 0;
+    border-radius: 8px;
+    background-color: var(--color-sidebar);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .writer-project-tab {
+    -webkit-app-region: no-drag;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    max-width: 180px;
+    min-width: 0;
+    height: 32px;
+    padding: 0 2px 0 10px;
+    border: 1px solid transparent;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    color: var(--writer-command-text);
+    background: transparent;
+  }
+
+  .writer-project-tab:hover {
+    background: var(--writer-command-hover-surface);
+  }
+
+  .writer-project-tab.is-active {
+    position: relative;
+    z-index: 1;
+    color: var(--color-text);
+    background: var(--color-editor-bg);
+    border-color: var(--writer-chrome-border);
+    box-shadow: none;
+  }
+
+  .writer-project-tab-label {
+    -webkit-app-region: no-drag;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 148px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .writer-project-tab-close,
+  .writer-project-tab-add {
+    -webkit-app-region: no-drag;
+  }
+
+  .writer-project-tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    margin-left: 2px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    opacity: 0.7;
+  }
+
+  .writer-project-tab-close:hover:not(:disabled) {
+    opacity: 1;
+    background: var(--writer-command-hover-surface);
+  }
+
+  .writer-project-tab-add {
+    min-height: 28px;
+    min-width: 28px;
+    margin-bottom: 2px;
+    padding: 0 6px;
   }
 
   /* 品牌标记：logo 自带浅底与圆角，外面不再套强调色板。
@@ -2011,6 +2124,20 @@
     min-height: 0;
     margin: 0 auto;
     padding: 36px 0 28px;
+  }
+
+  .project-picker-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-raised);
+  }
+
+  .project-picker-overlay .skin-workspace-page {
+    flex: 1;
+    min-height: 0;
   }
 
   /* ===== 顶部：身份与模型状态 ===== */

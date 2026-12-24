@@ -22,6 +22,10 @@ beforeEach(() => {
     genre: '悬疑',
     coreOutline: '顾舟必须揭开潮门真相。',
     writingStyle: '短句。',
+    globalGuidance: '每章留一个可回收的钩子。',
+    premise: '潮门必须在天亮前关上。',
+    worldbuilding: '潮门连着两座城。',
+    synopsis: '顾舟先查潮汐，再关潮门。',
   })
 })
 
@@ -37,6 +41,10 @@ describe('read_project_information', () => {
     const text = toolResultText(result)
     expect(text).toContain('项目名称: 潮门')
     expect(text).toContain('核心大纲: 顾舟必须揭开潮门真相。')
+    expect(text).toContain('写作要求: 每章留一个可回收的钩子。')
+    expect(text).toContain('故事前提: 潮门必须在天亮前关上。')
+    expect(text).toContain('故事架构世界观: 潮门连着两座城。')
+    expect(text).toContain('故事大纲: 顾舟先查潮汐，再关潮门。')
     expect(text).toContain('修订号:')
     expect((result as { details?: { revision?: number; mode?: string } }).details?.mode).toBe('full')
   })

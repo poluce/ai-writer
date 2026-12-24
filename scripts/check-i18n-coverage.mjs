@@ -16,6 +16,8 @@ const latinWord = /[A-Za-z]{2,}/
 export const I18N_COVERAGE_BOUNDARIES = Object.freeze({
   rendererRoots: [
     'src/App.tsx',
+    'src/components/UiAnnotationHost.tsx',
+    'src/components/ui/UiAnnotationOverlay.tsx',
     'src/components/layout',
     'src/components/pages',
     'src/components/dialogs',

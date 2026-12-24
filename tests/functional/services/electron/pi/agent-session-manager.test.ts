@@ -133,6 +133,12 @@ afterEach(() => {
   resetPiInFlightForTests()
 })
 
+async function waitForLatestPrompt(): Promise<void> {
+  await vi.waitFor(() => {
+    expect(h.sessions.at(-1)?.prompt).toHaveBeenCalled()
+  })
+}
+
 describe('AgentSessionManager', () => {
   it('creates one session per conversation and reuses it', async () => {
     const { manager } = buildManager(fakeStore())
@@ -346,7 +352,7 @@ describe('AgentSessionManager', () => {
     expect(h.sessions).toHaveLength(1)
   })
 
-  it('delegates task to target assistant and returns execution result', async () => {
+  it('delegates task to target assistant and returns as soon as the task is handed off', async () => {
     const store = fakeStore({
       listConversations: vi.fn(async () => [
         { id: 'architect-existing', assistantType: 'architect', title: '已有架构', updatedAt: 1000 } as never,
@@ -366,7 +372,55 @@ describe('AgentSessionManager', () => {
 
     expect(result.success).toBe(true)
     expect(result.conversationId).toBe('architect-existing')
-    expect(result.result).toBe('mocked text')
+    expect(result.result).toBeUndefined()
+    await waitForLatestPrompt()
+  })
+
+  it('returns before the target assistant finishes a slow delegated turn', async () => {
+    let releasePrompt = () => {}
+    const promptGate = new Promise<void>((resolve) => {
+      releasePrompt = resolve
+    })
+    const store = fakeStore({
+      listConversations: vi.fn(async () => [
+        { id: 'writer-existing', assistantType: 'writer', title: '已有写作', updatedAt: 1000 } as never,
+      ]),
+      open: vi.fn(async () => ({
+        metadata: { id: 'writer-existing' },
+        setName: vi.fn(),
+      })),
+    })
+    const { manager, events } = buildManager(store as never)
+    h.makeSession = () => ({
+      prompt: vi.fn(async () => {
+        await promptGate
+      }),
+      setEditorSnapshot: vi.fn(),
+      setTools: vi.fn(async () => {}),
+      setSystemPrompt: vi.fn(),
+      applyAgentsFilePrompt: vi.fn(async () => {}),
+      confirm: vi.fn(),
+      abort: vi.fn(),
+      close: vi.fn(async () => true),
+      isBusy: vi.fn(() => false),
+      transcriptLength: vi.fn(async () => 0),
+      seedHistory: vi.fn(async () => {}),
+      setExecutionMode: vi.fn(),
+      getFullText: vi.fn(() => 'mocked text'),
+      getLastRunFailure: vi.fn((): string | null => null),
+    })
+
+    const result = await manager.delegateTask({
+      target: 'writer',
+      task: '撰写第 1 章',
+      chapter_number: 1,
+    }, 'parent-conv-1')
+
+    expect(result.success).toBe(true)
+    expect(result.conversationId).toBe('writer-existing')
+    expect(events.some(item => item.conversationId === 'writer-existing' && (item.event as { type?: string }).type === 'delegated_turn')).toBe(true)
+    releasePrompt!()
+    await waitForLatestPrompt()
   })
 
   it('queues delegated task when target assistant is busy and executes in same conversation once idle', async () => {
@@ -437,11 +491,14 @@ describe('AgentSessionManager', () => {
     finishFirstTurn!()
     await p1
 
-    // 委派任务在排队后自动执行并成功返回
+    // 目标助手正忙时，委派立即返回，任务在前一轮结束后再执行
     const result = await pDelegated
     expect(result.success).toBe(true)
     expect(result.conversationId).toBe('architect-existing')
-    expect(result.result).toBe('queued task result')
+    expect(result.queued).toBe(true)
+    await vi.waitFor(() => {
+      expect(h.sessions[0]?.prompt.mock.calls.length).toBeGreaterThanOrEqual(2)
+    })
 
     h.makeSession = originalMakeSession
   })
@@ -465,6 +522,7 @@ describe('AgentSessionManager', () => {
     expect(result.success).toBe(true)
     expect(result.conversationId).toMatch(/^blueprint-/)
     expect(openMock).toHaveBeenCalledWith(expect.stringMatching(/^blueprint-/), { create: true })
+    await waitForLatestPrompt()
   })
 
   it('creates a new review conversation and delegates task when target assistant is review', async () => {
@@ -491,8 +549,8 @@ describe('AgentSessionManager', () => {
     expect(result.success).toBe(true)
     expect(result.conversationId).toMatch(/^review-/)
     expect(openMock).toHaveBeenCalledWith(expect.stringMatching(/^review-/), { create: true })
-    expect(result.result).toBe('mocked text')
-    expect(result.reviewId).toBe(9)
+    expect(result.result).toBeUndefined()
+    await waitForLatestPrompt()
   })
 
 
@@ -516,6 +574,7 @@ describe('AgentSessionManager', () => {
       review_dimensions: ['logic', 'continuity'],
     }, 'parent-conv-1')
 
+    await waitForLatestPrompt()
     const session = h.sessions.at(-1)!
     const prompt = session.prompt.mock.calls[0][0] as string
     expect(prompt).toContain('目标章节：第 2 章')
@@ -542,13 +601,14 @@ describe('AgentSessionManager', () => {
       chapter_number: 2,
     }, 'parent-conv-1')
 
+    await waitForLatestPrompt()
     const session = h.sessions.at(-1)!
     const prompt = session.prompt.mock.calls[0][0] as string
     expect(prompt).not.toContain('重点检查维度')
     expect(prompt).not.toContain('全部维度')
   })
 
-  it('fails delegated review when no report is ever persisted', async () => {
+  it('retries a delegated review in the background when no report is persisted', async () => {
     const store = fakeStore({
       listConversations: vi.fn(async () => []),
       open: vi.fn(async (id: string) => ({
@@ -564,10 +624,10 @@ describe('AgentSessionManager', () => {
       chapter_number: 1,
     }, 'parent-conv-1')
 
-    expect(result.success).toBe(false)
-    expect(result.error).toContain('没有提交正式审稿报告')
-    const session = h.sessions.at(-1)!
-    expect(session.prompt).toHaveBeenCalledTimes(2)
+    expect(result.success).toBe(true)
+    await vi.waitFor(() => {
+      expect(h.sessions.at(-1)?.prompt).toHaveBeenCalledTimes(2)
+    })
   })
 
   it('creates a new writer conversation without sandbox executionEnv and passes writer assistantType', async () => {
@@ -595,13 +655,118 @@ describe('AgentSessionManager', () => {
       assistantType: 'writer',
     })
     expect(h.createdOptions.at(-1)).not.toHaveProperty('executionEnv')
+    await waitForLatestPrompt()
     const session = h.sessions.at(-1)!
     const prompt = session.prompt.mock.calls[0][0] as string
     expect(prompt).toContain('目标章节：第 3 章')
     expect(prompt).toContain('manage_drafts')
+    expect(prompt).toContain('随时调用 report_to_lead')
+    expect(prompt).toContain('主助手一定收不到')
+    expect(prompt).toContain('每章字数是下限')
   })
 
-  it('returns the writer service failure to the lead assistant instead of an empty success', async () => {
+  it('returns immediately when a delegated assistant reports completion, then starts the lead assistant turn', async () => {
+    const store = fakeStore({
+      listConversations: vi.fn(async () => [
+        { id: 'writer-existing', assistantType: 'writer', title: '已有写作', updatedAt: 1000 } as never,
+      ]),
+      open: vi.fn(async (id: string) => ({
+        metadata: { id },
+        setName: vi.fn(),
+      })),
+    })
+    const { manager, events } = buildManager(store as never)
+
+    await manager.prompt('parent-conv-1', '请写作助手写第 1 章')
+    await manager.delegateTask({
+      target: 'writer',
+      task: '撰写第 1 章',
+      chapter_number: 1,
+    }, 'parent-conv-1')
+    await waitForLatestPrompt()
+
+    const result = await manager.reportToLead('writer-existing', '第 1 章正文已落盘。')
+    expect(result.success).toBe(true)
+    expect(events.some(item => (
+      item.conversationId === 'parent-conv-1'
+      && (item.event as { type?: string }).type === 'assistant_report'
+    ))).toBe(true)
+
+    await vi.waitFor(() => {
+      const leadSession = h.sessions[0]
+      expect(leadSession?.prompt.mock.calls.some(call => String(call[0]).includes('来自写作助手的消息'))).toBe(true)
+    })
+  })
+
+  it('关闭后再打开时，尚未回报的委派仍能把完成简报送回主助手', async () => {
+    const pending = new Map<string, { leadConversationId: string }>()
+    const store = fakeStore({
+      listConversations: vi.fn(async () => [
+        { id: 'writer-existing', assistantType: 'writer', title: '已有写作', updatedAt: 1000 } as never,
+      ]),
+      open: vi.fn(async (id: string) => ({
+        metadata: { id },
+        setName: vi.fn(),
+        getValue: vi.fn(async () => {
+          const value = pending.get(id)
+          return value ? { value } : undefined
+        }),
+        setValue: vi.fn(async (_name: unknown, value: { leadConversationId: string } | undefined) => {
+          if (!value) pending.delete(id)
+          else pending.set(id, value)
+        }),
+      })),
+    })
+    const first = buildManager(store as never)
+    await first.manager.delegateTask({
+      target: 'writer',
+      task: '撰写第 1 章',
+      chapter_number: 1,
+    }, 'parent-conv-1')
+    await waitForLatestPrompt()
+    expect(pending.get('writer-existing')).toEqual({ leadConversationId: 'parent-conv-1' })
+
+    const restarted = buildManager(store as never)
+    const result = await restarted.manager.reportToLead('writer-existing', '第 1 章正文已落盘。')
+    expect(result.success).toBe(true)
+    expect(pending.get('writer-existing')).toEqual({ leadConversationId: 'parent-conv-1' })
+    expect(restarted.events.some(item => (
+      item.conversationId === 'parent-conv-1'
+      && (item.event as { type?: string }).type === 'assistant_report'
+    ))).toBe(true)
+  })
+
+  it('没有新委派时，专职助手仍能把消息发给当前主助手会话', async () => {
+    const store = fakeStore({
+      listConversations: vi.fn(async () => [
+        { id: 'lead-existing', assistantType: 'general', title: '主助手', updatedAt: 2000 } as never,
+        { id: 'writer-existing', assistantType: 'writer', title: '已有写作', updatedAt: 1000 } as never,
+      ]),
+    })
+    const { manager, events } = buildManager(store as never)
+
+    const result = await manager.reportToLead('writer-existing', '第 1 章还差结尾。')
+    expect(result.success).toBe(true)
+    expect(events.some(item => (
+      item.conversationId === 'lead-existing'
+      && (item.event as { type?: string }).type === 'assistant_report'
+    ))).toBe(true)
+  })
+
+  it('项目里还没有主助手会话时，拒绝发送并说明主助手收不到这条消息', async () => {
+    const store = fakeStore({
+      listConversations: vi.fn(async () => [
+        { id: 'writer-existing', assistantType: 'writer', title: '已有写作', updatedAt: 1000 } as never,
+      ]),
+    })
+    const { manager } = buildManager(store as never)
+
+    const result = await manager.reportToLead('writer-existing', '第 1 章正文已落盘。')
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('主助手不会收到这条消息')
+  })
+
+  it('keeps a writer service failure on the writer conversation after the handoff returns', async () => {
     const store = fakeStore({
       listConversations: vi.fn(async () => []),
       open: vi.fn(async (id: string) => ({
@@ -633,9 +798,9 @@ describe('AgentSessionManager', () => {
       chapter_number: 1,
     }, 'parent-conv-1')
 
-    expect(result.success).toBe(false)
-    expect(result.error).toContain('No available Gemini accounts')
-    expect(result.result).toBeUndefined()
+    expect(result.success).toBe(true)
+    expect(result.conversationId).toMatch(/^writer-/)
+    await waitForLatestPrompt()
   })
 
   it('runs a delegated writer task on the model id requested by the lead assistant', async () => {
@@ -668,6 +833,7 @@ describe('AgentSessionManager', () => {
     }, 'parent-conv-1')
 
     expect(result.success).toBe(true)
+    await waitForLatestPrompt()
     expect(resolveModel).toHaveBeenCalledWith('deepseek-fast')
   })
 })
