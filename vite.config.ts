@@ -28,7 +28,9 @@ export default defineConfig({
           // 主进程产物为 ESM（package.json `"type":"module"` + Vite 8/Rolldown 下
           // 该库构建默认输出 ESM）；CJS-only 的 better-sqlite3 在源码内经
           // createRequire(import.meta.url) 加载，无需 CommonJS 输出。
-          rollupOptions: {
+          // Vite 8 使用 rolldownOptions；与插件默认配置使用同一个键才能正确合并
+          // external，否则外部化的原生模块会被打进产物。
+          rolldownOptions: {
             external: [
               'better-sqlite3',
               '@lancedb/lancedb',
@@ -94,7 +96,7 @@ export default defineConfig({
     ],
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       onwarn(warning, defaultHandler) {
         // 过滤掉已知的无害警告
         if (warning.code === 'INEFFECTIVE_DYNAMIC_IMPORT') return;

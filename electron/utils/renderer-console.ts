@@ -1,6 +1,9 @@
 import type { DiagnosticLogRecord } from '../../src/shared/fail-log'
 
 const MAX_MESSAGE_CHARS = 4_000
+const LEVEL_BY_NAME = { debug: 0, info: 1, warning: 2, error: 3 } as const
+
+export type RendererConsoleLevel = number | keyof typeof LEVEL_BY_NAME
 
 /**
  * Renderer 控制台写入诊断日志的策略：
@@ -10,19 +13,20 @@ const MAX_MESSAGE_CHARS = 4_000
  * - 超长消息裁剪，防止一段巨型堆栈撑爆日志文件。
  */
 export function createRendererConsoleRecord(
-  level: number,
+  level: RendererConsoleLevel,
   message: string,
   line: number,
   sourceId: string,
   now = new Date(),
 ): DiagnosticLogRecord | null {
-  if (!Number.isFinite(level) || level < 2) return null
+  const numericLevel = typeof level === 'number' ? level : LEVEL_BY_NAME[level]
+  if (!Number.isFinite(numericLevel) || numericLevel < 2) return null
   const text = typeof message === 'string' ? message.trim() : ''
   if (!text) return null
   if (text.startsWith('[Vela ')) return null
   return {
     ts: now.toISOString(),
-    level: level >= 3 ? 'error' : 'info',
+    level: numericLevel >= 3 ? 'error' : 'info',
     scope: 'RendererConsole',
     event: text.length > MAX_MESSAGE_CHARS
       ? `${text.slice(0, MAX_MESSAGE_CHARS)}…[truncated ${text.length - MAX_MESSAGE_CHARS} chars]`

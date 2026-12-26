@@ -230,9 +230,9 @@ function createWindow(): void {
     })
   })
 
-  win.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+  win.webContents.on('console-message', (event) => {
     // 只把 warning/error 写入诊断日志；info/verbose 和 [Vela ...] 结构化失败不重复记。
-    const record = createRendererConsoleRecord(level, message, line, sourceId)
+    const record = createRendererConsoleRecord(event.level, event.message, event.lineNumber, event.sourceId)
     if (record) appendVelaLog(record)
   })
 

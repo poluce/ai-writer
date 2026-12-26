@@ -6,6 +6,7 @@ const mockListTools = vi.fn().mockResolvedValue({ tools: [{ name: 'test_tool' }]
 const mockListResources = vi.fn().mockResolvedValue({ resources: [] })
 const mockCallTool = vi.fn().mockResolvedValue({ content: [{ type: 'text', text: 'result' }] })
 const mockClose = vi.fn().mockResolvedValue(undefined)
+const mockGetServerCapabilities = vi.fn()
 
 vi.mock('@modelcontextprotocol/sdk/client/index.js', () => {
   return {
@@ -15,6 +16,7 @@ vi.mock('@modelcontextprotocol/sdk/client/index.js', () => {
       listResources = mockListResources
       callTool = mockCallTool
       close = mockClose
+      getServerCapabilities = mockGetServerCapabilities
     },
   }
 })
@@ -40,6 +42,7 @@ vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({
 describe('openMcpSdkSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockGetServerCapabilities.mockReturnValue({ tools: {}, resources: {} })
   })
 
   it('connects via stdio transport', async () => {
@@ -103,5 +106,64 @@ describe('openMcpSdkSession', () => {
       transport: 'sse',
       url: 'https://api.example.com/sse',
     })).rejects.toThrow('Connection refused')
+  })
+
+  it('外部工具协议（MCP）服务器未声明资源能力时，不请求资源列表并返回空列表', async () => {
+    mockConnect.mockResolvedValue(undefined)
+    mockGetServerCapabilities.mockReturnValue({ tools: {} })
+
+    const session = await openMcpSdkSession({
+      transport: 'streamable-http',
+      url: 'https://api.example.com/mcp',
+    })
+
+    await expect(session.listResources()).resolves.toEqual({ resources: [] })
+    expect(mockListResources).not.toHaveBeenCalled()
+  })
+
+  it('外部工具协议（MCP）服务器声明资源能力时，请求并返回资源列表', async () => {
+    mockConnect.mockResolvedValue(undefined)
+    mockGetServerCapabilities.mockReturnValue({ resources: {} })
+    mockListResources.mockResolvedValueOnce({
+      resources: [{ uri: 'file:///notes.md', name: 'notes' }],
+    })
+
+    const session = await openMcpSdkSession({
+      transport: 'streamable-http',
+      url: 'https://api.example.com/mcp',
+    })
+
+    await expect(session.listResources()).resolves.toEqual({
+      resources: [{ uri: 'file:///notes.md', name: 'notes' }],
+    })
+    expect(mockListResources).toHaveBeenCalledTimes(1)
+  })
+
+  it('外部工具协议（MCP）服务器未声明工具能力时，不请求工具列表并返回空列表', async () => {
+    mockConnect.mockResolvedValue(undefined)
+    mockGetServerCapabilities.mockReturnValue({ resources: {} })
+
+    const session = await openMcpSdkSession({
+      transport: 'streamable-http',
+      url: 'https://api.example.com/mcp',
+    })
+
+    await expect(session.listTools()).resolves.toEqual({ tools: [] })
+    expect(mockListTools).not.toHaveBeenCalled()
+  })
+
+  it('外部工具协议（MCP）服务器没有声明任何能力时，不发起工具或资源列表请求', async () => {
+    mockConnect.mockResolvedValue(undefined)
+    mockGetServerCapabilities.mockReturnValue(undefined)
+
+    const session = await openMcpSdkSession({
+      transport: 'streamable-http',
+      url: 'https://api.example.com/mcp',
+    })
+
+    await expect(session.listTools()).resolves.toEqual({ tools: [] })
+    await expect(session.listResources()).resolves.toEqual({ resources: [] })
+    expect(mockListTools).not.toHaveBeenCalled()
+    expect(mockListResources).not.toHaveBeenCalled()
   })
 })

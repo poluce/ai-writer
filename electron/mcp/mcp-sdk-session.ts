@@ -50,9 +50,15 @@ export async function openMcpSdkSession(config: McpTransportConfig): Promise<Mcp
     }
   }
 
+  // MCP 服务器在初始化结果里声明自己支持的能力；未声明时对应列表请求会得到
+  // “方法不存在”，因此只对服务器声明支持的能力发起发现请求。
+  const capabilities = client.getServerCapabilities()
+  const supportsTools = capabilities?.tools !== undefined
+  const supportsResources = capabilities?.resources !== undefined
+
   return {
-    listTools: () => client.listTools(),
-    listResources: () => client.listResources(),
+    listTools: async () => supportsTools ? client.listTools() : { tools: [] },
+    listResources: async () => supportsResources ? client.listResources() : { resources: [] },
     callTool: async (name, args) => {
       const result = await client.callTool({ name, arguments: args })
       const content = 'content' in result && Array.isArray(result.content) ? result.content : []

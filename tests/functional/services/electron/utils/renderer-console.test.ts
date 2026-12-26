@@ -16,6 +16,17 @@ describe('createRendererConsoleRecord', () => {
     expect(error).toMatchObject({ level: 'error', event: 'Uncaught TypeError', sourceId: 'app.js' })
   })
 
+  it('控制台消息使用命名级别时，仍只保留警告与错误', () => {
+    expect(createRendererConsoleRecord('debug', 'debug message', 1, 'app.js')).toBeNull()
+    expect(createRendererConsoleRecord('info', 'info message', 1, 'app.js')).toBeNull()
+
+    const warning = createRendererConsoleRecord('warning', 'React warning', 42, 'app.js')
+    const error = createRendererConsoleRecord('error', 'Uncaught TypeError', 43, 'app.js')
+
+    expect(warning).toMatchObject({ level: 'info', scope: 'RendererConsole', event: 'React warning', line: 42 })
+    expect(error).toMatchObject({ level: 'error', event: 'Uncaught TypeError', sourceId: 'app.js' })
+  })
+
   it('skips structured [Vela ...] failures that already reach the log via the diagnostic sink', () => {
     expect(createRendererConsoleRecord(3, '[Vela Agent] prompt failed', 1, 'app.js')).toBeNull()
   })
