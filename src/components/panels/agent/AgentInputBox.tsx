@@ -96,10 +96,11 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
   const handleInputChange = useCallback((value: string) => {
     setInputText(value)
 
-    // 检测 / 命令
-    if (value.startsWith('/')) {
-      const q = value.slice(1).split(' ')[0] ?? ''
-      setSlashQuery(q)
+    // 检测 / 命令：只有整段输入仍是「/命令名」（尚未出现空白）时才是在选命令。
+    // 选定技能后输入框里是「/技能名 参数」，继续输入参数时不能再次弹出菜单。
+    const slashMatch = /^\/(\S*)$/.exec(value)
+    if (slashMatch) {
+      setSlashQuery(slashMatch[1] ?? '')
       setShowSlashMenu(true)
       setShowMentionMenu(false)
     } else {
@@ -225,6 +226,8 @@ export default function AgentInputBox({ assistantType = 'general' }: { assistant
 
   /** 键盘事件：Enter 发送，Shift+Enter 换行 */
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // 输入法组合期间的按键属于输入法本身（确认候选、翻候选），不能当作发送或菜单选择。
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     // / 或 @ 菜单打开时，由菜单组件处理键盘事件
     if (showSlashMenu || showMentionMenu) {
       if (['ArrowUp', 'ArrowDown', 'Enter'].includes(e.key)) {
